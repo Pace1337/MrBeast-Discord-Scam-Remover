@@ -1,0 +1,3 @@
+# Keep the batch launcher on CRLF: cmd.exe is happiest with Windows endings.
+* text=auto
+*.cmd text eol=crlf

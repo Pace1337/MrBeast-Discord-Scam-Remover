@@ -1,0 +1,79 @@
+{
+  "family": "ClickFix / Operation CloudFix loader with AdobeARM implant",
+  "description": "Fake Cloudflare 'verify you are human' page that delivers an obfuscated PowerShell loader and an unsigned implant disguised as Adobe ARM.",
+  "first_observed": "2026-12-13",
+  "hashes": [
+    {
+      "sha256": "BF90FD5B423AF3520413B5D6683839D98445535D15045E9C8966C858B8060B12",
+      "size": 581335,
+      "role": "stage 1 PowerShell loader",
+      "path": "%TEMP%\\S836.ps1"
+    },
+    {
+      "sha256": "732CB4ED71E84810C4EFFC9AD84734B67AF0D590E217EDE06C710E7B79200F46",
+      "size": 5938176,
+      "role": "stage 2 payload, byte-identical to AdobeARM.exe",
+      "path": "%TEMP%\\PP3mLuDaPc1Twq0meZs0FZ7RTP.exe"
+    },
+    {
+      "sha256": "17EE0D0015B14D44F2220E7C47F1198DF199F4A40C3CB62B9CE4803221505AB7",
+      "size": 268,
+      "role": "VBS launcher with C2 arguments",
+      "path": "%APPDATA%\\Adobe\\ARM\\AdobeARM.vbs"
+    },
+    {
+      "sha256": "98750C970207C7E1AB191DB617A13CEF6FE6685B94F241BDC20108F3B78280F6",
+      "size": null,
+      "role": "Startup shortcut to wscript.exe",
+      "path": "%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\AdobeARM.lnk"
+    }
+  ],
+  "paths": [
+    "%TEMP%\\S836.ps1",
+    "%TEMP%\\PP3mLuDaPc1Twq0meZs0FZ7RTP.exe",
+    "%TEMP%\\curandle.txt",
+    "%APPDATA%\\Adobe\\ARM\\AdobeARM.exe",
+    "%APPDATA%\\Adobe\\ARM\\AdobeARM.vbs",
+    "%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\AdobeARM.lnk"
+  ],
+  "patterns": [
+    "%TEMP%\\[A-Z]\\d{3}\\.ps1",
+    "%TEMP%\\curandle.txt",
+    "Startup shortcut whose target is wscript.exe or cscript.exe and whose arguments end in .vbs"
+  ],
+  "network": {
+    "urls": ["http://85.234.100.31/yrjrs/sjrhsd.bba"],
+    "endpoints": ["68.164.4.84:123", "81.127.234.248:21101"],
+    "notes": "81.127.234.248 is Telecom Italia and is probably a compromised residential host. 68.164.4.84 is US hosting (Megapath)."
+  },
+  "config": {
+    "aes_key_base64": "z+KwpDfalNDSM7Hxo8QS0DVUL1mJrMHVk8ViLqR/rOA=",
+    "c2_argument": "d851bbe88dacb9e1aac1e956dde457d5",
+    "short_strings": ["XMZaapKW", "HuJnn4Je"]
+  },
+  "host_artifacts": {
+    "window_title": "CloudTrust Auth",
+    "pinvoke_class": "TR1991",
+    "loader_pattern": "%TEMP%\\[A-Z]\\d{3}\\.ps1",
+    "launcher_file": "%TEMP%\\curandle.txt",
+    "payload_size": 5938176,
+    "loader_size": 581335
+  },
+  "execution_traces": {
+    "prefetch": ["PP3MLUDAPC1TWQ0MEZS0FZ7RTP.EX-*.pf", "CURL.EXE-*.pf"],
+    "bam": ["wscript.exe"]
+  },
+  "behaviour": [
+    "curl.exe downloads a randomly named .ps1 into %TEMP%",
+    "PowerShell runs with -w h -nop -ep bypass",
+    "PowerShell displays a fake Cloudflare window titled CloudTrust Auth",
+    "PowerShell downloads and AES-decrypts shellcode and runs it with VirtualAlloc + CreateThread",
+    "A 5.9 MB unsigned executable is dropped in %TEMP% with fake Resource Hacker / Google LLC metadata",
+    "The executable is copied to %APPDATA%\\Adobe\\ARM\\AdobeARM.exe",
+    "A VBS launcher and a Startup shortcut provide persistence",
+    "The implant reconnects at logon via wscript.exe"
+  ],
+  "references": [
+    "https://github.com/<your-user>/ClickFixGuard/blob/main/docs/ANALYSIS.md"
+  ]
+}

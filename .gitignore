@@ -1,0 +1,16 @@
+# Local run output
+ClickFixGuard_Quarantine/
+clickfix-report*.json
+*.report.json
+
+# Backups produced by -Remediate
+*.reg
+manifest-*.csv
+task-*.xml
+
+# OS / editor noise
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp

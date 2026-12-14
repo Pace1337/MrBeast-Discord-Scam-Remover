@@ -41,5 +41,10 @@ jobs:
           $results = Invoke-ScriptAnalyzer -Path ./src -Recurse -Severity Error, Warning
           if ($results) {
             $results | Format-Table -AutoSize | Out-String -Width 200 | Write-Host
+          }
+          $errors = @($results | Where-Object { $_.Severity -eq 'Error' })
+          if ($errors.Count -gt 0) {
+            Write-Host "PSScriptAnalyzer reported $($errors.Count) error(s)."
             exit 1
           }
+          Write-Host "No analyzer errors."

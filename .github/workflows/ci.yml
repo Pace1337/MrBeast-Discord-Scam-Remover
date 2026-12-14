@@ -57,8 +57,12 @@ jobs:
       - name: Smoke-test the engine
         shell: pwsh
         run: |
-          $output = & ./src/MrBeast-Discord-Scam-Remover.ps1 2>&1 | Out-String
+          $env:CI = 'true'
+          $output = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./src/MrBeast-Discord-Scam-Remover.ps1 2>&1 | Out-String
+          $code = $LASTEXITCODE
           Write-Host $output
+          Write-Host "Engine exit code: $code"
+          if ($code -ne 0) { throw "The engine exited with $code." }
           if ($output -notmatch 'Scanning') { throw 'The engine did not reach the scan.' }
           if ($output -notmatch 'Result') { throw 'The engine did not reach the result.' }
 

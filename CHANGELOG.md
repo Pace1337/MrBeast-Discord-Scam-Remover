@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. Maintained by [Pace1337](https://github.com/Pace1337).
 
+## 2.1.2 - 2026-12-14
+
+- Removed the README banner image and its social-card metadata. The repository no longer carries a PNG.
+- The release archive now contains one top-level folder, so WinRAR or Explorer extracts everything into `MrBeast-Discord-Scam-Remover-2.1.2` instead of scattering four files on the desktop.
+
 ## 2.1.1 - 2026-12-14
 
 - Fixed the engine trying to ask a question on a build runner with no console. CI now scans and exits, and never waits for input.

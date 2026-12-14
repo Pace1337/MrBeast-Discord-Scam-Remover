@@ -4,7 +4,7 @@ The short version: check for the fake giveaway malware, quarantine it, look at w
 
 ## 1. Get the tool
 
-Download the latest `MrBeast-Discord-Scam-Remover-2.1.1.zip` from the Releases page and extract it. You get four files; two of them are the tool.
+Download the latest `MrBeast-Discord-Scam-Remover-2.1.2.zip` from the Releases page and extract it. Inside the folder you get four files; two of them are the tool.
 
 ## 2. Unblock it, if Windows asks
 

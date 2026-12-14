@@ -9,13 +9,13 @@ remember. It scans the machine, shows what it found, moves the bad files into
 a quarantine folder so you can look at them, and then asks whether to delete
 that folder for good.
 
-Version 2.1.1. MIT. Built by Pace1337.
+Version 2.1.2. MIT. Built by Pace1337.
 #>
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference    = 'SilentlyContinue'
 
-$script:Version = '2.1.1'
+$script:Version = '2.1.2'
 $script:RunId   = Get-Date -Format 'yyyyMMdd-HHmmss'
 
 $script:QuarantineRoot = Join-Path $env:USERPROFILE 'MrBeastScam_Quarantine'

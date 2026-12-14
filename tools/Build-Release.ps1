@@ -5,7 +5,7 @@
 #
 # CI passes the version from the tag. Locally, the default is fine.
 param(
-    [string]$Version = '2.1.1'
+    [string]$Version = '2.1.2'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -28,7 +28,7 @@ Copy-Item -LiteralPath (Join-Path $root 'src\MrBeast-Discord-Scam-Remover.ps1') 
 Copy-Item -LiteralPath (Join-Path $root 'docs\MRBEAST-DISCORD-SCAM-REMOVAL.md') -Destination (Join-Path $stage 'MRBEAST-DISCORD-SCAM-REMOVAL.md')
 
 $readme = @'
-MrBeast Discord Scam Remover 2.1.1
+MrBeast Discord Scam Remover 2.1.2
 by Pace1337
 
 Double-click MrBeast-Discord-Scam-Remover.cmd.
@@ -56,7 +56,7 @@ This is a defensive tool. It never runs anything it finds.
 Set-Content -LiteralPath (Join-Path $stage 'README.txt') -Value $readme -Encoding ASCII
 
 if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
-Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -CompressionLevel Optimal
+Compress-Archive -Path $stage -DestinationPath $zip -CompressionLevel Optimal
 
 $size = [Math]::Round((Get-Item $zip).Length / 1KB, 1)
 Write-Host "Built $zip ($size KB)"

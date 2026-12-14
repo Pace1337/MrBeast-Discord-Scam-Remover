@@ -255,10 +255,23 @@ Describe 'Repository files' {
         Test-Path -LiteralPath (Join-Path $root 'tools\Build-Release.ps1') | Should -BeTrue
     }
 
+    It 'puts the release files inside one top-level folder' {
+        $build = Get-Content -LiteralPath (Join-Path $root 'tools\Build-Release.ps1') -Raw
+        $build | Should -Match 'Compress-Archive -Path \$stage'
+        $build | Should -Not -Match 'Join-Path \$stage ''\*'''
+    }
+
+    It 'does not ship a PNG image' {
+        Test-Path -LiteralPath (Join-Path $root 'docs\og.png') | Should -BeFalse
+        $readmeText = Get-Content -LiteralPath $readme -Raw
+        $readmeText | Should -Not -Match '\.png'
+        $indexContent = Get-Content -LiteralPath (Join-Path $root 'docs\index.html') -Raw
+        $indexContent | Should -Not -Match 'og\.png'
+    }
+
     It 'does not show command-line switches in the README' {
         $readmeContent = Get-Content -LiteralPath $readme -Raw
         $readmeContent | Should -Not -Match 'MrBeast-Discord-Scam-Remover\.cmd\s+-'
-        $readmeContent | Should -Match 'width="420"'
         $readmeContent | Should -Match 'Pace1337'
     }
 }

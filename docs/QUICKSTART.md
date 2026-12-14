@@ -1,83 +1,98 @@
-# Quick start
+# Five-minute guide
 
-Five minutes, no installation.
+For the short version of everything below, read this page only.
 
-## 1. Run the audit
+## 1. Get the tool
 
-Open a normal PowerShell window in the repository folder:
+Download `ClickFixGuard-2.0.0.zip` from the Releases page and extract it. You get four files; two of them are the tool.
 
-```powershell
-Set-ExecutionPolicy -Scope Process Bypass -Force
-.\src\ClickFixGuard.ps1
-```
+## 2. Unblock it, if Windows asks
 
-It prints findings and changes nothing. Exit code is not used; read the summary.
+Windows marks files that came from the internet. If double-clicking gives you a SmartScreen warning:
 
-## 2. Read the findings
+- Click **More info**, then **Run anyway**.
+
+Or clear the mark before running: right-click the zip, **Properties**, tick **Unblock**, **OK**, then extract.
+
+## 3. Run it
+
+Double-click **`ClickFixGuard.cmd`**. Accept the administrator prompt.
+
+The tool prints what it is checking. A line that ends with `clean` means nothing was found in that section. `1 finding` means something was found, and the details are printed underneath with the full path.
+
+Read the findings. `HIGH` is this family. `MEDIUM` matches the profile but not a known sample: look at the path before agreeing. `LOW` and `INFO` are traces and context.
+
+## 4. Answer the question
+
+At the end it prints a numbered plan and asks:
 
 ```text
-[HIGH]   matches this family directly. Act on it.
-[MEDIUM] matches the profile but not a known hash. Check it yourself.
-[LOW]    context, usually leftovers.
-[INFO]   posture and traces.
+Do you want to start the removal procedure? [Y/n]
 ```
 
-Every finding shows the exact path and the reason. If you do not recognise a path, look at it before continuing.
+Press Enter to accept, or type `n` to stop. If you press Enter, files are moved to:
 
-## 3. Apply the remediation
-
-```powershell
-.\src\ClickFixGuard.ps1 -Remediate
+```text
+%USERPROFILE%\ClickFixGuard_Quarantine
 ```
 
-Files are moved to `%USERPROFILE%\ClickFixGuard_Quarantine`. A manifest with the original path and the hash is written next to them. Registry keys are exported before removal, tasks before unregistration.
+They keep a `.quarantine` extension, so Windows will not run them even if you double-click. Registry keys and scheduled tasks are exported next to them, and a manifest records every original path.
 
-## 4. Reboot and re-check
+Nothing is permanently deleted.
+
+## 5. Reboot
 
 ```powershell
 Restart-Computer
 ```
 
-After the reboot:
+Then run the tool again. The high findings must be zero. If a file could not be moved because it was in use, the first run says `failed`: the second run after the reboot removes it.
 
-```powershell
-.\src\ClickFixGuard.ps1
-```
+## 6. Change your passwords
 
-The summary should show no high or medium findings.
+From a different device, in this order:
 
-## 5. Rotate credentials
+1. Email.
+2. Discord: password, 2FA, Settings, Devices, Remove all.
+3. Steam, banking, exchanges, VPN.
+4. Crypto wallets. If an extension was open, the seed is compromised.
 
-From a different device, in this order: email, Discord (password, 2FA, remove all devices), Steam and banking, crypto wallets, everything else.
-
-Do not skip this step. Removing the file does not log the attacker out.
-
-## Optional
-
-Block the C2 addresses (needs an elevated window):
-
-```powershell
-.\src\ClickFixGuard.ps1 -BlockC2
-```
-
-Remove the block later:
-
-```powershell
-.\src\ClickFixGuard.ps1 -UnblockC2
-```
-
-Full recursive sweep, slow:
-
-```powershell
-.\src\ClickFixGuard.ps1 -Deep
-```
-
-Save a report for a support thread:
-
-```powershell
-.\src\ClickFixGuard.ps1 -Deep -ReportPath .\clickfix-report.json
-```
+Removing the file does not close the session the attacker already has. Revoking the sessions does.
 
 ## If something looks wrong
 
-Open an issue with the output of the audit and the Windows version. Do not attach live malware.
+Undo the whole run:
+
+```text
+ClickFixGuard.cmd -Restore
+```
+
+Show the plan without touching anything:
+
+```text
+ClickFixGuard.cmd -WhatIf
+```
+
+Save a report to attach to an issue:
+
+```text
+ClickFixGuard.cmd -ReportPath report.json
+```
+
+Block the known command and control addresses (needs administrator):
+
+```text
+ClickFixGuard.cmd -BlockC2
+```
+
+Remove those rules later:
+
+```text
+ClickFixGuard.cmd -UnblockC2
+```
+
+## What not to do
+
+- Do not run a second "cleaner" at the same time.
+- Do not delete the quarantine folder before you have rebooted and checked the machine.
+- Do not assume the machine is clean because the Run keys are empty. This family does not use them.

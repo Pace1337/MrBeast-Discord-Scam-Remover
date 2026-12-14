@@ -1,0 +1,52 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and publish
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Parse the engine
+        shell: pwsh
+        run: |
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            (Resolve-Path ./src/ClickFixGuard.ps1).Path, [ref]$null, [ref]$errors
+          ) | Out-Null
+          if ($errors.Count -gt 0) { $errors; exit 1 }
+
+      - name: Run tests
+        shell: pwsh
+        run: Invoke-Pester -Path ./tests -Output Detailed
+
+      - name: Build the archive
+        shell: pwsh
+        run: ./tools/Build-Release.ps1 -Version $env:GITHUB_REF_NAME.TrimStart('v')
+
+      - name: Publish the release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.zip
+          generate_release_notes: true
+          body: |
+            Windows 10 and 11. PowerShell 5.1, already installed.
+
+            Download the zip, extract it, double-click ClickFixGuard.cmd.
+            The tool scans, shows what it found and where, then asks before
+            removing anything.
+
+            Files are quarantined, never deleted, and a manifest lets you undo
+            the run with `ClickFixGuard.cmd -Restore`.
+
+            Read docs/VARIANTS.md for what is detected and what is not.

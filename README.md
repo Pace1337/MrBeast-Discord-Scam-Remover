@@ -1,209 +1,218 @@
 # ClickFixGuard
 
-A single-file PowerShell tool that finds and removes the ClickFix loader and the fake "AdobeARM" implant described in [docs/ANALYSIS.md](docs/ANALYSIS.md).
+A single-file Windows tool that finds the ClickFix loader and the fake "AdobeARM" implant, shows you where they are, and asks before removing anything.
 
-![PowerShell 5.1](https://img.shields.io/badge/PowerShell-5.1%2B-blue)
-![Windows 10/11](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-lightgrey)
-![License MIT](https://img.shields.io/badge/license-MIT-green)
+It is built for the infection behind the "MrBeast $2,500 giveaway" and "free crypto casino credits" messages on Discord: a fake Cloudflare page, a pasted PowerShell command, a 5.9 MB unsigned payload, and persistence through the Startup folder.
 
 ```text
-ClickFixGuard 1.0.0
-Host: DESKTOP-EXAMPLE   User: user   Admin: False   2026-12-14T14:01:08
+  +--------------------------------------------------------------------+
+  |  ClickFixGuard 2.0.0                                               |
+  |  ClickFix loader and AdobeARM implant: find, show, remove          |
+  +--------------------------------------------------------------------+
 
--- Startup folder --
-  [HIGH] File: C:\Users\user\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup\AdobeARM.lnk
-        Target: C:\Windows\System32\wscript.exe C:\Users\user\AppData\Roaming\Adobe\ARM\AdobeARM.vbs
+  Scanning. Read-only until you answer the question at the end.
 
-Summary
-  1 finding(s): 1 high, 0 medium, 0 low, 0 info
-  Read-only run. Re-run with -Remediate to apply the plan above.
+  Loader scripts in user-writable folders ............... 1 finding
+       [HIGH] ClickFix loader script
+              %TEMP%\S836.ps1
+              568 KB - loader filename pattern; word-list obfuscation, 98% letters
+  Startup folders ....................................... 1 finding
+       [HIGH] Startup shortcut
+              %APPDATA%\...\Startup\AdobeARM.lnk
+              references AdobeARM; targets a script host -> wscript.exe "...\AdobeARM.vbs"
+  Run and RunOnce keys .................................. clean
+  ...
+  Result
+    6 finding(s): 5 high, 1 low, 0 medium, 0 info
+
+  Removal plan
+   1. ClickFix loader script        %TEMP%\S836.ps1            move to quarantine
+   2. VBS launcher                  %APPDATA%\Adobe\ARM\...     move to quarantine
+   ...
+
+  Do you want to start the removal procedure? [Y/n]
 ```
 
 ---
 
-## The problem this addresses
+## Why this exists
 
-The ClickFix page asks you to open Run and paste a command. If you do, a PowerShell loader downloads AES-encrypted shellcode and runs it from memory, then drops a 5.9 MB unsigned executable disguised as Adobe ARM.
+This started with a real infection on a real machine. A Discord message about a MrBeast giveaway, a page that asked to "verify you are human", a PowerShell command pasted into the Run dialog. The cleanup took an evening of reading Prefetch files and registry keys, and the guides online either skipped the persistence or told people to run another one-liner from a stranger.
 
-The part most cleanup guides miss: **the persistence is a shortcut in the Startup folder, not a registry Run key.** A machine can have zero suspicious Run entries and still be infected, because `wscript.exe` starts the VBS on every logon. The second execution is what turns a one-off infection into an incident.
+So this repository is the tool I wished I had at the start, plus the analysis it was based on. It is deliberately boring: one PowerShell file you can read, a launcher you can double-click, and a quarantine folder you can undo.
 
-This tool looks for the whole chain, not just the files:
+---
 
-| Stage | What it is | Where it lives |
+## Download and run
+
+You need Windows 10 or 11. PowerShell 5.1 is already installed on both.
+
+1. Open the [Releases](../../releases) page and download `ClickFixGuard-2.0.0.zip`.
+2. Extract the zip anywhere. Desktop is fine.
+3. Double-click **`ClickFixGuard.cmd`**.
+4. Answer the question at the end.
+
+Windows will ask for administrator rights. Accept: scheduled tasks, services and WMI cannot be read without them. If you refuse, the tool still runs and simply reports those sections as unavailable.
+
+If SmartScreen blocks the file because it came from the internet, click **More info** then **Run anyway**. If you prefer to clear the mark first, right-click the zip, **Properties**, tick **Unblock**, then extract.
+
+There is no `irm ... | iex` one-liner in this project, on purpose. This tool exists because people paste commands from web pages.
+
+---
+
+## What it removes
+
+| Artifact | Where | Why it matters |
 |---|---|---|
-| 1 | Obfuscated PowerShell loader, ~581 KB | `%TEMP%\*.ps1` |
-| 1b | Launcher command written by the kit | `%TEMP%\curandle.txt` |
-| 2 | Unsigned payload, 5,938,176 bytes | `%TEMP%\<random>.exe` |
-| 2b | Copy used for persistence | `%APPDATA%\Adobe\ARM\AdobeARM.exe` |
-| 3 | VBS launcher with C2 arguments | `%APPDATA%\Adobe\ARM\AdobeARM.vbs` |
-| 4 | Startup shortcut | `...\Startup\AdobeARM.lnk` |
-| 5 | In-memory shellcode from the C2 | Never written to disk |
+| ClickFix loader | `%TEMP%\*.ps1`, `%WINDIR%\Temp`, `%APPDATA%` | Downloads and decrypts the in-memory stage |
+| Launch command | `%TEMP%\curandle.txt` | Shows exactly what the page asked you to run |
+| Stage 2 payload | `%TEMP%`, `%APPDATA%`, `%LOCALAPPDATA%`, `%ProgramData%`, Desktop, Downloads | 5.9 MB unsigned executable, fakes Adobe ARM |
+| VBS launcher | `%APPDATA%\Adobe\ARM\AdobeARM.vbs` and renamed copies | Starts the payload with C2 arguments |
+| Startup shortcut | User and common Startup folder | The persistence. No Run key is used. |
+| Autorun values | `Run`, `RunOnce`, `Policies\Explorer\Run` | Older variants of the same kit |
+| Scheduled tasks | Task Scheduler | Variants that survive without the Startup folder |
+| WMI consumers | `root\subscription` | Rare, but a classic ClickFix add-on |
+| COM hijacks | `HKCU\Software\Classes\CLSID` | Points a trusted COM object at a file in `%TEMP%` |
+| Execution traces | Prefetch, BAM, RunMRU | Evidence, reported and optionally deleted |
+
+It also checks `AppInit_DLLs`, `Winlogon` shell and userinit, `Image File Execution Options`, `SilentProcessExit`, a redirected Startup folder, the hosts file and live connections to the known C2 addresses. Those are reported for review, not removed automatically.
+
+A full audit takes about 10 seconds. `-Deep` adds a size and hash sweep of the profile, `ProgramData`, `Windows\Temp` and `Public`; `-ScanAllDrives` does the same on every fixed disk.
 
 ---
 
-## Quick start
+## The part most guides miss
 
-Requires Windows PowerShell 5.1 or PowerShell 7. No modules, no installation, no network access.
+The persistence in this infection is a shortcut in the Startup folder:
 
-1. Download the script and **read it**. It is one file, about 700 lines.
-2. Open a normal PowerShell window and run the audit:
-
-```powershell
-Set-ExecutionPolicy -Scope Process Bypass -Force
-.\src\ClickFixGuard.ps1
+```text
+Startup\AdobeARM.lnk -> wscript.exe -> AdobeARM.vbs -> AdobeARM.exe <C2 arguments>
 ```
 
-3. If it reports findings, apply the remediation:
+There is no Run key, no RunOnce entry, no scheduled task and no service. A machine can have a completely clean autoruns list and still be infected, because the second stage starts at every logon through `wscript.exe`.
 
-```powershell
-.\src\ClickFixGuard.ps1 -Remediate
-```
+A check that needs no tools: legitimate Adobe ARM lives under `Program Files`. A copy at `%APPDATA%\Adobe\ARM\AdobeARM.exe` is not Adobe, regardless of what the version tab says.
 
-4. Reboot, then run the audit again. It should be clean.
+The payload is also written to disk for a reason. It ran twice on the reference machine, ten hours apart, the second time at logon with full user rights. Removing files is not the same as ending that.
 
-Elevation is only needed for scheduled tasks, WMI subscriptions and firewall rules. The file checks run fine as a standard user.
+---
 
-> There is no `irm ... | iex` one-liner on purpose. This tool exists because people paste commands from web pages. Download the file, open it, read it, then run it.
+## Variants
+
+Campaigns rebuild the payload per victim. New filename, new size, new C2, new AES key. Matching only on a hash list would catch almost nobody.
+
+The tool scores behaviour instead: how the script is built, how it decodes, what it allocates, which folder it lives in, and what launches it. See [docs/VARIANTS.md](docs/VARIANTS.md) for the full matrix and for what it does not catch.
 
 ---
 
 ## Safety model
 
-The defaults are deliberately boring.
+- **Audit first.** Without `-Remediate` the tool reads and prints. It writes nothing.
+- **Quarantine, not delete.** Files move to `%USERPROFILE%\ClickFixGuard_Quarantine` with a `.quarantine` extension, so they cannot be started by accident.
+- **Backups before removal.** Registry keys are exported to `.reg`, scheduled tasks to XML, WMI consumers to text.
+- **Manifest.** Every run writes `manifest-<timestamp>.csv` with the original path, the hash and the result.
+- **Undo.** `ClickFixGuard.cmd -Restore` puts back the files and registry keys from the newest manifest.
+- **Narrow.** It removes only items it identifies. Your own tools, games and diagnostic scripts are not touched.
+- **No network.** The tool makes no outbound connection. `-BlockC2` creates local firewall rules and nothing else.
+- **Never executes a sample.** Files are only read, hashed and moved.
 
-- **Read-only unless you pass `-Remediate`.** The audit never writes, moves or deletes anything.
-- **Quarantine, not delete.** Files are moved to `%USERPROFILE%\ClickFixGuard_Quarantine` with a manifest containing the original path and the SHA-256.
-- **Backups before removal.** Registry keys are exported to `.reg` files, scheduled tasks to XML.
-- **Only identified artefacts are touched.** File matching is by known hash, by the loader/payload size profile in `%TEMP%`, or by an exact path used by this family. Nothing else is removed.
-- **BAM entries are never modified.** They are read-only evidence.
-- **Services are reported, not removed.** Deleting a service automatically is how you break a machine. The tool tells you what to look at.
-- **No telemetry, no network calls.** The only outbound action is optional and local: firewall rules via `-BlockC2`.
-
-If something is reported that you believe is legitimate, do not run `-Remediate` until you have looked at it. The tool prints, for every finding, the exact path and the reason.
-
----
-
-## What it checks
-
-| Check | Severity | Remediation |
-|---|---|---|
-| Known stage-1 and stage-2 file names in `%TEMP%` | High | Quarantine |
-| Any `.ps1` over 300 KB in `%TEMP%` | Medium | Manual |
-| Files matching the payload size profile, hash-verified | High | Quarantine |
-| `%APPDATA%\Adobe\ARM` contents | High / Medium | Quarantine if hash matches |
-| Startup shortcuts that call `wscript`/`cscript` with a `.vbs` | High | Quarantine |
-| Run/RunOnce values with `powershell -w hidden ... .ps1`, `wscript ... .vbs`, or `AdobeARM` | High | Remove value, key exported |
-| Scheduled tasks calling a script host or a hidden PowerShell | High | Unregister, XML exported |
-| Services with `ImagePath` under `AppData`, `Users\Public` or `Windows\Temp` | High | Manual |
-| WMI `CommandLineEventConsumer` with a suspicious command line | High | Remove consumer |
-| COM hijack: `HKCU\...\CLSID\*\InprocServer32` pointing into `AppData` or `Temp` | High | Remove key, exported |
-| `AppInit_DLLs`, unknown `Winlogon\Notify` entries | Medium | Manual |
-| Prefetch entries for the payload | Medium | Optional, `-CleanTraces` |
-| Active connections to the C2 addresses | High | Investigate |
-| Hosts file entries for the C2 addresses | Medium | Manual |
-| Defender service state | Info | Report only |
-
-`-Deep` adds a recursive sweep by exact file size and hash over the profile, `ProgramData`, `Windows\Temp` and `Public`. `-ScanAllDrives` runs the same sweep on every fixed drive. Both are slow and only worth running when you want certainty.
+`-Purge` is the only destructive option and it is opt-in: it deletes the quarantine folder, which also removes your ability to restore.
 
 ---
 
 ## Options
 
-| Option | Description |
+| Command | What it does |
 |---|---|
-| `-Remediate` | Apply the remediation plan. Without it the run is read-only. |
-| `-QuarantineDir <path>` | Where to store quarantined files and backups. Default `%USERPROFILE%\ClickFixGuard_Quarantine`. |
-| `-Purge` | Delete the quarantine folder after remediation. |
-| `-BlockC2` | Add outbound firewall rules for the three known C2 addresses. Requires elevation. |
-| `-UnblockC2` | Remove the rules created by `-BlockC2`. |
-| `-CleanTraces` | Delete Prefetch entries related to the payload. |
-| `-Deep` | Recursive size and hash sweep of user-writable locations. |
-| `-ScanAllDrives` | Recursive sweep on every fixed drive. |
-| `-ReportPath <file>` | Write findings to JSON. |
+| `ClickFixGuard.cmd` | Guided audit, then asks before removing |
+| `ClickFixGuard.cmd -Remediate` | Removes after the plan is shown, still asks |
+| `ClickFixGuard.cmd -Remediate -Yes` | No questions, for scripts |
+| `ClickFixGuard.cmd -WhatIf` | Shows the plan, changes nothing |
+| `ClickFixGuard.cmd -Deep` | Adds the recursive sweep |
+| `ClickFixGuard.cmd -ScanAllDrives` | Sweeps every fixed disk |
+| `ClickFixGuard.cmd -CleanTraces` | Deletes Prefetch entries for the payload |
+| `ClickFixGuard.cmd -BlockC2` | Adds outbound firewall rules for the C2 IPs |
+| `ClickFixGuard.cmd -UnblockC2` | Removes those rules |
+| `ClickFixGuard.cmd -Restore` | Undoes the newest run |
+| `ClickFixGuard.cmd -ReportPath report.json` | Saves the findings as JSON |
+| `ClickFixGuard.cmd -QuarantineDir D:\q` | Uses a different quarantine folder |
 
-Standard `-WhatIf` and `-Confirm` work as expected because the script uses `SupportsShouldProcess`.
-
----
-
-## Reading the output
-
-Every finding is printed when it is found:
-
-```text
-[HIGH] File: C:\Users\user\AppData\Roaming\Adobe\ARM\AdobeARM.vbs
-       Known sample: AdobeARM.vbs launcher
-```
-
-- `High` means it matches this family directly. Act on it.
-- `Medium` means it matches the profile but not a known hash. Look at it before deciding.
-- `Low` and `Info` are context: empty malware folders, Defender state, execution traces.
-
-The final plan lists only the items the tool can remove itself. Findings marked `Manual review` stay in the report for you to handle.
-
----
-
-## Removing the firewall rules
+Running the engine directly works too:
 
 ```powershell
-.\src\ClickFixGuard.ps1 -UnblockC2
+powershell -ExecutionPolicy Bypass -File .\src\ClickFixGuard.ps1 -WhatIf
 ```
-
-Rules are named `ClickFixGuard - C2 block <ip>`, so you can also remove them from Windows Defender Firewall by hand.
 
 ---
 
-## What this tool does not do
+## After the removal
 
-- It does not restore stolen credentials. If the implant ran, rotate everything from a clean device. See section 10 of the analysis.
-- It does not remove a payload that is already running in memory. Reboot after remediation, or terminate `wscript`/`AdobeARM` first.
-- It does not detect a recompiled payload with a new hash and a new size. If you have such a sample, open an issue with the hash and the file size, and it gets added.
-- It does not clean other malware families. It is narrow on purpose: narrow tools have fewer false positives.
+Removing the file does not log the attacker out.
+
+1. Reboot, then run the tool again. High findings must be zero.
+2. Change passwords from a different device. Email first, because it is the reset path for everything else.
+3. Discord: password, then 2FA, then Settings, Devices, Remove all. Check sent messages and warn your contacts.
+4. Steam, banking, exchanges, VPN: password and session revocation.
+5. If a wallet extension was open, treat the seed phrase as compromised. New wallet on a clean device, move the funds, revoke approvals.
+
+A password change does not end an open session. Revoking the sessions is the step that matters, and it is the one most people skip.
 
 ---
 
-## Indicators used
+## Limits
 
-Full list in [iocs/iocs.json](iocs/iocs.json).
+- It does not clean other malware families. It is narrow on purpose.
+- It does not detect a fully recompiled payload with a new size and no matching markers. The persistence checks still catch the launcher in that case.
+- It does not restore stolen credentials.
+- It cannot remove a file that is running. Reboot and run it again.
+- Services are reported, never removed automatically. Deleting a service is how you break a machine.
+- If the infection used a mechanism that is not in the list above, the tool will say clean. The analysis in [docs/ANALYSIS.md](docs/ANALYSIS.md) explains how to check by hand.
 
-```text
-Hashes (SHA-256)
-BF90FD5B423AF3520413B5D6683839D98445535D15045E9C8966C858B8060B12  stage 1 loader
-732CB4ED71E84810C4EFFC9AD84734B67AF0D590E217EDE06C710E7B79200F46  stage 2 payload / AdobeARM.exe
-17EE0D0015B14D44F2220E7C47F1198DF199F4A40C3CB62B9CE4803221505AB7  AdobeARM.vbs
-98750C970207C7E1AB191DB617A13CEF6FE6685B94F241BDC20108F3B78280F6  Startup shortcut
-
-Network
-http://85.234.100.31/yrjrs/sjrhsd.bba
-68.164.4.84:123
-81.127.234.248:21101
-```
-
-Hashes are likely unique per campaign. The path and behaviour checks matter more than the hashes.
+The `-Remediate` path was tested end to end on a synthetic infection with a loader script, a payload, a VBS launcher, a Startup shortcut, a Run value and a scheduled task. All eight items were quarantined, backed up and then restored from the manifest without errors.
 
 ---
 
 ## FAQ
 
 **Is this an antivirus?**
-No. It is a targeted removal script for one family. It does not replace an antivirus, and it does not scan for anything else.
+No. It targets one family and the persistence shapes around it. Keep a real antivirus.
+
+**Do I have to run it as administrator?**
+For the full scan, yes. Scheduled tasks, services and WMI need it. File checks work as a normal user.
 
 **Can it break my machine?**
-It only touches items it identifies. Files are quarantined, registry keys are exported first, tasks are exported to XML. The destructive step is yours: `-Purge` deletes the backups.
+It moves files and removes the specific registry values and tasks it identified. Everything is backed up first. Nothing else is touched. Restore is one command.
 
-**I ran it and it found nothing, but I pasted the command.**
-Check the Prefetch and BAM output, and run `-Deep`. If the page ran the loader, the temp files may have been cleaned by the system already, but the execution traces remain.
+**I pasted the command but the tool finds nothing.**
+The loader may have been cleaned by Windows already. Run `-Deep`, and look at the Prefetch, BAM and RunMRU sections: they show what executed. If Defender is off on your machine, there is no AV telemetry either.
 
-**Why is Defender reported as off?**
-Because on the reference host it was disabled on purpose months earlier, and that is worth knowing: no AV telemetry means no second opinion. The tool does not change Defender settings.
+**Why does it report Defender as off?**
+Because on some machines it is off. That is worth knowing before you trust a clean scan. The tool does not change Defender settings.
 
 **Does it work on PowerShell 7?**
-Yes. The script is written for 5.1 and tested on 7.
+Yes. It is written for 5.1 and tested on 7.
+
+**Why PowerShell and not C#?**
+Because it runs on a fresh Windows install without a compiler, and you can read every line before executing it. A binary would ask for more trust than this project has earned.
 
 ---
 
+## Repository layout
+
+```text
+ClickFixGuard.cmd          double-click launcher
+src/ClickFixGuard.ps1      the engine, one file
+docs/ANALYSIS.md           full chain analysis with hashes and timeline
+docs/VARIANTS.md           what is detected and what is not
+docs/QUICKSTART.md         five-minute guide
+iocs/iocs.json             machine-readable indicators
+tests/                     Pester tests
+tools/Build-Release.ps1    builds the release archive
+```
+
 ## Contributing
 
-Samples, hashes, false-positive reports and new persistence locations are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). Please do not attach live malware to an issue; share a hash or a link to a public sandbox report instead.
+Samples, hashes, false positives and new persistence locations are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first. Do not attach live malware to an issue.
 
 ## License
 
@@ -211,4 +220,4 @@ MIT. See [LICENSE](LICENSE).
 
 ## Disclaimer
 
-This tool is provided as-is, without warranty. It automates the removal steps documented in the analysis, on the assumption that you have reviewed the findings first. Use it on a machine you own or are authorised to administer.
+This tool is provided as is. It automates the removal steps documented in the analysis, on the assumption that you read the findings before answering yes. Use it on a machine you own or are authorised to administer.

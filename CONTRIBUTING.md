@@ -15,7 +15,8 @@ Thanks for taking the time to look at this.
 1. Test the audit mode (`.\src\ClickFixGuard.ps1`) on a real Windows machine.
 2. If you touch the remediation path, test it with `-WhatIf` first, then on a virtual machine.
 3. Keep the script compatible with Windows PowerShell 5.1. No ternary operators, no null-coalescing, no `??`.
-4. Run the parser check:
+4. Do not remove the `ClickFixGuard-Engine-Marker` comment. The scanner skips any file that carries it, which is what prevents a copy of the tool from being reported as a loader.
+5. Run the parser check:
 
 ```powershell
 $errors = $null
@@ -24,6 +25,12 @@ if ($errors) { $errors; exit 1 }
 ```
 
 5. Update `CHANGELOG.md` if the change is user-visible.
+6. Run the tests and the audit before opening the pull request:
+
+```powershell
+Invoke-Pester -Path .\tests -Output Detailed
+.\src\ClickFixGuard.ps1 -NoPause -NoElevate -WhatIf
+```
 
 ## Style
 

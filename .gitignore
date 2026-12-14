@@ -4,9 +4,14 @@ clickfix-report*.json
 *.report.json
 
 # Backups produced by -Remediate
+*.quarantine
 *.reg
 manifest-*.csv
+RESTORE-*.txt
 task-*.xml
+
+# Build output
+dist/
 
 # OS / editor noise
 Thumbs.db

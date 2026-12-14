@@ -1,16 +1,32 @@
-#requires -Version 5.1
+#Requires -Version 5.1
 
 <#
-    Basic sanity tests for ClickFixGuard.
+    Sanity tests for ClickFixGuard.
 
-    They do not touch the system: they only verify that the script parses, that
-    the comment-based help is present, and that the audit mode starts and exits
-    without throwing on harmless sections.
+    They never remediate anything. The functional tests check that the engine
+    parses, that the safety switches exist, and that the launcher points at the
+    engine. The live scan is exercised by CI as a separate step.
 #>
 
-$scriptPath = Join-Path $PSScriptRoot '..\src\ClickFixGuard.ps1'
+BeforeAll {
+    $root       = Split-Path -Parent $PSScriptRoot
+    $scriptPath = Join-Path $root 'src\ClickFixGuard.ps1'
+    $launcher   = Join-Path $root 'ClickFixGuard.cmd'
 
-Describe 'ClickFixGuard script' {
+    $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+        $scriptPath,
+        [ref]$null,
+        [ref]$null
+    )
+
+    $parameterNames = @()
+    if ($ast.ParamBlock) {
+        $parameterNames = $ast.ParamBlock.Parameters |
+            ForEach-Object { $_.Name.VariablePath.UserPath }
+    }
+}
+
+Describe 'ClickFixGuard engine' {
 
     It 'exists' {
         Test-Path -LiteralPath $scriptPath | Should -BeTrue
@@ -19,7 +35,7 @@ Describe 'ClickFixGuard script' {
     It 'parses without syntax errors' {
         $errors = $null
         [System.Management.Automation.Language.Parser]::ParseFile(
-            (Resolve-Path -LiteralPath $scriptPath).Path,
+            $scriptPath,
             [ref]$null,
             [ref]$errors
         ) | Out-Null
@@ -28,23 +44,69 @@ Describe 'ClickFixGuard script' {
     }
 
     It 'declares comment-based help' {
-        $help = Get-Help -Full -Name $scriptPath -ErrorAction SilentlyContinue
-        $help.Synopsis | Should -Not -BeNullOrEmpty
+        (Get-Help -Full -Name $scriptPath -ErrorAction SilentlyContinue).Synopsis |
+            Should -Not -BeNullOrEmpty
     }
 
-    It 'documents the safety switch' {
-        $ast = [System.Management.Automation.Language.Parser]::ParseFile(
-            (Resolve-Path -LiteralPath $scriptPath).Path,
-            [ref]$null,
-            [ref]$null
-        )
+    It 'requires PowerShell 5.1' {
+        (Get-Content -LiteralPath $scriptPath -TotalCount 1) | Should -Be '#Requires -Version 5.1'
+    }
 
-        $paramBlock = $ast.ParamBlock
-        $paramBlock | Should -Not -BeNullOrEmpty
+    It 'exposes the safety switches' {
+        $parameterNames | Should -Contain 'Remediate'
+        $parameterNames | Should -Contain 'WhatIf'
+        $parameterNames | Should -Contain 'Restore'
+        $parameterNames | Should -Contain 'QuarantineDir'
+        $parameterNames | Should -Contain 'ReportPath'
+    }
 
-        $names = $paramBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath }
-        $names | Should -Contain 'Remediate'
-        $names | Should -Contain 'QuarantineDir'
-        $names | Should -Contain 'ReportPath'
+    It 'contains the self-identification marker' {
+        Select-String -LiteralPath $scriptPath -Pattern 'ClickFixGuard-Engine-Marker' -Quiet |
+            Should -BeTrue
+    }
+
+    It 'contains every known hash from the analysis' {
+        $content = Get-Content -LiteralPath $scriptPath -Raw
+
+        $content | Should -Match 'BF90FD5B423AF3520413B5D6683839D98445535D15045E9C8966C858B8060B12'
+        $content | Should -Match '732CB4ED71E84810C4EFFC9AD84734B67AF0D590E217EDE06C710E7B79200F46'
+        $content | Should -Match '17EE0D0015B14D44F2220E7C47F1198DF199F4A40C3CB62B9CE4803221505AB7'
+        $content | Should -Match '98750C970207C7E1AB191DB617A13CEF6FE6685B94F241BDC20108F3B78280F6'
+    }
+
+    It 'does not contain placeholder repository links' {
+        (Get-Content -LiteralPath $scriptPath -Raw) | Should -Not -Match '<your-user>'
+    }
+}
+
+Describe 'Launcher' {
+
+    It 'exists' {
+        Test-Path -LiteralPath $launcher | Should -BeTrue
+    }
+
+    It 'starts the engine with a per-process execution policy bypass' {
+        $content = Get-Content -LiteralPath $launcher -Raw
+        $content | Should -Match 'ExecutionPolicy Bypass'
+        $content | Should -Match 'ClickFixGuard\.ps1'
+    }
+
+    It 'looks for the engine next to itself and under src' {
+        $content = Get-Content -LiteralPath $launcher -Raw
+        $content | Should -Match '%~dp0ClickFixGuard\.ps1'
+        $content | Should -Match '%~dp0src\\ClickFixGuard\.ps1'
+    }
+}
+
+Describe 'Repository files' {
+
+    It 'has a valid IOC file' {
+        $json = Get-Content -LiteralPath (Join-Path $root 'iocs\iocs.json') -Raw | ConvertFrom-Json
+        $json.hashes.Count | Should -BeGreaterThan 0
+        $json.hashes[0].sha256.Length | Should -Be 64
+    }
+
+    It 'has a build script' {
+        Test-Path -LiteralPath (Join-Path $root 'tools\Build-Release.ps1') | Should -BeTrue
     }
 }

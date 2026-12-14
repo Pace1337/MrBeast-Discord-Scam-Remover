@@ -74,6 +74,7 @@
     "The implant reconnects at logon via wscript.exe"
   ],
   "references": [
-    "https://github.com/<your-user>/ClickFixGuard/blob/main/docs/ANALYSIS.md"
+    "docs/ANALYSIS.md",
+    "docs/VARIANTS.md"
   ]
 }

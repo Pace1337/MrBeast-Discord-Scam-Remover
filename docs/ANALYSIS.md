@@ -4,6 +4,8 @@ A single-host analysis of a ClickFix infection and the chain that feeds the "MrB
 
 Date of infection: **2026-12-13**. Analysis: static only, no execution of the sample.
 
+The removal tool in this repository automates the checks and the cleanup described below: [README](../README.md). What it detects, and what it misses, is documented in [VARIANTS.md](VARIANTS.md).
+
 ---
 
 ## Summary
@@ -293,6 +295,8 @@ Or run the tool in this repository:
 ---
 
 ## Removal
+
+The repository tool runs this sequence with backups and a manifest. The manual version is below, for reference and for machines where you cannot run a script.
 
 Order: terminate, quarantine, verify, delete, reboot, verify again.
 

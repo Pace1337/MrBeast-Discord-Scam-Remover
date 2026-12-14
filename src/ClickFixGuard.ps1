@@ -501,10 +501,16 @@ function Test-Prefetch {
 function Test-Network {
     Write-Section 'Network'
 
+    # The NetTCPIP module creates aliases when it loads and announces them under
+    # -WhatIf. Suppress that noise locally so the audit output stays readable.
+    $previousWhatIf = $WhatIfPreference
     try {
+        $WhatIfPreference = $false
         $connections = @(Get-NetTCPConnection -ErrorAction Stop | Where-Object { $script:KnownIps -contains $_.RemoteAddress })
     } catch {
         $connections = @()
+    } finally {
+        $WhatIfPreference = $previousWhatIf
     }
 
     foreach ($connection in $connections) {

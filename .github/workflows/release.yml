@@ -42,7 +42,8 @@ jobs:
           body: |
             Windows 10 and 11. PowerShell 5.1, already installed.
 
-            Download the zip, extract it, double-click MrBeast-Discord-Scam-Remover.cmd.
+            Download the zip and extract it. Everything unpacks into one folder:
+            open it and double-click MrBeast-Discord-Scam-Remover.cmd.
 
             The tool scans, shows what it found and where, moves the bad files into
             a quarantine folder, and opens that folder so you can read the list.

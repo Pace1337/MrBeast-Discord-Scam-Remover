@@ -10,7 +10,7 @@ Project page: <https://pace1337.github.io/MrBeast-Discord-Scam-Remover/>
 
 ```text
   +--------------------------------------------------------------------+
-  |  MrBeast Discord Scam Remover 2.1.0                                |
+  |  MrBeast Discord Scam Remover 2.1.1                                |
   |  MrBeast scam malware and AdobeARM implant: find and remove        |
   +--------------------------------------------------------------------+
 
@@ -77,7 +77,7 @@ So this is the tool I wanted at the start, plus the notes I took along the way. 
 
 You need Windows 10 or 11. PowerShell 5.1 is already installed on both.
 
-1. Open the [Releases](../../releases) page and download the latest `MrBeast-Discord-Scam-Remover-2.1.0.zip`.
+1. Open the [Releases](../../releases) page and download the latest `MrBeast-Discord-Scam-Remover-2.1.1.zip`.
 2. Extract the zip anywhere. Desktop is fine.
 3. Double-click **`MrBeast-Discord-Scam-Remover.cmd`**.
 4. Let Windows ask for administrator rights. Scheduled tasks, services and WMI cannot be read without them. If you refuse, the tool still runs and skips those checks.

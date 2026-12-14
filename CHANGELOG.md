@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented here. Maintained by [Pace1337](https://github.com/Pace1337).
 
+## 2.1.1 - 2026-12-14
+
+- Fixed the engine trying to ask a question on a build runner with no console. CI now scans and exits, and never waits for input.
+
 ## 2.1.0 - 2026-12-14
 
 - Removed every command-line switch. Double-click is the only interface.

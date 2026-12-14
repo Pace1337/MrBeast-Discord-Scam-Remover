@@ -61,6 +61,12 @@ Describe 'MrBeastScamRemover engine' {
         $content | Should -Match "Join-Path \`$env:TEMP 'tic\.txt'"
     }
 
+    It 'never waits for input on a build runner' {
+        $content | Should -Match '\$env:CI'
+        $content | Should -Match '\$env:GITHUB_ACTIONS'
+        $content | Should -Match 'IsCI'
+    }
+
     It 'always runs the deep sweep' {
         $content | Should -Match '(?m)^\s*Test-DeepSweep\s*$'
         $content | Should -Not -Match 'if\s*\(\s*\$Deep\s*\)'

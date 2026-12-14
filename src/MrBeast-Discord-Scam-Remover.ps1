@@ -9,13 +9,13 @@ remember. It scans the machine, shows what it found, moves the bad files into
 a quarantine folder so you can look at them, and then asks whether to delete
 that folder for good.
 
-Version 2.1.0. MIT. Built by Pace1337.
+Version 2.1.1. MIT. Built by Pace1337.
 #>
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference    = 'SilentlyContinue'
 
-$script:Version = '2.1.0'
+$script:Version = '2.1.1'
 $script:RunId   = Get-Date -Format 'yyyyMMdd-HHmmss'
 
 $script:QuarantineRoot = Join-Path $env:USERPROFILE 'MrBeastScam_Quarantine'
@@ -25,9 +25,12 @@ $script:IsAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.Wind
     [Security.Principal.WindowsBuiltInRole]::Administrator)
 
 # A real double-click has a console and nothing redirected. CI and pipes do
-# not, so the tool scans and stops without touching anything.
+# not, so the tool scans and stops without touching anything. GitHub sets CI,
+# and a runner has no one to answer the y/n questions anyway.
+$script:IsCI = [bool]($env:CI -or $env:GITHUB_ACTIONS -or $env:TF_BUILD)
 $script:CanPrompt = ($Host.Name -eq 'ConsoleHost') -and
                     [Environment]::UserInteractive -and
+                    (-not $script:IsCI) -and
                     (-not [Console]::IsInputRedirected) -and
                     (-not [Console]::IsOutputRedirected)
 

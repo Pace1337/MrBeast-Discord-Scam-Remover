@@ -22,7 +22,7 @@ jobs:
         run: |
           $errors = $null
           [System.Management.Automation.Language.Parser]::ParseFile(
-            (Resolve-Path ./src/ClickFixGuard.ps1).Path, [ref]$null, [ref]$errors
+            (Resolve-Path ./src/MrBeast-Discord-Scam-Remover.ps1).Path, [ref]$null, [ref]$errors
           ) | Out-Null
           if ($errors.Count -gt 0) { $errors; exit 1 }
 
@@ -42,11 +42,11 @@ jobs:
           body: |
             Windows 10 and 11. PowerShell 5.1, already installed.
 
-            Download the zip, extract it, double-click ClickFixGuard.cmd.
+            Download the zip, extract it, double-click MrBeast-Discord-Scam-Remover.cmd.
             The tool scans, shows what it found and where, then asks before
             removing anything.
 
             Files are quarantined, never deleted, and a manifest lets you undo
-            the run with `ClickFixGuard.cmd -Restore`.
+            the run with `MrBeast-Discord-Scam-Remover.cmd -Restore`.
 
-            Read docs/VARIANTS.md for what is detected and what is not.
+            Read docs/MRBEAST-DISCORD-SCAM-VARIANTS.md for what is detected and what is not.

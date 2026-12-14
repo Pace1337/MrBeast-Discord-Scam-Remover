@@ -12,15 +12,15 @@ Thanks for taking the time to look at this.
 
 ## Before you open a pull request
 
-1. Test the audit mode (`.\src\ClickFixGuard.ps1`) on a real Windows machine.
+1. Test the audit mode (`.\src\MrBeast-Discord-Scam-Remover.ps1`) on a real Windows machine.
 2. If you touch the remediation path, test it with `-WhatIf` first, then on a virtual machine.
 3. Keep the script compatible with Windows PowerShell 5.1. No ternary operators, no null-coalescing, no `??`.
-4. Do not remove the `ClickFixGuard-Engine-Marker` comment. The scanner skips any file that carries it, which is what prevents a copy of the tool from being reported as a loader.
+4. Do not remove the `MrBeastScamRemover-Engine-Marker` comment. The scanner skips any file that carries it, which is what prevents a copy of the tool from being reported as a loader.
 5. Run the parser check:
 
 ```powershell
 $errors = $null
-[System.Management.Automation.Language.Parser]::ParseFile(".\src\ClickFixGuard.ps1", [ref]$null, [ref]$errors) | Out-Null
+[System.Management.Automation.Language.Parser]::ParseFile(".\src\MrBeast-Discord-Scam-Remover.ps1", [ref]$null, [ref]$errors) | Out-Null
 if ($errors) { $errors; exit 1 }
 ```
 
@@ -29,7 +29,7 @@ if ($errors) { $errors; exit 1 }
 
 ```powershell
 Invoke-Pester -Path .\tests -Output Detailed
-.\src\ClickFixGuard.ps1 -NoPause -NoElevate -WhatIf
+.\src\MrBeast-Discord-Scam-Remover.ps1 -NoPause -NoElevate -WhatIf
 ```
 
 ## Style

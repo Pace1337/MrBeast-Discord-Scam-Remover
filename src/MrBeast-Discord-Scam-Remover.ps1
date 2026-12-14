@@ -1,13 +1,14 @@
 #Requires -Version 5.1
-# ClickFixGuard-Engine-Marker: the scanner skips any file that carries this
+# MrBeastScamRemover-Engine-Marker: the scanner skips any file that carries this
 # line, so a copy of the tool is never reported or quarantined.
 <#
 .SYNOPSIS
-    ClickFixGuard - find and remove the ClickFix loader and the fake AdobeARM
-    implant, plus the persistence shapes used by its variants.
+    MrBeast Discord Scam Remover - find and remove the MrBeast Discord
+    giveaway malware and the fake AdobeARM implant, plus the persistence
+    shapes used by its variants.
 
 .DESCRIPTION
-    Double-click ClickFixGuard.cmd for the guided mode. The tool scans the
+    Double-click MrBeast-Discord-Scam-Remover.cmd for the guided mode. The tool scans the
     machine, prints what it found and where, then asks whether it should run
     the removal procedure.
 
@@ -16,7 +17,7 @@
     records the whole operation in a manifest that can be used to undo it.
 
 .PARAMETER Interactive
-    Force the guided interface. Used by ClickFixGuard.cmd.
+    Force the guided interface. Used by MrBeast-Discord-Scam-Remover.cmd.
 
 .PARAMETER Remediate
     Run the removal without asking. Skips the interactive prompt.
@@ -56,7 +57,7 @@
 
 .PARAMETER QuarantineDir
     Folder for quarantined files, backups and manifests.
-    Default: %USERPROFILE%\ClickFixGuard_Quarantine
+    Default: %USERPROFILE%\MrBeastScam_Quarantine
 
 .PARAMETER ReportPath
     Write the findings to a JSON file at this path.
@@ -72,17 +73,17 @@
     that contain extracted malware text.
 
 .EXAMPLE
-    .\ClickFixGuard.cmd
+    .\MrBeast-Discord-Scam-Remover.cmd
 
     Double-click equivalent. Audit, show findings, ask, remove.
 
 .EXAMPLE
-    .\src\ClickFixGuard.ps1 -Remediate -Yes -Deep -ReportPath .\report.json
+    .\src\MrBeast-Discord-Scam-Remover.ps1 -Remediate -Yes -Deep -ReportPath .\report.json
 
     Unattended full run with a JSON report.
 
 .EXAMPLE
-    .\src\ClickFixGuard.ps1 -Restore
+    .\src\MrBeast-Discord-Scam-Remover.ps1 -Restore
 
     Undo the most recent removal run using its manifest.
 
@@ -121,7 +122,7 @@ $script:RunId   = Get-Date -Format 'yyyyMMdd-HHmmss'
 if ($QuarantineDir) {
     $script:QuarantineDir = [IO.Path]::GetFullPath($QuarantineDir)
 } else {
-    $script:QuarantineDir = Join-Path $env:USERPROFILE 'ClickFixGuard_Quarantine'
+    $script:QuarantineDir = Join-Path $env:USERPROFILE 'MrBeastScam_Quarantine'
 }
 
 $script:IsAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
@@ -143,7 +144,7 @@ $script:Targets    = @{}
 # Observed in the reference infection. Variants change names, sizes and
 # addresses, so these are used as a fast path and never as the only rule.
 $script:KnownHashes = @{
-    'BF90FD5B423AF3520413B5D6683839D98445535D15045E9C8966C858B8060B12' = 'ClickFix loader (PowerShell)'
+    'BF90FD5B423AF3520413B5D6683839D98445535D15045E9C8966C858B8060B12' = 'MrBeast scam loader (PowerShell)'
     '732CB4ED71E84810C4EFFC9AD84734B67AF0D590E217EDE06C710E7B79200F46' = 'stage 2 payload / AdobeARM.exe'
     '17EE0D0015B14D44F2220E7C47F1198DF199F4A40C3CB62B9CE4803221505AB7' = 'AdobeARM.vbs launcher'
     '98750C970207C7E1AB191DB617A13CEF6FE6685B94F241BDC20108F3B78280F6' = 'startup shortcut'
@@ -169,8 +170,8 @@ function Write-Banner {
 
     Write-Host ''
     Write-Host $border -ForegroundColor DarkCyan
-    Write-Host ('  |' + (('  ClickFixGuard ' + $script:Version).PadRight($width)) + '|') -ForegroundColor DarkCyan
-    Write-Host ('  |' + ('  ClickFix loader and AdobeARM implant: find, show, remove'.PadRight($width)) + '|') -ForegroundColor DarkCyan
+    Write-Host ('  |' + (('  MrBeast Discord Scam Remover ' + $script:Version).PadRight($width)) + '|') -ForegroundColor DarkCyan
+    Write-Host ('  |' + ('  MrBeast scam malware and AdobeARM implant: find and remove'.PadRight($width)) + '|') -ForegroundColor DarkCyan
     Write-Host $border -ForegroundColor DarkCyan
     Write-Host ''
 
@@ -599,7 +600,7 @@ function Test-LoaderFiles {
             $seen[$file.FullName] = $true
 
             $text  = Get-TextHead -Path $file.FullName
-            if ($text -match 'ClickFixGuard-Engine-Marker') { continue }
+            if ($text -match 'MrBeastScamRemover-Engine-Marker') { continue }
 
             $score = Get-LoaderScore -Text $text -Name $file.Name -Size $file.Length
             $hash  = ''
@@ -639,7 +640,7 @@ function Test-LoaderFiles {
 
             if ($isHigh) {
                 Add-Finding -Rule 'LOADER-SCRIPT' -Severity High -Category File `
-                    -Title 'ClickFix loader script' -Target $file.FullName -Detail $detail -Sha256 $hash `
+                    -Title 'MrBeast scam loader script' -Target $file.FullName -Detail $detail -Sha256 $hash `
                     -Removable -Action 'Quarantine' -ActionLabel 'move to quarantine'
             } else {
                 Add-Finding -Rule 'SCRIPT-PROFILE' -Severity Medium -Category File `
@@ -661,7 +662,7 @@ function Test-LauncherFiles {
             $clean = ($text -replace '\s+', ' ').Trim()
             if ($clean.Length -gt 160) { $clean = $clean.Substring(0, 160) + '...' }
             Add-Finding -Rule 'LAUNCH-COMMAND' -Severity High -Category File `
-                -Title 'Command file written by the ClickFix kit' -Target $curandle `
+                -Title 'Command file written by the scam kit' -Target $curandle `
                 -Detail $clean -Sha256 (Get-FileSha256 $curandle) `
                 -Removable -Action 'Quarantine' -ActionLabel 'move to quarantine'
         }
@@ -1563,7 +1564,7 @@ function Export-WmiConsumer {
     $file = Join-Path $script:QuarantineDir ('{0}_wmi_{1}.txt' -f $script:RunId, $safe)
 
     $lines = New-Object System.Collections.Generic.List[string]
-    $lines.Add('WMI consumer removed by ClickFixGuard ' + $script:Version)
+    $lines.Add('WMI consumer removed by MrBeastScamRemover ' + $script:Version)
     $lines.Add('Class: ' + $Class)
     $lines.Add('Name : ' + $Name)
 
@@ -1795,16 +1796,16 @@ function Write-RestoreNote {
     $file = Join-Path $script:QuarantineDir ('RESTORE-{0}.txt' -f $script:RunId)
 
     $lines = New-Object System.Collections.Generic.List[string]
-    $lines.Add('ClickFixGuard ' + $script:Version + ' - restore instructions')
+    $lines.Add('MrBeastScamRemover ' + $script:Version + ' - restore instructions')
     $lines.Add('Run: ' + $script:RunId)
     $lines.Add('')
     $lines.Add('To undo this run, open PowerShell and execute:')
     $lines.Add('')
-    $lines.Add('    .\ClickFixGuard.cmd -Restore')
+    $lines.Add('    .\MrBeast-Discord-Scam-Remover.cmd -Restore')
     $lines.Add('')
     $lines.Add('or, without the launcher:')
     $lines.Add('')
-    $lines.Add('    powershell -ExecutionPolicy Bypass -File .\src\ClickFixGuard.ps1 -Restore')
+    $lines.Add('    powershell -ExecutionPolicy Bypass -File .\src\MrBeast-Discord-Scam-Remover.ps1 -Restore')
     $lines.Add('')
     $lines.Add('Files are stored with a .quarantine extension. Registry backups are .reg')
     $lines.Add('files, scheduled tasks are .xml files. The manifest with the original path')
@@ -1903,7 +1904,7 @@ function Set-C2Firewall {
     }
 
     if ($Remove) {
-        $rules = @(Get-NetFirewallRule -DisplayName 'ClickFixGuard - C2 block*' -ErrorAction SilentlyContinue)
+        $rules = @(Get-NetFirewallRule -DisplayName 'MrBeastScamRemover - C2 block*' -ErrorAction SilentlyContinue)
         foreach ($rule in $rules) {
             Remove-NetFirewallRule -Name $rule.Name -Confirm:$false -ErrorAction SilentlyContinue
         }
@@ -1912,7 +1913,7 @@ function Set-C2Firewall {
     }
 
     foreach ($ip in $script:KnownC2) {
-        $name = 'ClickFixGuard - C2 block ' + $ip
+        $name = 'MrBeastScamRemover - C2 block ' + $ip
         if (Get-NetFirewallRule -DisplayName $name -ErrorAction SilentlyContinue) { continue }
 
         try {
@@ -2016,7 +2017,7 @@ function Write-Report {
     }
 
     $report = [ordered]@{}
-    $report['tool']      = 'ClickFixGuard'
+    $report['tool']      = 'MrBeastScamRemover'
     $report['version']   = $script:Version
     $report['run_id']    = $script:RunId
     $report['timestamp'] = (Get-Date).ToString('o')

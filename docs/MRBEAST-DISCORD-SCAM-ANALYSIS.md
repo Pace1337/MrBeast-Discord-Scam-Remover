@@ -1,10 +1,10 @@
-# Fake Cloudflare → PowerShell loader → AdobeARM implant
+# MrBeast Discord Scam: Fake Cloudflare → PowerShell Loader → AdobeARM Implant
 
-A single-host analysis of a ClickFix infection and the chain that feeds the "MrBeast giveaway" scam on Discord.
+A single-host analysis of the malware behind the MrBeast Discord giveaway scam, and of the ClickFix-style chain that delivers it.
 
 Date of infection: **2026-12-13**. Analysis: static only, no execution of the sample.
 
-The removal tool in this repository automates the checks and the cleanup described below: [README](../README.md). What it detects, and what it misses, is documented in [VARIANTS.md](VARIANTS.md).
+The removal tool in this repository automates the checks and the cleanup described below: [README](../README.md). What it detects, and what it misses, is documented in [MRBEAST-DISCORD-SCAM-VARIANTS.md](MRBEAST-DISCORD-SCAM-VARIANTS.md).
 
 ---
 
@@ -289,7 +289,7 @@ Get-CimInstance -Namespace root\subscription -Class __FilterToConsumerBinding
 Or run the tool in this repository:
 
 ```powershell
-.\src\ClickFixGuard.ps1
+.\src\MrBeast-Discord-Scam-Remover.ps1
 ```
 
 ---

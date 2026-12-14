@@ -1,4 +1,5 @@
 {
+  "campaign": "MrBeast Discord giveaway scam (fake $2,500 / crypto casino lure)",
   "family": "ClickFix / Operation CloudFix loader with AdobeARM implant",
   "description": "Fake Cloudflare 'verify you are human' page that delivers an obfuscated PowerShell loader and an unsigned implant disguised as Adobe ARM.",
   "first_observed": "2026-12-13",
@@ -74,7 +75,7 @@
     "The implant reconnects at logon via wscript.exe"
   ],
   "references": [
-    "docs/ANALYSIS.md",
-    "docs/VARIANTS.md"
+    "docs/MRBEAST-DISCORD-SCAM-ANALYSIS.md",
+    "docs/MRBEAST-DISCORD-SCAM-VARIANTS.md"
   ]
 }

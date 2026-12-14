@@ -1,7 +1,7 @@
 #Requires -Version 5.1
 
 <#
-    Sanity tests for ClickFixGuard.
+    Sanity tests for MrBeastScamRemover.
 
     They never remediate anything. The functional tests check that the engine
     parses, that the safety switches exist, and that the launcher points at the
@@ -10,8 +10,8 @@
 
 BeforeAll {
     $root       = Split-Path -Parent $PSScriptRoot
-    $scriptPath = Join-Path $root 'src\ClickFixGuard.ps1'
-    $launcher   = Join-Path $root 'ClickFixGuard.cmd'
+    $scriptPath = Join-Path $root 'src\MrBeast-Discord-Scam-Remover.ps1'
+    $launcher   = Join-Path $root 'MrBeast-Discord-Scam-Remover.cmd'
 
     $ast = [System.Management.Automation.Language.Parser]::ParseFile(
         $scriptPath,
@@ -26,7 +26,7 @@ BeforeAll {
     }
 }
 
-Describe 'ClickFixGuard engine' {
+Describe 'MrBeastScamRemover engine' {
 
     It 'exists' {
         Test-Path -LiteralPath $scriptPath | Should -BeTrue
@@ -61,7 +61,7 @@ Describe 'ClickFixGuard engine' {
     }
 
     It 'contains the self-identification marker' {
-        Select-String -LiteralPath $scriptPath -Pattern 'ClickFixGuard-Engine-Marker' -Quiet |
+        Select-String -LiteralPath $scriptPath -Pattern 'MrBeastScamRemover-Engine-Marker' -Quiet |
             Should -BeTrue
     }
 
@@ -88,20 +88,20 @@ Describe 'Launcher' {
     It 'starts the engine with a per-process execution policy bypass' {
         $content = Get-Content -LiteralPath $launcher -Raw
         $content | Should -Match 'ExecutionPolicy Bypass'
-        $content | Should -Match 'ClickFixGuard\.ps1'
+        $content | Should -Match 'MrBeast-Discord-Scam-Remover\.ps1'
     }
 
     It 'looks for the engine next to itself and under src' {
         $content = Get-Content -LiteralPath $launcher -Raw
-        $content | Should -Match '%~dp0ClickFixGuard\.ps1'
-        $content | Should -Match '%~dp0src\\ClickFixGuard\.ps1'
+        $content | Should -Match '%~dp0MrBeast-Discord-Scam-Remover\.ps1'
+        $content | Should -Match '%~dp0src\\MrBeast-Discord-Scam-Remover\.ps1'
     }
 }
 
 Describe 'Repository files' {
 
     It 'has a valid IOC file' {
-        $json = Get-Content -LiteralPath (Join-Path $root 'iocs\iocs.json') -Raw | ConvertFrom-Json
+        $json = Get-Content -LiteralPath (Join-Path $root 'iocs\mrbeast-discord-scam-iocs.json') -Raw | ConvertFrom-Json
         $json.hashes.Count | Should -BeGreaterThan 0
         $json.hashes[0].sha256.Length | Should -Be 64
     }

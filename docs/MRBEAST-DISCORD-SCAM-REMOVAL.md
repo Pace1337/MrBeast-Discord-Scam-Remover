@@ -1,10 +1,10 @@
-# Five-minute guide
+# MrBeast Discord Scam Removal: Five-Minute Guide
 
-For the short version of everything below, read this page only.
+The short version: detect the MrBeast Discord giveaway malware, quarantine it, reboot, change passwords.
 
 ## 1. Get the tool
 
-Download `ClickFixGuard-2.0.0.zip` from the Releases page and extract it. You get four files; two of them are the tool.
+Download `MrBeast-Discord-Scam-Remover-2.0.0.zip` from the Releases page and extract it. You get four files; two of them are the tool.
 
 ## 2. Unblock it, if Windows asks
 
@@ -16,7 +16,7 @@ Or clear the mark before running: right-click the zip, **Properties**, tick **Un
 
 ## 3. Run it
 
-Double-click **`ClickFixGuard.cmd`**. Accept the administrator prompt.
+Double-click **`MrBeast-Discord-Scam-Remover.cmd`**. Accept the administrator prompt.
 
 The tool prints what it is checking. A line that ends with `clean` means nothing was found in that section. `1 finding` means something was found, and the details are printed underneath with the full path.
 
@@ -33,7 +33,7 @@ Do you want to start the removal procedure? [Y/n]
 Press Enter to accept, or type `n` to stop. If you press Enter, files are moved to:
 
 ```text
-%USERPROFILE%\ClickFixGuard_Quarantine
+%USERPROFILE%\MrBeastScam_Quarantine
 ```
 
 They keep a `.quarantine` extension, so Windows will not run them even if you double-click. Registry keys and scheduled tasks are exported next to them, and a manifest records every original path.
@@ -64,31 +64,31 @@ Removing the file does not close the session the attacker already has. Revoking 
 Undo the whole run:
 
 ```text
-ClickFixGuard.cmd -Restore
+MrBeast-Discord-Scam-Remover.cmd -Restore
 ```
 
 Show the plan without touching anything:
 
 ```text
-ClickFixGuard.cmd -WhatIf
+MrBeast-Discord-Scam-Remover.cmd -WhatIf
 ```
 
 Save a report to attach to an issue:
 
 ```text
-ClickFixGuard.cmd -ReportPath report.json
+MrBeast-Discord-Scam-Remover.cmd -ReportPath report.json
 ```
 
 Block the known command and control addresses (needs administrator):
 
 ```text
-ClickFixGuard.cmd -BlockC2
+MrBeast-Discord-Scam-Remover.cmd -BlockC2
 ```
 
 Remove those rules later:
 
 ```text
-ClickFixGuard.cmd -UnblockC2
+MrBeast-Discord-Scam-Remover.cmd -UnblockC2
 ```
 
 ## What not to do

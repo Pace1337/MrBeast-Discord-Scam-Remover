@@ -1,21 +1,21 @@
 @echo off
 setlocal EnableExtensions
-title ClickFixGuard
+title MrBeast Discord Scam Remover
 cd /d "%~dp0"
 
-rem ClickFixGuard.cmd - double-click entry point.
+rem MrBeast-Discord-Scam-Remover.cmd - double-click entry point.
 rem It only locates the PowerShell engine and starts it with the execution
 rem policy bypassed for this one process. No installation, no service, no
 rem scheduled task, no registry change.
 
-set "PS1=%~dp0ClickFixGuard.ps1"
-if not exist "%PS1%" set "PS1=%~dp0src\ClickFixGuard.ps1"
+set "PS1=%~dp0MrBeast-Discord-Scam-Remover.ps1"
+if not exist "%PS1%" set "PS1=%~dp0src\MrBeast-Discord-Scam-Remover.ps1"
 
 if not exist "%PS1%" (
     echo.
-    echo   ClickFixGuard.ps1 was not found.
+    echo   MrBeast-Discord-Scam-Remover.ps1 was not found.
     echo.
-    echo   Keep ClickFixGuard.cmd and ClickFixGuard.ps1 in the same folder,
+    echo   Keep MrBeast-Discord-Scam-Remover.cmd and MrBeast-Discord-Scam-Remover.ps1 in the same folder,
     echo   or run this launcher from the repository root.
     echo.
     pause

@@ -1,6 +1,6 @@
-# Variants and detection
+# MrBeast Discord Scam: Variants and Detection
 
-The reference infection was rebuilt and recompiled per victim. The next person gets a different filename, a different payload size, a different AES key and different addresses. A removal tool that only checks four hashes would help four people.
+The MrBeast Discord scam kit was rebuilt and recompiled per victim. The next person gets a different filename, a different payload size, a different AES key and different addresses. A removal tool that only checks four hashes would help four people.
 
 This page explains what is matched, why, and where the limits are.
 
@@ -82,7 +82,7 @@ If you have a sample that is not detected:
 2. Open an issue with the SHA-256, the size, the path and the JSON report.
 3. Do not attach the executable.
 
-A new hash is added to `$script:KnownHashes` in `src/ClickFixGuard.ps1`. A new persistence location gets its own check function and a test.
+A new hash is added to `$script:KnownHashes` in `src/MrBeast-Discord-Scam-Remover.ps1`. A new persistence location gets its own check function and a test.
 
 ## Reporting a false positive
 

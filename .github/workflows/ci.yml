@@ -57,7 +57,7 @@ jobs:
       - name: Live audit on the runner
         shell: pwsh
         run: |
-          ./src/ClickFixGuard.ps1 -NoPause -NoElevate -WhatIf
+          ./src/MrBeast-Discord-Scam-Remover.ps1 -NoPause -NoElevate -WhatIf
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Build the release archive
@@ -67,6 +67,6 @@ jobs:
       - name: Upload the archive
         uses: actions/upload-artifact@v4
         with:
-          name: ClickFixGuard-ci
+          name: MrBeast-Discord-Scam-Remover-ci
           path: dist/*.zip
           if-no-files-found: error

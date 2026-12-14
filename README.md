@@ -1,19 +1,19 @@
-# ClickFixGuard
+# MrBeast Discord Scam: Malware and Hack Removal (Windows)
 
-A single-file Windows tool that finds the ClickFix loader and the fake "AdobeARM" implant, shows you where they are, and asks before removing anything.
+Someone sent you a MrBeast giveaway on Discord. You clicked, a page asked you to "verify you are human", and you pasted a command. This tool checks whether that command installed the **MrBeast Discord scam malware**, shows you every file, shortcut and registry entry it can find, and asks before removing anything.
 
-It is built for the infection behind the "MrBeast $2,500 giveaway" and "free crypto casino credits" messages on Discord: a fake Cloudflare page, a pasted PowerShell command, a 5.9 MB unsigned payload, and persistence through the Startup folder.
+It is one PowerShell file and one `.cmd` you can double-click. No installer, no account, no network connection. Files are quarantined, never deleted, and one command undoes the whole run.
 
 ```text
   +--------------------------------------------------------------------+
-  |  ClickFixGuard 2.0.0                                               |
-  |  ClickFix loader and AdobeARM implant: find, show, remove          |
+  |  MrBeast Discord Scam Remover 2.0.0                                |
+  |  MrBeast scam malware and AdobeARM implant: find and remove        |
   +--------------------------------------------------------------------+
 
   Scanning. Read-only until you answer the question at the end.
 
   Loader scripts in user-writable folders ............... 1 finding
-       [HIGH] ClickFix loader script
+       [HIGH] MrBeast scam loader script
               %TEMP%\S836.ps1
               568 KB - loader filename pattern; word-list obfuscation, 98% letters
   Startup folders ....................................... 1 finding
@@ -22,16 +22,39 @@ It is built for the infection behind the "MrBeast $2,500 giveaway" and "free cry
               references AdobeARM; targets a script host -> wscript.exe "...\AdobeARM.vbs"
   Run and RunOnce keys .................................. clean
   ...
-  Result
-    6 finding(s): 5 high, 1 low, 0 medium, 0 info
 
   Removal plan
-   1. ClickFix loader script        %TEMP%\S836.ps1            move to quarantine
-   2. VBS launcher                  %APPDATA%\Adobe\ARM\...     move to quarantine
+   1. MrBeast scam loader script     %TEMP%\S836.ps1        move to quarantine
+   2. VBS launcher                   %APPDATA%\Adobe\ARM\... move to quarantine
    ...
 
   Do you want to start the removal procedure? [Y/n]
 ```
+
+---
+
+## Am I infected?
+
+Four checks you can do without downloading anything:
+
+1. Did you paste a PowerShell command from a page that wanted to prove you were human? That is the infection step, not a verification step.
+2. Does `%APPDATA%\Adobe\ARM\AdobeARM.exe` exist? Adobe ARM lives in `Program Files`. A copy in your roaming profile is not Adobe, whatever its version tab says.
+3. Does your Startup folder contain `AdobeARM.lnk`, or any shortcut that starts `wscript.exe` with a `.vbs` file? Press `Win+R`, type `shell:startup`, look.
+4. Are your Run keys empty? That proves nothing. This family does not use them.
+
+If the first answer is yes, run the tool. It takes about ten seconds.
+
+## What the MrBeast Discord scam is
+
+The message promises a share of a $2,500 MrBeast giveaway, or free credits on a crypto casino. It links to a page styled like Cloudflare that asks you to complete a "human check". The check is a keyboard shortcut and a command to paste into the Run dialog:
+
+```text
+powershell.exe -w h -nop -ep bypass -File S836.ps1
+```
+
+That command downloads a 5.9 MB executable disguised as Adobe ARM, starts it from memory, and installs persistence through the Startup folder. The payload talks to three command and control addresses and is built to survive a reboot. The full chain, with hashes and timestamps, is in [docs/MRBEAST-DISCORD-SCAM-ANALYSIS.md](docs/MRBEAST-DISCORD-SCAM-ANALYSIS.md).
+
+The scam impersonates MrBeast. MrBeast, YouTube and Discord are not involved, and this project is not affiliated with any of them.
 
 ---
 
@@ -47,9 +70,9 @@ So this repository is the tool I wished I had at the start, plus the analysis it
 
 You need Windows 10 or 11. PowerShell 5.1 is already installed on both.
 
-1. Open the [Releases](../../releases) page and download `ClickFixGuard-2.0.0.zip`.
+1. Open the [Releases](../../releases) page and download `MrBeast-Discord-Scam-Remover-2.0.0.zip`.
 2. Extract the zip anywhere. Desktop is fine.
-3. Double-click **`ClickFixGuard.cmd`**.
+3. Double-click **`MrBeast-Discord-Scam-Remover.cmd`**.
 4. Answer the question at the end.
 
 Windows will ask for administrator rights. Accept: scheduled tasks, services and WMI cannot be read without them. If you refuse, the tool still runs and simply reports those sections as unavailable.
@@ -64,14 +87,14 @@ There is no `irm ... | iex` one-liner in this project, on purpose. This tool exi
 
 | Artifact | Where | Why it matters |
 |---|---|---|
-| ClickFix loader | `%TEMP%\*.ps1`, `%WINDIR%\Temp`, `%APPDATA%` | Downloads and decrypts the in-memory stage |
+| MrBeast scam loader | `%TEMP%\*.ps1`, `%WINDIR%\Temp`, `%APPDATA%` | Downloads and decrypts the in-memory stage |
 | Launch command | `%TEMP%\curandle.txt` | Shows exactly what the page asked you to run |
 | Stage 2 payload | `%TEMP%`, `%APPDATA%`, `%LOCALAPPDATA%`, `%ProgramData%`, Desktop, Downloads | 5.9 MB unsigned executable, fakes Adobe ARM |
 | VBS launcher | `%APPDATA%\Adobe\ARM\AdobeARM.vbs` and renamed copies | Starts the payload with C2 arguments |
 | Startup shortcut | User and common Startup folder | The persistence. No Run key is used. |
 | Autorun values | `Run`, `RunOnce`, `Policies\Explorer\Run` | Older variants of the same kit |
 | Scheduled tasks | Task Scheduler | Variants that survive without the Startup folder |
-| WMI consumers | `root\subscription` | Rare, but a classic ClickFix add-on |
+| WMI consumers | `root\subscription` | Rare, but a classic add-on for this kit |
 | COM hijacks | `HKCU\Software\Classes\CLSID` | Points a trusted COM object at a file in `%TEMP%` |
 | Execution traces | Prefetch, BAM, RunMRU | Evidence, reported and optionally deleted |
 
@@ -101,17 +124,19 @@ The payload is also written to disk for a reason. It ran twice on the reference 
 
 Campaigns rebuild the payload per victim. New filename, new size, new C2, new AES key. Matching only on a hash list would catch almost nobody.
 
-The tool scores behaviour instead: how the script is built, how it decodes, what it allocates, which folder it lives in, and what launches it. See [docs/VARIANTS.md](docs/VARIANTS.md) for the full matrix and for what it does not catch.
+The tool scores behaviour instead: how the script is built, how it decodes, what it allocates, which folder it lives in, and what launches it. See [docs/MRBEAST-DISCORD-SCAM-VARIANTS.md](docs/MRBEAST-DISCORD-SCAM-VARIANTS.md) for the full matrix and for what it does not catch.
+
+The same loader also appears under the technical name **ClickFix** or **Operation CloudFix** in vendor reports. The detection is the same; only the lure changes.
 
 ---
 
 ## Safety model
 
 - **Audit first.** Without `-Remediate` the tool reads and prints. It writes nothing.
-- **Quarantine, not delete.** Files move to `%USERPROFILE%\ClickFixGuard_Quarantine` with a `.quarantine` extension, so they cannot be started by accident.
+- **Quarantine, not delete.** Files move to `%USERPROFILE%\MrBeastScam_Quarantine` with a `.quarantine` extension, so they cannot be started by accident.
 - **Backups before removal.** Registry keys are exported to `.reg`, scheduled tasks to XML, WMI consumers to text.
 - **Manifest.** Every run writes `manifest-<timestamp>.csv` with the original path, the hash and the result.
-- **Undo.** `ClickFixGuard.cmd -Restore` puts back the files and registry keys from the newest manifest.
+- **Undo.** `MrBeast-Discord-Scam-Remover.cmd -Restore` puts back the files and registry keys from the newest manifest.
 - **Narrow.** It removes only items it identifies. Your own tools, games and diagnostic scripts are not touched.
 - **No network.** The tool makes no outbound connection. `-BlockC2` creates local firewall rules and nothing else.
 - **Never executes a sample.** Files are only read, hashed and moved.
@@ -124,23 +149,23 @@ The tool scores behaviour instead: how the script is built, how it decodes, what
 
 | Command | What it does |
 |---|---|
-| `ClickFixGuard.cmd` | Guided audit, then asks before removing |
-| `ClickFixGuard.cmd -Remediate` | Removes after the plan is shown, still asks |
-| `ClickFixGuard.cmd -Remediate -Yes` | No questions, for scripts |
-| `ClickFixGuard.cmd -WhatIf` | Shows the plan, changes nothing |
-| `ClickFixGuard.cmd -Deep` | Adds the recursive sweep |
-| `ClickFixGuard.cmd -ScanAllDrives` | Sweeps every fixed disk |
-| `ClickFixGuard.cmd -CleanTraces` | Deletes Prefetch entries for the payload |
-| `ClickFixGuard.cmd -BlockC2` | Adds outbound firewall rules for the C2 IPs |
-| `ClickFixGuard.cmd -UnblockC2` | Removes those rules |
-| `ClickFixGuard.cmd -Restore` | Undoes the newest run |
-| `ClickFixGuard.cmd -ReportPath report.json` | Saves the findings as JSON |
-| `ClickFixGuard.cmd -QuarantineDir D:\q` | Uses a different quarantine folder |
+| `MrBeast-Discord-Scam-Remover.cmd` | Guided audit, then asks before removing |
+| `... -Remediate` | Removes after the plan is shown, still asks |
+| `... -Remediate -Yes` | No questions, for scripts |
+| `... -WhatIf` | Shows the plan, changes nothing |
+| `... -Deep` | Adds the recursive sweep |
+| `... -ScanAllDrives` | Sweeps every fixed disk |
+| `... -CleanTraces` | Deletes Prefetch entries for the payload |
+| `... -BlockC2` | Adds outbound firewall rules for the C2 IPs |
+| `... -UnblockC2` | Removes those rules |
+| `... -Restore` | Undoes the newest run |
+| `... -ReportPath report.json` | Saves the findings as JSON |
+| `... -QuarantineDir D:\q` | Uses a different quarantine folder |
 
 Running the engine directly works too:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\src\ClickFixGuard.ps1 -WhatIf
+powershell -ExecutionPolicy Bypass -File .\src\MrBeast-Discord-Scam-Remover.ps1 -WhatIf
 ```
 
 ---
@@ -166,7 +191,7 @@ A password change does not end an open session. Revoking the sessions is the ste
 - It does not restore stolen credentials.
 - It cannot remove a file that is running. Reboot and run it again.
 - Services are reported, never removed automatically. Deleting a service is how you break a machine.
-- If the infection used a mechanism that is not in the list above, the tool will say clean. The analysis in [docs/ANALYSIS.md](docs/ANALYSIS.md) explains how to check by hand.
+- If the infection used a mechanism that is not in the list above, the tool will say clean. The analysis in [docs/MRBEAST-DISCORD-SCAM-ANALYSIS.md](docs/MRBEAST-DISCORD-SCAM-ANALYSIS.md) explains how to check by hand.
 
 The `-Remediate` path was tested end to end on a synthetic infection with a loader script, a payload, a VBS launcher, a Startup shortcut, a Run value and a scheduled task. All eight items were quarantined, backed up and then restored from the manifest without errors.
 
@@ -174,40 +199,55 @@ The `-Remediate` path was tested end to end on a synthetic infection with a load
 
 ## FAQ
 
-**Is this an antivirus?**
-No. It targets one family and the persistence shapes around it. Keep a real antivirus.
+**Is the MrBeast Discord giveaway real?**
+No. MrBeast does not run giveaways through random Discord users or "human check" pages. The message uses his name and face to make a malware download look like a prize. Treat any MrBeast giveaway that asks you to paste a command as a scam.
 
-**Do I have to run it as administrator?**
-For the full scan, yes. Scheduled tasks, services and WMI need it. File checks work as a normal user.
+**What is the MrBeast Discord malware?**
+A PowerShell loader disguised as a Cloudflare human check. It downloads an unsigned executable disguised as Adobe ARM, runs it from memory, and keeps it alive through a shortcut in your Startup folder. The technical name for the lure is ClickFix; the payload in this campaign is a remote access implant.
 
-**Can it break my machine?**
-It moves files and removes the specific registry values and tasks it identified. Everything is backed up first. Nothing else is touched. Restore is one command.
+**Can it steal my Discord account?**
+Yes. The payload is built to run commands, take screenshots, log keystrokes and read browser data. If it ran with your user rights, assume any session open at that moment is compromised. Changing the password is not enough: revoke the sessions in Discord Settings, Devices.
 
-**I pasted the command but the tool finds nothing.**
-The loader may have been cleaned by Windows already. Run `-Deep`, and look at the Prefetch, BAM and RunMRU sections: they show what executed. If Defender is off on your machine, there is no AV telemetry either.
+**I pasted the command. Am I hacked?**
+If the command started with `powershell -w h -nop -ep bypass`, yes, treat the machine as compromised until this tool or a manual cleanup says otherwise. If Windows blocked it or you closed the window before the download finished, you may be fine, but check the four signs above.
 
-**Why does it report Defender as off?**
-Because on some machines it is off. That is worth knowing before you trust a clean scan. The tool does not change Defender settings.
+**Is this tool safe?**
+It is plain PowerShell, readable line by line, with no obfuscation and no network code. It changes nothing unless you answer yes to the removal prompt. Every removal is backed up and reversible with `-Restore`.
 
-**Does it work on PowerShell 7?**
-Yes. It is written for 5.1 and tested on 7.
+**My antivirus says the machine is clean. Can I trust it?**
+Not on its own. On the reference machine, Defender had been turned off months earlier and the payload still ran. The scan here checks persistence locations that a file-only antivirus scan does not read, and it reports Defender's state in the result.
 
-**Why PowerShell and not C#?**
-Because it runs on a fresh Windows install without a compiler, and you can read every line before executing it. A binary would ask for more trust than this project has earned.
+**Is the MrBeast Discord file a virus?**
+It is malware, and calling it a virus is close enough. The loader is a PowerShell script, the payload is a Windows executable, and neither is signed by the company it pretends to come from. Do not open it to "see what it is".
+
+**Does it work on Windows 10 and 11?**
+Yes. Windows PowerShell 5.1 is enough; PowerShell 7 also works. No Python, no .NET SDK, no installation.
+
+**Will it remove my own tools or game files?**
+It removes only what matches the loader, payload, launcher and persistence rules. It skips signed binaries, per-user installs under `%LOCALAPPDATA%\Programs`, and anything on your Desktop or Downloads unless the hash is a known sample.
+
+**Why do some articles call this ClickFix?**
+ClickFix is the name the industry gave the "paste this command to prove you are human" trick. The MrBeast Discord scam is one campaign that uses it. Same technique, different bait.
+
+---
+
+## Not affiliated with MrBeast
+
+This project is not affiliated with, endorsed by, or connected to MrBeast, YouTube, Discord, Adobe or Microsoft. MrBeast is being impersonated by the scammers. Adobe and Adobe ARM are trademarks of Adobe Inc. The tool is defensive: it removes the fake files, it does not attack anyone.
 
 ---
 
 ## Repository layout
 
 ```text
-ClickFixGuard.cmd          double-click launcher
-src/ClickFixGuard.ps1      the engine, one file
-docs/ANALYSIS.md           full chain analysis with hashes and timeline
-docs/VARIANTS.md           what is detected and what is not
-docs/QUICKSTART.md         five-minute guide
-iocs/iocs.json             machine-readable indicators
-tests/                     Pester tests
-tools/Build-Release.ps1    builds the release archive
+MrBeast-Discord-Scam-Remover.cmd   double-click launcher
+src/MrBeast-Discord-Scam-Remover.ps1   the engine, one file
+docs/MRBEAST-DISCORD-SCAM-ANALYSIS.md  full chain analysis with hashes and timeline
+docs/MRBEAST-DISCORD-SCAM-VARIANTS.md  what is detected and what is not
+docs/MRBEAST-DISCORD-SCAM-REMOVAL.md   five-minute guide
+iocs/mrbeast-discord-scam-iocs.json    machine-readable indicators
+tests/                                  Pester tests
+tools/Build-Release.ps1                 builds the release archive
 ```
 
 ## Contributing

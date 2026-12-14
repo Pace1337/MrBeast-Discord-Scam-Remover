@@ -6,7 +6,8 @@ All notable changes to this project are documented here.
 
 Reworked for people who are not analysts.
 
-- `ClickFixGuard.cmd`, a double-click launcher. It starts the engine, the engine scans, prints the findings with their paths, and asks before removing.
+- Renamed to **MrBeast Discord Scam Remover** before the first public release. The repository, the launcher, the engine, the documentation and the release archive now use the campaign name; the detection logic is unchanged.
+- `MrBeast-Discord-Scam-Remover.cmd`, a double-click launcher. It starts the engine, the engine scans, prints the findings with their paths, and asks before removing.
 - Variant-tolerant detection. The loader is scored on obfuscation profile, runtime script construction, shellcode allocation, download and decryption calls, and filename pattern. Hashes are a fast path, not the only rule.
 - New checks: VBS launchers, a redirected Startup folder, `Winlogon\Shell` and `Userinit`, `Image File Execution Options`, `SilentProcessExit`, Run dialog history.
 - `-Restore` undoes a run from the manifest.

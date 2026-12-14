@@ -4,6 +4,8 @@ Someone sent you a MrBeast giveaway on Discord. You clicked, a page asked you to
 
 It is one PowerShell file and one `.cmd` you can double-click. No installer, no account, no network connection. Files are quarantined, never deleted, and one command undoes the whole run.
 
+Project page: <https://pace1337.github.io/MrBeast-Discord-Scam-Remover/>
+
 ```text
   +--------------------------------------------------------------------+
   |  MrBeast Discord Scam Remover 2.0.0                                |

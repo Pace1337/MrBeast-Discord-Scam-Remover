@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MrBeast Discord Scam Remover — MrBeast Malware &amp; Hack Removal for Windows</title>
+<meta name="description" content="Finds and removes the MrBeast Discord scam malware on Windows: the fake giveaway loader, the AdobeARM implant and the Startup persistence. Free, open source, reversible.">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://pace1337.github.io/MrBeast-Discord-Scam-Remover/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="MrBeast Discord Scam Remover — Malware &amp; Hack Removal for Windows">
+<meta property="og:description" content="Checks whether the fake MrBeast giveaway installed anything, shows every file and registry entry, and removes it only after you say yes.">
+<meta property="og:url" content="https://pace1337.github.io/MrBeast-Discord-Scam-Remover/">
+<meta property="og:site_name" content="MrBeast Discord Scam Remover">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="MrBeast Discord Scam Remover">
+<meta name="twitter:description" content="Find and remove the MrBeast Discord scam malware on Windows. Quarantine, backups, one-command restore.">
+<style>
+  :root {
+    --bg: #0b0f14;
+    --panel: #121922;
+    --panel-2: #0f151d;
+    --text: #e6edf3;
+    --muted: #9aa7b4;
+    --line: #223041;
+    --accent: #f38020;
+    --accent-2: #ffb066;
+    --link: #6cb6ff;
+    --green: #3fb950;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  a { color: var(--link); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 0 22px; }
+  header { padding: 22px 0; border-bottom: 1px solid var(--line); }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: .2px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 14px var(--accent); }
+  .tag { margin-left: auto; color: var(--muted); font-size: 13px; }
+  main { padding: 56px 0 20px; }
+  .eyebrow { color: var(--accent-2); font-size: 13px; text-transform: uppercase; letter-spacing: .14em; font-weight: 700; }
+  h1 { font-size: clamp(32px, 5vw, 52px); line-height: 1.1; margin: 12px 0 18px; letter-spacing: -.02em; }
+  h1 span { color: var(--accent); }
+  .lead { font-size: clamp(17px, 2.2vw, 20px); color: #c7d2dd; max-width: 760px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 30px 0 10px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 9px;
+    padding: 13px 18px; border-radius: 9px; font-weight: 700; font-size: 15px;
+    border: 1px solid transparent;
+  }
+  .btn-primary { background: var(--accent); color: #1a0d02; }
+  .btn-primary:hover { background: var(--accent-2); text-decoration: none; }
+  .btn-ghost { border-color: var(--line); color: var(--text); background: var(--panel); }
+  .btn-ghost:hover { border-color: #35506b; text-decoration: none; }
+  .meta { color: var(--muted); font-size: 13px; margin-top: 10px; }
+  section { margin: 46px 0; }
+  h2 { font-size: 24px; margin: 0 0 14px; letter-spacing: -.01em; }
+  h3 { font-size: 17px; margin: 0 0 6px; }
+  p { margin: 0 0 12px; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 18px 16px; }
+  .card p { color: var(--muted); font-size: 14.5px; margin: 0; }
+  .num { color: var(--accent); font-weight: 800; font-size: 13px; letter-spacing: .08em; }
+  code, pre { font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace; }
+  pre {
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px;
+    padding: 16px; overflow-x: auto; font-size: 13.5px; line-height: 1.6; color: #cdd9e5;
+  }
+  .checks { list-style: none; padding: 0; margin: 0; }
+  .checks li { position: relative; padding: 10px 0 10px 30px; border-bottom: 1px solid var(--line); color: #c7d2dd; }
+  .checks li:last-child { border-bottom: 0; }
+  .checks li::before { content: "→"; position: absolute; left: 2px; color: var(--accent); font-weight: 700; }
+  .note { border-left: 3px solid var(--accent); background: #1a1208; padding: 14px 16px; border-radius: 0 8px 8px 0; color: #e9d8c5; font-size: 14.5px; }
+  ol.steps { counter-reset: s; list-style: none; padding: 0; margin: 0; }
+  ol.steps li { counter-increment: s; position: relative; padding: 12px 0 12px 44px; border-bottom: 1px solid var(--line); }
+  ol.steps li:last-child { border-bottom: 0; }
+  ol.steps li::before {
+    content: counter(s); position: absolute; left: 0; top: 12px;
+    width: 28px; height: 28px; border-radius: 50%; background: var(--panel);
+    border: 1px solid var(--line); color: var(--accent-2);
+    display: grid; place-items: center; font-weight: 800; font-size: 13px;
+  }
+  details { border-bottom: 1px solid var(--line); padding: 14px 0; }
+  details:last-child { border-bottom: 0; }
+  summary { cursor: pointer; font-weight: 700; }
+  details p { color: var(--muted); margin: 10px 0 0; }
+  footer { border-top: 1px solid var(--line); margin-top: 50px; padding: 24px 0 40px; color: var(--muted); font-size: 13px; }
+  footer p { margin: 0 0 8px; }
+  @media (max-width: 640px) {
+    .grid { grid-template-columns: 1fr; }
+    .tag { display: none; }
+    main { padding-top: 40px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap brand">
+    <span class="dot" aria-hidden="true"></span>
+    <span>MrBeast Discord Scam Remover</span>
+    <span class="tag">Open source · Windows 10/11 · MIT</span>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <p class="eyebrow">MrBeast giveaway malware · Discord scam</p>
+  <h1>MrBeast Discord scam:<br><span>find and remove the malware</span></h1>
+
+  <p class="lead">
+    A fake MrBeast giveaway on Discord asks you to “verify you are human”.
+    The check is a PowerShell command. If you pasted it, this tool looks for
+    the loader, the 5.9 MB payload disguised as Adobe ARM, and the Startup
+    shortcut that keeps it alive. It shows you where they are and asks before
+    removing anything.
+  </p>
+
+  <div class="actions">
+    <a class="btn btn-primary" href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/releases/latest">Download for Windows</a>
+    <a class="btn btn-ghost" href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover">Read the source</a>
+  </div>
+  <p class="meta">Free · no installer · no account · no network connection · files are quarantined, not deleted</p>
+
+  <section>
+    <h2>Am I infected?</h2>
+    <ul class="checks">
+      <li>Did you paste a PowerShell command from a page that wanted to prove you were human? That was the infection step.</li>
+      <li>Does <code>%APPDATA%\Adobe\ARM\AdobeARM.exe</code> exist? Real Adobe ARM lives in <code>Program Files</code>.</li>
+      <li>Does your Startup folder contain <code>AdobeARM.lnk</code>? Press Win+R, type <code>shell:startup</code>.</li>
+      <li>Are your Run keys empty? That proves nothing. This family does not use them.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>What it removes</h2>
+    <div class="grid">
+      <div class="card"><span class="num">01</span><h3>Scam loader</h3><p>The obfuscated PowerShell script in <code>%TEMP%</code> that downloads and decrypts the second stage.</p></div>
+      <div class="card"><span class="num">02</span><h3>AdobeARM implant</h3><p>The unsigned 5.9 MB executable, plus its VBS launcher and its forged version information.</p></div>
+      <div class="card"><span class="num">03</span><h3>Persistence</h3><p>The Startup shortcut, Run values, scheduled tasks, WMI consumers and COM hijacks used by variants.</p></div>
+      <div class="card"><span class="num">04</span><h3>Traces</h3><p>Prefetch, BAM and Run dialog history, reported as evidence and deleted only if you ask.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>How it works</h2>
+    <pre>  +--------------------------------------------------------------------+
+  |  MrBeast Discord Scam Remover 2.0.0                                |
+  |  MrBeast scam malware and AdobeARM implant: find and remove        |
+  +--------------------------------------------------------------------+
+
+  Scanning. Read-only until you answer the question at the end.
+
+  Loader scripts in user-writable folders ............... 1 finding
+  Startup folders ....................................... 1 finding
+  Run and RunOnce keys .................................. clean
+  ...
+
+  Do you want to start the removal procedure? [Y/n]</pre>
+    <ol class="steps">
+      <li>Extract the zip and double-click <code>MrBeast-Discord-Scam-Remover.cmd</code>.</li>
+      <li>Read the findings, with the full path of every file.</li>
+      <li>Answer <code>Y</code> to quarantine them, or <code>n</code> to stop.</li>
+      <li>Reboot and run it again. The high findings must be zero.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Safety</h2>
+    <p><strong>Audit first.</strong> Without an explicit removal run the tool reads and prints. It writes nothing.</p>
+    <p><strong>Quarantine, not delete.</strong> Files move to <code>%USERPROFILE%\MrBeastScam_Quarantine</code> with a <code>.quarantine</code> extension. Registry keys are exported to <code>.reg</code>, scheduled tasks to XML, and a manifest records every original path.</p>
+    <p><strong>Undo.</strong> One command puts everything back: <code>MrBeast-Discord-Scam-Remover.cmd -Restore</code>.</p>
+    <p><strong>No network.</strong> The tool makes no outbound connection and never executes a sample.</p>
+  </section>
+
+  <section>
+    <h2>FAQ</h2>
+    <details open>
+      <summary>Is the MrBeast Discord giveaway real?</summary>
+      <p>No. MrBeast does not run giveaways through random Discord users or “human check” pages. Treat any MrBeast giveaway that asks you to paste a command as a scam.</p>
+    </details>
+    <details>
+      <summary>What is the MrBeast Discord malware?</summary>
+      <p>A PowerShell loader disguised as a Cloudflare human check. It downloads an unsigned executable disguised as Adobe ARM, runs it from memory, and keeps it alive through a shortcut in your Startup folder. The industry name for the trick is ClickFix.</p>
+    </details>
+    <details>
+      <summary>Can it steal my Discord account?</summary>
+      <p>Yes. The payload can run commands, take screenshots, log keystrokes and read browser data. If it ran with your user rights, assume any session open at that moment is compromised. Changing the password is not enough: revoke the sessions in Discord Settings, Devices.</p>
+    </details>
+    <details>
+      <summary>I pasted the command. Am I hacked?</summary>
+      <p>If it started with <code>powershell -w h -nop -ep bypass</code>, treat the machine as compromised until the tool or a manual cleanup says otherwise. If Windows blocked it or you closed the window before the download finished, you may be fine, but check the four signs above.</p>
+    </details>
+    <details>
+      <summary>Is this tool safe?</summary>
+      <p>It is plain PowerShell, readable line by line, with no obfuscation and no network code. It changes nothing unless you answer yes, and every removal is backed up and reversible.</p>
+    </details>
+  </section>
+
+  <p class="note">
+    Not affiliated with MrBeast, YouTube, Discord, Adobe or Microsoft.
+    MrBeast is being impersonated by the scammers. This is a defensive tool:
+    it removes the fake files, it does not attack anyone.
+  </p>
+
+  <section>
+    <h2>Documentation</h2>
+    <p>
+      <a href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/blob/main/docs/MRBEAST-DISCORD-SCAM-REMOVAL.md">Five-minute removal guide</a> ·
+      <a href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/blob/main/docs/MRBEAST-DISCORD-SCAM-ANALYSIS.md">Full chain analysis with hashes</a> ·
+      <a href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/blob/main/docs/MRBEAST-DISCORD-SCAM-VARIANTS.md">What is detected and what is not</a>
+    </p>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>MrBeast Discord Scam Remover · MIT license · 2026</p>
+    <p>The tool targets one malware family. It is not an antivirus and it cannot clean other infections or restore stolen credentials.</p>
+  </div>
+</footer>
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      "name": "MrBeast Discord Scam Remover",
+      "operatingSystem": "Windows 10, Windows 11",
+      "applicationCategory": "SecurityApplication",
+      "description": "Finds and removes the MrBeast Discord scam malware, the fake AdobeARM implant and its Startup persistence on Windows, with quarantine and one-command restore.",
+      "url": "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/",
+      "downloadUrl": "https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/releases/latest",
+      "codeRepository": "https://github.com/Pace1337/MrBeast-Discord-Scam-Remover",
+      "license": "https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/blob/main/LICENSE",
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Is the MrBeast Discord giveaway real?",
+          "acceptedAnswer": { "@type": "Answer", "text": "No. MrBeast does not run giveaways through random Discord users or human check pages. Treat any MrBeast giveaway that asks you to paste a command as a scam." }
+        },
+        {
+          "@type": "Question",
+          "name": "What is the MrBeast Discord malware?",
+          "acceptedAnswer": { "@type": "Answer", "text": "A PowerShell loader disguised as a Cloudflare human check. It downloads an unsigned executable disguised as Adobe ARM, runs it from memory, and keeps it alive through a shortcut in your Startup folder." }
+        },
+        {
+          "@type": "Question",
+          "name": "Can it steal my Discord account?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes. The payload can run commands, take screenshots, log keystrokes and read browser data. If it ran with your user rights, assume any session open at that moment is compromised and revoke the sessions in Discord Settings, Devices." }
+        },
+        {
+          "@type": "Question",
+          "name": "I pasted the command. Am I hacked?",
+          "acceptedAnswer": { "@type": "Answer", "text": "If it started with powershell -w h -nop -ep bypass, treat the machine as compromised until the tool or a manual cleanup says otherwise. If Windows blocked it or you closed the window before the download finished, you may be fine, but check the Startup folder and the Adobe ARM path." }
+        },
+        {
+          "@type": "Question",
+          "name": "Is this tool safe?",
+          "acceptedAnswer": { "@type": "Answer", "text": "It is plain PowerShell, readable line by line, with no obfuscation and no network code. It changes nothing unless you answer yes, and every removal is backed up and reversible." }
+        }
+      ]
+    }
+  ]
+}
+</script>
+
+</body>
+</html>

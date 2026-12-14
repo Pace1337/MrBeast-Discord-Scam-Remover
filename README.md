@@ -1,5 +1,7 @@
 # MrBeast Discord Scam: Malware and Hack Removal (Windows)
 
+[![CI](https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/actions/workflows/ci.yml)
+
 <img src="docs/og.png" alt="MrBeast Discord Scam Remover, malware and hack removal for Windows" width="420">
 
 Someone sent you a MrBeast giveaway on Discord. You clicked, the page asked you to "verify you are human", and you pasted a command. This tool checks whether that command installed the **MrBeast Discord scam malware**. It shows you every file, shortcut and registry entry it can find, moves the bad ones to a quarantine folder so you can look at them, and only then asks whether to delete the folder.

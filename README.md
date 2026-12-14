@@ -244,6 +244,9 @@ docs/MRBEAST-DISCORD-SCAM-ANALYSIS.md  full chain analysis with hashes and timel
 docs/MRBEAST-DISCORD-SCAM-VARIANTS.md  what is detected and what is not
 docs/MRBEAST-DISCORD-SCAM-REMOVAL.md   five-minute guide
 docs/index.html                        project page
+docs/remove-mrbeast-discord-scam.html  removal guide for search engines
+docs/adobearm-s836-removal.html        AdobeARM, S836.ps1, curandle.txt explained
+docs/llms.txt                          short summary for AI crawlers
 iocs/mrbeast-discord-scam-iocs.json    machine-readable indicators
 tests/                                  Pester tests
 tools/Build-Release.ps1                 builds the release archive

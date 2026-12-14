@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to Remove the MrBeast Discord Scam Malware (Windows) | Pace1337</title>
+<meta name="description" content="Step-by-step removal of the MrBeast Discord scam malware on Windows. Check the fake AdobeARM folder and Startup shortcut, quarantine the loader, inspect it, then delete it.">
+<meta name="robots" content="index, follow">
+<meta name="author" content="Pace1337">
+<link rel="canonical" href="https://pace1337.github.io/MrBeast-Discord-Scam-Remover/remove-mrbeast-discord-scam.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="How to Remove the MrBeast Discord Scam Malware (Windows)">
+<meta property="og:description" content="The fake giveaway, the PowerShell command and the AdobeARM implant: what to check, what to quarantine, and what to do after.">
+<meta property="og:url" content="https://pace1337.github.io/MrBeast-Discord-Scam-Remover/remove-mrbeast-discord-scam.html">
+<meta property="og:site_name" content="MrBeast Discord Scam Remover">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="How to Remove the MrBeast Discord Scam Malware">
+<meta name="twitter:description" content="Check the fake AdobeARM folder, the Startup shortcut and the loader. Quarantine first, inspect the folder, then delete it.">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+
+<header>
+  <div class="wrap brand">
+    <span class="dot" aria-hidden="true"></span>
+    <span><a href="index.html" style="color:inherit">MrBeast Discord Scam Remover</a></span>
+    <span class="tag">Windows 10/11 · free · by Pace1337</span>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <p class="breadcrumb"><a href="index.html">Home</a> / Removal guide</p>
+  <p class="eyebrow">MrBeast giveaway malware · Discord scam</p>
+  <h1>How to remove the MrBeast Discord scam malware</h1>
+
+  <p class="lead">
+    The short version: the giveaway is fake, the “verify you are human” page is
+    the infection step, and the payload pretends to be Adobe ARM. Below is the
+    check I would do first, the removal flow, and the cleanup most guides skip.
+  </p>
+
+  <div class="actions">
+    <a class="btn btn-primary" href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/releases/latest">Download the remover</a>
+    <a class="btn btn-ghost" href="adobearm-s836-removal.html">AdobeARM and S836.ps1 details</a>
+  </div>
+  <p class="meta">No installer · no account · no switches · Windows PowerShell 5.1</p>
+
+  <section>
+    <h2>Three checks that take a minute</h2>
+    <ul class="checks">
+      <li>Did you paste a PowerShell command from a page that wanted to prove you were human? That was the infection step, not a verification step.</li>
+      <li>Open <code>%APPDATA%\Adobe\ARM</code>. Legitimate Adobe ARM lives under <code>Program Files</code>. A copy in your roaming profile is the implant, whatever the version tab says.</li>
+      <li>Press <code>Win+R</code>, type <code>shell:startup</code>, and look for <code>AdobeARM.lnk</code>. A shortcut that starts <code>wscript.exe</code> with a <code>.vbs</code> file is the persistence.</li>
+    </ul>
+    <p class="note">Empty Run keys prove nothing. This family does not use them. The Startup shortcut is the persistence.</p>
+  </section>
+
+  <section>
+    <h2>What the MrBeast Discord scam actually does</h2>
+    <p>
+      A stolen Discord account sends a message about a MrBeast giveaway, usually
+      a share of $2,500 or free credits on a crypto casino. The link opens a page
+      styled like Cloudflare with a “human check”. The check is a keyboard
+      shortcut and a command to paste into the Run dialog:
+    </p>
+    <pre>powershell.exe -w h -nop -ep bypass -File S836.ps1</pre>
+    <p>
+      That command downloads an unsigned 5.9 MB executable disguised as Adobe
+      ARM, runs a stage in memory, and writes a VBS launcher under
+      <code>%APPDATA%\Adobe\ARM</code>. A shortcut in Startup starts the VBS at
+      every logon, which starts the executable with command-and-control
+      arguments.
+    </p>
+    <p>
+      The filenames and hashes change per victim. The behaviour does not. That is
+      why the remover scores the loader and the launcher instead of matching one
+      filename. The full chain, with hashes and timestamps, is in the
+      <a href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/blob/main/docs/MRBEAST-DISCORD-SCAM-ANALYSIS.md">analysis document</a>.
+    </p>
+  </section>
+
+  <section>
+    <h2>Automatic removal, no command line</h2>
+    <ol class="steps">
+      <li>Download <code>MrBeast-Discord-Scam-Remover-2.1.2.zip</code> from the Releases page and extract it. The archive opens as one folder.</li>
+      <li>Double-click <code>MrBeast-Discord-Scam-Remover.cmd</code>. Let Windows ask for administrator rights. If you refuse, it still scans and skips the checks that need elevation.</li>
+      <li>Read the findings. <code>HIGH</code> is this family. <code>MEDIUM</code> matches the profile but not a known sample, so check the path. <code>LOW</code> and <code>INFO</code> are traces and context.</li>
+      <li>Answer <code>y</code> to <code>Move these to quarantine now? [Y/n]</code>. The files move to <code>%USERPROFILE%\MrBeastScam_Quarantine\&lt;run&gt;</code> and the folder opens.</li>
+      <li>Read <code>README.txt</code> and <code>manifest.csv</code>. The files keep a <code>.quarantine</code> extension, so they cannot run from there.</li>
+      <li>Answer the second question, <code>Delete this quarantine folder for good? [y/N]</code>. The default is no. If you are not sure, press Enter and keep the folder. The next run offers to restore it.</li>
+    </ol>
+    <p>
+      There are no flags to remember. The deep sweep is part of every scan. If a
+      file was locked because it was running, reboot and run the tool again; it
+      will move the file on the second pass.
+    </p>
+  </section>
+
+  <section>
+    <h2>If you want to check by hand first</h2>
+    <p>
+      Look at the paths, not at the file names. The real Adobe ARM is installed
+      under <code>Program Files</code>. A file called <code>AdobeARM.exe</code> in
+      <code>%APPDATA%\Adobe\ARM</code>, next to an <code>AdobeARM.vbs</code>, is
+      the implant. A loader in <code>%TEMP%</code> with a short random name and a
+      recent timestamp is the first stage.
+    </p>
+    <p>
+      Do not double-click a file to “see what it is”. Do not rename a
+      <code>.quarantine</code> file back and run it. If you want to inspect the
+      text, right-click it, choose <strong>Open with</strong>, then Notepad.
+    </p>
+    <p>
+      The manual cleanup order in the analysis is terminate, quarantine, verify,
+      delete, reboot, verify again. The tool does the same thing with backups and
+      a manifest. If you are not comfortable editing the registry, use the tool.
+    </p>
+  </section>
+
+  <section>
+    <h2>After the cleanup</h2>
+    <p>Removing the file does not log the attacker out.</p>
+    <ol>
+      <li>Reboot, then run the tool again. The high findings must be zero.</li>
+      <li>Change your email password from a different device. Email is the reset path for everything else.</li>
+      <li>Discord: change the password, enable 2FA, then open <strong>Settings → Devices</strong> and remove all sessions. Check sent messages and warn your contacts.</li>
+      <li>Steam, banking, exchanges, VPN: change the password and revoke active sessions.</li>
+      <li>If a wallet extension was open, treat the seed phrase as compromised. Create a new wallet on a clean device, move the funds and revoke approvals.</li>
+    </ol>
+    <p>
+      A password change does not end a session that is already open. Revoking the
+      sessions is the step that matters, and it is the one most people skip.
+    </p>
+  </section>
+
+  <section>
+    <h2>What the remover does not do</h2>
+    <ul>
+      <li>It does not clean other malware families. It is narrow on purpose.</li>
+      <li>It does not detect a fully recompiled payload with a new size and no matching markers. The Startup and launcher checks still apply.</li>
+      <li>It cannot restore stolen credentials or tell you what was sent.</li>
+      <li>It reports services and traces for review. It does not delete them automatically.</li>
+    </ul>
+    <p>
+      The <a href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/blob/main/docs/MRBEAST-DISCORD-SCAM-VARIANTS.md">variants document</a>
+      lists what is detected and what is not.
+    </p>
+  </section>
+
+  <section>
+    <h2>Questions people ask after pasting the command</h2>
+    <details open>
+      <summary>Is the MrBeast Discord giveaway real?</summary>
+      <p>No. MrBeast does not run giveaways through random Discord users or “human check” pages. Any MrBeast giveaway that asks you to paste a command is a scam.</p>
+    </details>
+    <details>
+      <summary>Can it steal my Discord account?</summary>
+      <p>Yes. The payload is built to run commands, take screenshots, log keystrokes and read browser data. If it ran with your user rights, assume any session open at that moment is compromised. Changing the password is not enough; revoke the sessions.</p>
+    </details>
+    <details>
+      <summary>I pasted the command. Am I hacked?</summary>
+      <p>If the command started with <code>powershell -w h -nop -ep bypass</code>, treat the machine as compromised until the remover or a manual cleanup says otherwise. If Windows blocked it or you closed the window before the download finished, you may be fine, but check the three signs above.</p>
+    </details>
+    <details>
+      <summary>Why are there no command-line options?</summary>
+      <p>Because the person who needs this tool is already having a bad day. Double-click is the interface. The deep scan, the quarantine and the restore prompt all happen without flags.</p>
+    </details>
+    <details>
+      <summary>Who made this?</summary>
+      <p><a href="https://github.com/Pace1337">Pace1337</a>. The GitHub handle is the only author identity on the project.</p>
+    </details>
+  </section>
+
+  <p class="note">
+    Not affiliated with MrBeast, YouTube, Discord, Adobe or Microsoft. MrBeast is
+    being impersonated by the scammers. This is a defensive tool: it removes the
+    fake files, it does not attack anyone.
+  </p>
+
+  <section>
+    <h2>Keep reading</h2>
+    <p>
+      <a href="adobearm-s836-removal.html">AdobeARM.exe, S836.ps1 and curandle.txt explained</a> ·
+      <a href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/blob/main/docs/MRBEAST-DISCORD-SCAM-ANALYSIS.md">Full chain analysis with hashes</a> ·
+      <a href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/releases/latest">Download the latest release</a>
+    </p>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>MrBeast Discord Scam Remover · MIT license · 2026 · maintained by <a href="https://github.com/Pace1337">Pace1337</a></p>
+    <p>The tool targets one malware family. It is not an antivirus and it cannot clean other infections or restore stolen credentials.</p>
+  </div>
+</footer>
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Article",
+      "headline": "How to remove the MrBeast Discord scam malware",
+      "description": "Check the fake AdobeARM folder and Startup shortcut, quarantine the PowerShell loader, inspect the folder, then delete it.",
+      "datePublished": "2026-12-14",
+      "dateModified": "2026-12-14",
+      "inLanguage": "en",
+      "mainEntityOfPage": "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/remove-mrbeast-discord-scam.html",
+      "author": { "@type": "Person", "name": "Pace1337", "url": "https://github.com/Pace1337" },
+      "publisher": { "@type": "Person", "name": "Pace1337", "url": "https://github.com/Pace1337" },
+      "about": ["MrBeast Discord scam", "malware removal", "Windows security", "AdobeARM"]
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Is the MrBeast Discord giveaway real?",
+          "acceptedAnswer": { "@type": "Answer", "text": "No. MrBeast does not run giveaways through random Discord users or human check pages. Any MrBeast giveaway that asks you to paste a command is a scam." }
+        },
+        {
+          "@type": "Question",
+          "name": "Can the MrBeast Discord scam steal my Discord account?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes. The payload can run commands, take screenshots, log keystrokes and read browser data. If it ran with your user rights, assume any session open at that moment is compromised. Change the password and revoke the sessions." }
+        },
+        {
+          "@type": "Question",
+          "name": "I pasted the command. Am I hacked?",
+          "acceptedAnswer": { "@type": "Answer", "text": "If the command started with powershell -w h -nop -ep bypass, treat the machine as compromised until the remover or a manual cleanup says otherwise. Check the AdobeARM folder and the Startup shortcut." }
+        },
+        {
+          "@type": "Question",
+          "name": "Why are there no command-line options?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Double-click is the interface. The deep scan, the quarantine and the restore prompt all happen without flags." }
+        }
+      ]
+    }
+  ]
+}
+</script>
+
+</body>
+</html>

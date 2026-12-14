@@ -12,6 +12,7 @@ BeforeAll {
     $scriptPath = Join-Path $root 'src\MrBeast-Discord-Scam-Remover.ps1'
     $launcher   = Join-Path $root 'MrBeast-Discord-Scam-Remover.cmd'
     $readme     = Join-Path $root 'README.md'
+    $docs       = Join-Path $root 'docs'
 
     $ast = [System.Management.Automation.Language.Parser]::ParseFile(
         $scriptPath,
@@ -273,5 +274,52 @@ Describe 'Repository files' {
         $readmeContent = Get-Content -LiteralPath $readme -Raw
         $readmeContent | Should -Not -Match 'MrBeast-Discord-Scam-Remover\.cmd\s+-'
         $readmeContent | Should -Match 'Pace1337'
+    }
+}
+
+Describe 'Website' {
+
+    It 'lists every public page in the sitemap' {
+        $sitemap = Get-Content -LiteralPath (Join-Path $docs 'sitemap.xml') -Raw
+        foreach ($page in Get-ChildItem -LiteralPath $docs -Filter *.html) {
+            $loc = if ($page.Name -eq 'index.html') {
+                'https://pace1337.github.io/MrBeast-Discord-Scam-Remover/'
+            } else {
+                'https://pace1337.github.io/MrBeast-Discord-Scam-Remover/' + $page.Name
+            }
+            $sitemap | Should -Match ([regex]::Escape($loc)) -Because "$($page.Name) should be indexable"
+        }
+    }
+
+    It 'gives every page a canonical URL' {
+        foreach ($page in Get-ChildItem -LiteralPath $docs -Filter *.html) {
+            $text = Get-Content -LiteralPath $page.FullName -Raw
+            $text | Should -Match '<link rel="canonical" href="https://pace1337\.github\.io/MrBeast-Discord-Scam-Remover/' -Because "$($page.Name) needs a canonical URL"
+        }
+    }
+
+    It 'has no broken local links' {
+        foreach ($page in Get-ChildItem -LiteralPath $docs -Filter *.html) {
+            $text = Get-Content -LiteralPath $page.FullName -Raw
+            foreach ($match in [regex]::Matches($text, 'href="([^"#]+)"')) {
+                $href = $match.Groups[1].Value
+                if ($href -match '^(https?:|mailto:)') { continue }
+                Test-Path -LiteralPath (Join-Path $docs $href) | Should -BeTrue -Because "$($page.Name) links to $href"
+            }
+        }
+    }
+
+    It 'supports IndexNow with a matching key file' {
+        $keyFile = Get-ChildItem -LiteralPath $docs -Filter '*.txt' |
+            Where-Object { $_.BaseName -match '^[0-9a-f]{32}$' } |
+            Select-Object -First 1
+        $keyFile | Should -Not -BeNullOrEmpty
+        (Get-Content -LiteralPath $keyFile.FullName -Raw).Trim() | Should -Be $keyFile.BaseName
+    }
+
+    It 'has an llms.txt summary that credits Pace1337' {
+        $llms = Get-Content -LiteralPath (Join-Path $docs 'llms.txt') -Raw
+        $llms | Should -Match 'Pace1337'
+        $llms | Should -Match 'MrBeast Discord'
     }
 }

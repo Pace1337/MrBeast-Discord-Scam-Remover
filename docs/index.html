@@ -6,6 +6,7 @@
 <title>MrBeast Discord Scam Remover — MrBeast Malware &amp; Hack Removal for Windows</title>
 <meta name="description" content="Finds and removes the MrBeast Discord scam malware on Windows: the fake giveaway loader, the AdobeARM implant and the Startup persistence. Quarantine first, no command-line switches.">
 <meta name="robots" content="index, follow">
+<meta name="author" content="Pace1337">
 <link rel="canonical" href="https://pace1337.github.io/MrBeast-Discord-Scam-Remover/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="MrBeast Discord Scam Remover — Malware &amp; Hack Removal for Windows">
@@ -15,89 +16,7 @@
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="MrBeast Discord Scam Remover">
 <meta name="twitter:description" content="Find and remove the MrBeast Discord scam malware on Windows. Quarantine first, inspect the folder, then decide. No switches.">
-<style>
-  :root {
-    --bg: #0b0f14;
-    --panel: #121922;
-    --panel-2: #0f151d;
-    --text: #e6edf3;
-    --muted: #9aa7b4;
-    --line: #223041;
-    --accent: #f38020;
-    --accent-2: #ffb066;
-    --link: #6cb6ff;
-    --green: #3fb950;
-  }
-  * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
-  body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--text);
-    font: 16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  }
-  a { color: var(--link); text-decoration: none; }
-  a:hover { text-decoration: underline; }
-  .wrap { max-width: 900px; margin: 0 auto; padding: 0 22px; }
-  header { padding: 22px 0; border-bottom: 1px solid var(--line); }
-  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: .2px; }
-  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 14px var(--accent); }
-  .tag { margin-left: auto; color: var(--muted); font-size: 13px; }
-  main { padding: 56px 0 20px; }
-  .eyebrow { color: var(--accent-2); font-size: 13px; text-transform: uppercase; letter-spacing: .14em; font-weight: 700; }
-  h1 { font-size: clamp(32px, 5vw, 52px); line-height: 1.1; margin: 12px 0 18px; letter-spacing: -.02em; }
-  h1 span { color: var(--accent); }
-  .lead { font-size: clamp(17px, 2.2vw, 20px); color: #c7d2dd; max-width: 760px; }
-  .actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 30px 0 10px; }
-  .btn {
-    display: inline-flex; align-items: center; gap: 9px;
-    padding: 13px 18px; border-radius: 9px; font-weight: 700; font-size: 15px;
-    border: 1px solid transparent;
-  }
-  .btn-primary { background: var(--accent); color: #1a0d02; }
-  .btn-primary:hover { background: var(--accent-2); text-decoration: none; }
-  .btn-ghost { border-color: var(--line); color: var(--text); background: var(--panel); }
-  .btn-ghost:hover { border-color: #35506b; text-decoration: none; }
-  .meta { color: var(--muted); font-size: 13px; margin-top: 10px; }
-  section { margin: 46px 0; }
-  h2 { font-size: 24px; margin: 0 0 14px; letter-spacing: -.01em; }
-  h3 { font-size: 17px; margin: 0 0 6px; }
-  p { margin: 0 0 12px; }
-  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 18px 16px; }
-  .card p { color: var(--muted); font-size: 14.5px; margin: 0; }
-  .num { color: var(--accent); font-weight: 800; font-size: 13px; letter-spacing: .08em; }
-  code, pre { font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace; }
-  pre {
-    background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px;
-    padding: 16px; overflow-x: auto; font-size: 13.5px; line-height: 1.6; color: #cdd9e5;
-  }
-  .checks { list-style: none; padding: 0; margin: 0; }
-  .checks li { position: relative; padding: 10px 0 10px 30px; border-bottom: 1px solid var(--line); color: #c7d2dd; }
-  .checks li:last-child { border-bottom: 0; }
-  .checks li::before { content: "→"; position: absolute; left: 2px; color: var(--accent); font-weight: 700; }
-  .note { border-left: 3px solid var(--accent); background: #1a1208; padding: 14px 16px; border-radius: 0 8px 8px 0; color: #e9d8c5; font-size: 14.5px; }
-  ol.steps { counter-reset: s; list-style: none; padding: 0; margin: 0; }
-  ol.steps li { counter-increment: s; position: relative; padding: 12px 0 12px 44px; border-bottom: 1px solid var(--line); }
-  ol.steps li:last-child { border-bottom: 0; }
-  ol.steps li::before {
-    content: counter(s); position: absolute; left: 0; top: 12px;
-    width: 28px; height: 28px; border-radius: 50%; background: var(--panel);
-    border: 1px solid var(--line); color: var(--accent-2);
-    display: grid; place-items: center; font-weight: 800; font-size: 13px;
-  }
-  details { border-bottom: 1px solid var(--line); padding: 14px 0; }
-  details:last-child { border-bottom: 0; }
-  summary { cursor: pointer; font-weight: 700; }
-  details p { color: var(--muted); margin: 10px 0 0; }
-  footer { border-top: 1px solid var(--line); margin-top: 50px; padding: 24px 0 40px; color: var(--muted); font-size: 13px; }
-  footer p { margin: 0 0 8px; }
-  @media (max-width: 640px) {
-    .grid { grid-template-columns: 1fr; }
-    .tag { display: none; }
-    main { padding-top: 40px; }
-  }
-</style>
+<link rel="stylesheet" href="site.css">
 </head>
 <body>
 
@@ -215,11 +134,12 @@
 
   <section>
     <h2>Documentation</h2>
-    <p>
-      <a href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/blob/main/docs/MRBEAST-DISCORD-SCAM-REMOVAL.md">Five-minute removal guide</a> ·
-      <a href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/blob/main/docs/MRBEAST-DISCORD-SCAM-ANALYSIS.md">Full chain analysis with hashes</a> ·
-      <a href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/blob/main/docs/MRBEAST-DISCORD-SCAM-VARIANTS.md">What is detected and what is not</a>
-    </p>
+    <ul>
+      <li><a href="remove-mrbeast-discord-scam.html">Removal guide: how to remove the MrBeast Discord scam malware</a></li>
+      <li><a href="adobearm-s836-removal.html">AdobeARM.exe, S836.ps1 and curandle.txt explained</a></li>
+      <li><a href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/blob/main/docs/MRBEAST-DISCORD-SCAM-ANALYSIS.md">Full chain analysis with hashes</a></li>
+      <li><a href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/blob/main/docs/MRBEAST-DISCORD-SCAM-VARIANTS.md">What is detected and what is not</a></li>
+    </ul>
   </section>
 
 </main>

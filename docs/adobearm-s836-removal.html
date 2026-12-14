@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AdobeARM.exe, S836.ps1 and curandle.txt: MrBeast Scam Files | Pace1337</title>
+<meta name="description" content="What AdobeARM.exe in AppData, S836.ps1 in Temp and curandle.txt actually are. How to tell the fake Adobe ARM from the real one, and how to remove the MrBeast Discord scam chain.">
+<meta name="robots" content="index, follow">
+<meta name="author" content="Pace1337">
+<link rel="canonical" href="https://pace1337.github.io/MrBeast-Discord-Scam-Remover/adobearm-s836-removal.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="AdobeARM.exe, S836.ps1 and curandle.txt: the MrBeast scam files">
+<meta property="og:description" content="The three filenames people search after the fake giveaway. What each one does, which paths are legitimate, and how to remove the chain.">
+<meta property="og:url" content="https://pace1337.github.io/MrBeast-Discord-Scam-Remover/adobearm-s836-removal.html">
+<meta property="og:site_name" content="MrBeast Discord Scam Remover">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="AdobeARM.exe, S836.ps1 and curandle.txt explained">
+<meta name="twitter:description" content="A fake Adobe ARM in AppData, an obfuscated loader in Temp, and the Run dialog leftover. What they are and how to remove them.">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+
+<header>
+  <div class="wrap brand">
+    <span class="dot" aria-hidden="true"></span>
+    <span><a href="index.html" style="color:inherit">MrBeast Discord Scam Remover</a></span>
+    <span class="tag">Windows 10/11 · free · by Pace1337</span>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <p class="breadcrumb"><a href="index.html">Home</a> / AdobeARM, S836.ps1, curandle.txt</p>
+  <p class="eyebrow">MrBeast giveaway malware · file reference</p>
+  <h1>AdobeARM.exe, S836.ps1 and curandle.txt</h1>
+
+  <p class="lead">
+    These are the three names that show up after the fake MrBeast giveaway.
+    One is a loader, one is an implant wearing Adobe's name, and one is the
+    leftover from the Run dialog. This page explains what each one is, which
+    paths are legitimate, and what to do with them.
+  </p>
+
+  <div class="actions">
+    <a class="btn btn-primary" href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/releases/latest">Download the remover</a>
+    <a class="btn btn-ghost" href="remove-mrbeast-discord-scam.html">Full removal guide</a>
+  </div>
+  <p class="meta">No installer · no account · no switches · Windows PowerShell 5.1</p>
+
+  <section>
+    <h2>The short answer</h2>
+    <table class="table">
+      <thead>
+        <tr><th>File</th><th>Where it belongs</th><th>What it is here</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>AdobeARM.exe</code></td>
+          <td><code>C:\Program Files (x86)\Common Files\Adobe\ARM\1.0\</code></td>
+          <td>An unsigned 5.9 MB implant in <code>%APPDATA%\Adobe\ARM</code>, byte-identical to the dropped payload</td>
+        </tr>
+        <tr>
+          <td><code>S836.ps1</code></td>
+          <td>Nowhere. It is not a Windows file.</td>
+          <td>An obfuscated PowerShell loader in <code>%TEMP%</code>, around 581 KB</td>
+        </tr>
+        <tr>
+          <td><code>curandle.txt</code></td>
+          <td>Nowhere. It is not a Windows file.</td>
+          <td>The command that was pasted into the Run dialog, saved as a text file</td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="note">
+      The real Adobe ARM is a signed updater that ships with Adobe software.
+      A file with that name in your roaming profile is not the real one, no
+      matter what the Properties window says.
+    </p>
+  </section>
+
+  <section>
+    <h2>AdobeARM.exe: real updater or implant?</h2>
+    <p>
+      Adobe ARM stands for Adobe Acrobat Update Manager. On a normal machine it
+      sits under <code>Program Files (x86)\Common Files\Adobe\ARM</code>, it is
+      digitally signed by Adobe, and it is a few megabytes at most. It starts
+      with Windows and checks for Adobe updates. Nobody needs to think about it.
+    </p>
+    <p>
+      The file in the MrBeast chain uses the same name and a different story. It
+      lives in <code>%APPDATA%\Adobe\ARM</code>, which is a user-writable folder
+      that Adobe's updater does not use. It is not signed. Its version resource
+      says <em>Resource Hacker Setup</em> and <em>Google LLC</em>, while the
+      original filename field says <code>cleanmgr.exe</code>. That mismatch is
+      not a quirk; it is the builder leaving its own defaults in the file.
+    </p>
+    <pre>Path    : %APPDATA%\Adobe\ARM\AdobeARM.exe
+Size    : 5,938,176 bytes
+SHA-256 : 732CB4ED71E84810C4EFFC9AD84734B67AF0D590E217EDE06C710E7B79200F46
+Signed  : no</pre>
+    <p>
+      The binary imports almost nothing: no <code>ws2_32</code>, no
+      <code>wininet</code>, no <code>winhttp</code>. Network functions are
+      resolved at runtime, which is why a static import scan looks harmless. The
+      strings inside mention sockets, connections and peers. It is a remote
+      access implant, not a miner and not ransomware.
+    </p>
+    <p>
+      There is a second file next to it, <code>AdobeARM.vbs</code>, 268 bytes.
+      It sets the working directory to the same folder and launches the
+      executable with two IP addresses and a set of identifiers as arguments.
+      The <code>"Wscript."+"Shell"</code> concatenation is there to dodge string
+      matching. It does not make the file any less readable.
+    </p>
+  </section>
+
+  <section>
+    <h2>S836.ps1: the loader</h2>
+    <p>
+      <code>S836.ps1</code> is the first stage. It arrives when the fake
+      Cloudflare page convinces you to paste a command into the Run dialog. The
+      command uses hidden-window PowerShell, skips the profile, bypasses the
+      execution policy and runs the script from <code>%TEMP%</code>.
+    </p>
+    <pre>powershell.exe -w h -nop -ep bypass -File S836.ps1</pre>
+    <p>
+      The file on disk is not readable PowerShell. It is a dictionary of English
+      words, two words per byte, combined arithmetically. The decoded script is
+      about 25 KB. It builds a fake Cloudflare window titled
+      <code>CloudTrust Auth</code>, waits for a click, downloads an encrypted
+      blob, decrypts it in memory and starts it with <code>VirtualAlloc</code>
+      and <code>CreateThread</code>. Nothing legitimate does that.
+    </p>
+    <p>
+      The filename is not fixed. The kit uses
+      <code>%TEMP%\[A-Z]\d{3}.ps1</code>, so the next victim may get
+      <code>Z696.ps1</code> or <code>K441.ps1</code>. The reference sample is
+      581,335 bytes, but a rebuilt loader can be any size from roughly 200 KB to
+      1 MB. That is why the remover scores the behaviour and the shape of the
+      file instead of matching one name.
+    </p>
+    <p>
+      This stage never writes its final payload to disk. The encrypted shellcode
+      lives in the memory of the PowerShell process and disappears when the
+      process ends. There is no <code>.bba</code> file to find. File-based
+      scanners have nothing to quarantine for that part of the chain.
+    </p>
+  </section>
+
+  <section>
+    <h2>curandle.txt: the Run dialog leftover</h2>
+    <p>
+      <code>curandle.txt</code> is the smallest and least dangerous file of the
+      three, but it is the most useful evidence. It is a text file in
+      <code>%TEMP%</code> that contains the command the page told you to paste.
+      The name comes from a variable in the kit, and the file is written at the
+      same second the loader is downloaded.
+    </p>
+    <p>
+      People find it and assume it is the virus. It is not executable. It is a
+      receipt: it shows what ran, and it confirms that the paste step happened on
+      this machine. Open it with Notepad if you want to read it. Do not rename it
+      to <code>.bat</code> or <code>.ps1</code> and run it to "see what happens".
+    </p>
+    <p>
+      The remover reports execution traces like this one instead of deleting
+      them. Prefetch entries, BAM records and RunMRU history are proof that the
+      payload ran. Deleting the proof does not clean the infection, and it makes
+      the next analysis harder.
+    </p>
+  </section>
+
+  <section>
+    <h2>How the three fit together</h2>
+    <pre>fake giveaway page
+  → Run dialog paste
+    → S836.ps1 in %TEMP%          (loader, word-obfuscated)
+      → curandle.txt              (command saved as evidence)
+      → encrypted .bba in memory  (fileless stage)
+        → AdobeARM.exe in %APPDATA%\Adobe\ARM   (implant)
+        → AdobeARM.vbs                          (launcher)
+        → AdobeARM.lnk in Startup               (persistence)
+          → wscript.exe at every logon</pre>
+    <p>
+      There is no Run key, no scheduled task and no service in the reference
+      sample. That is why an autoruns review can come back clean on an infected
+      machine. The persistence is a shortcut in the Startup folder, and the
+      shortcut starts <code>wscript.exe</code>, not the executable directly.
+    </p>
+  </section>
+
+  <section>
+    <h2>Remove them</h2>
+    <p>
+      The safest order is terminate, quarantine, verify, delete, reboot, verify
+      again. Doing it by hand means stopping <code>wscript</code> and the implant
+      first, otherwise the files are locked. Then move the loader, the implant,
+      the VBS, the shortcut and the Run-dialog leftover into a folder you keep
+      for a few days. Only after that delete the fake Adobe folder.
+    </p>
+    <p>
+      Doing it with the tool is shorter: extract the zip, double-click
+      <code>MrBeast-Discord-Scam-Remover.cmd</code>, read the findings and answer
+      <code>Y</code> to quarantine. The files move to
+      <code>%USERPROFILE%\MrBeastScam_Quarantine\&lt;run&gt;</code>, the folder
+      opens, and you decide whether to delete it. There are no switches.
+    </p>
+    <p>
+      If the files are locked because the implant is running, reboot and run the
+      tool again. The second pass will move them. Do not boot into Safe Mode
+      first unless you know what you are doing; the tool needs the normal profile
+      paths to find the files.
+    </p>
+  </section>
+
+  <section>
+    <h2>After the files are gone</h2>
+    <p>
+      Removing the implant does not close the sessions it already opened. Change
+      your email password from another device, then Discord: password, 2FA, and
+      Settings → Devices → Remove all. Do the same for Steam, your bank, any
+      exchange and any VPN. If a wallet extension was open while the implant ran,
+      treat the seed phrase as compromised and move the funds to a new wallet
+      created on a clean device.
+    </p>
+    <p>
+      A password change does not end a session that is already authenticated.
+      Revoking the sessions is the step that matters.
+    </p>
+  </section>
+
+  <section>
+    <h2>Questions people ask about these files</h2>
+    <details open>
+      <summary>Is AdobeARM.exe a virus?</summary>
+      <p>The real AdobeARM.exe is a signed Adobe updater in Program Files. The file in %APPDATA%\Adobe\ARM is not the real one. If it is unsigned, 5.9 MB, and sits next to a VBS launcher, it is the implant from this campaign.</p>
+    </details>
+    <details>
+      <summary>Can I just delete the Adobe ARM folder?</summary>
+      <p>You can, but stop the running process first or Windows will refuse. Deleting the folder also removes your only copy of the sample, which is fine for most people but unhelpful if you want to check the hash. Quarantine first, then delete.</p>
+    </details>
+    <details>
+      <summary>What is S836.ps1?</summary>
+      <p>An obfuscated PowerShell loader dropped in %TEMP% by the fake verification page. It downloads an encrypted second stage and runs it in memory. The filename changes per victim; the pattern is a capital letter followed by three digits.</p>
+    </details>
+    <details>
+      <summary>What is curandle.txt?</summary>
+      <p>A text file in %TEMP% containing the command that was pasted into the Run dialog. It is not executable. It is evidence that the paste happened, and it is safe to open with Notepad.</p>
+    </details>
+    <details>
+      <summary>Why did my antivirus miss it?</summary>
+      <p>The implant is unsigned but freshly compiled per victim, so its hash is unknown. The persistence never touches a Run key, and the network functions are resolved at runtime. Nothing in that chain is unusual enough for a generic signature until someone reports the sample.</p>
+    </details>
+  </section>
+
+  <p class="note">
+    Not affiliated with MrBeast, YouTube, Discord, Adobe or Microsoft. Adobe ARM
+    is a legitimate Adobe component; the campaign impersonates it. This page
+    describes defensive identification and removal only.
+  </p>
+
+  <section>
+    <h2>Keep reading</h2>
+    <p>
+      <a href="remove-mrbeast-discord-scam.html">How to remove the MrBeast Discord scam malware</a> ·
+      <a href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/blob/main/docs/MRBEAST-DISCORD-SCAM-ANALYSIS.md">Full chain analysis with hashes</a> ·
+      <a href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/blob/main/docs/MRBEAST-DISCORD-SCAM-VARIANTS.md">What is detected and what is not</a> ·
+      <a href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/releases/latest">Download the latest release</a>
+    </p>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>MrBeast Discord Scam Remover · MIT license · 2026 · maintained by <a href="https://github.com/Pace1337">Pace1337</a></p>
+    <p>The tool targets one malware family. It is not an antivirus and it cannot clean other infections or restore stolen credentials.</p>
+  </div>
+</footer>
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Article",
+      "headline": "AdobeARM.exe, S836.ps1 and curandle.txt: the MrBeast scam files",
+      "description": "What the fake Adobe ARM implant, the S836.ps1 loader and the curandle.txt Run dialog leftover are, and how to remove them.",
+      "datePublished": "2026-12-14",
+      "dateModified": "2026-12-14",
+      "inLanguage": "en",
+      "mainEntityOfPage": "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/adobearm-s836-removal.html",
+      "author": { "@type": "Person", "name": "Pace1337", "url": "https://github.com/Pace1337" },
+      "publisher": { "@type": "Person", "name": "Pace1337", "url": "https://github.com/Pace1337" },
+      "about": ["AdobeARM.exe", "S836.ps1", "curandle.txt", "MrBeast Discord scam", "malware removal"]
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Is AdobeARM.exe a virus?",
+          "acceptedAnswer": { "@type": "Answer", "text": "The real AdobeARM.exe is a signed Adobe updater in Program Files. The file in %APPDATA%\\Adobe\\ARM is not the real one. If it is unsigned, 5.9 MB, and sits next to a VBS launcher, it is the implant from the MrBeast Discord scam campaign." }
+        },
+        {
+          "@type": "Question",
+          "name": "What is S836.ps1?",
+          "acceptedAnswer": { "@type": "Answer", "text": "An obfuscated PowerShell loader dropped in %TEMP% by the fake verification page. It downloads an encrypted second stage and runs it in memory. The filename changes per victim; the pattern is a capital letter followed by three digits." }
+        },
+        {
+          "@type": "Question",
+          "name": "What is curandle.txt?",
+          "acceptedAnswer": { "@type": "Answer", "text": "A text file in %TEMP% containing the command that was pasted into the Run dialog. It is not executable. It is evidence that the paste happened and it is safe to open with Notepad." }
+        },
+        {
+          "@type": "Question",
+          "name": "Why did antivirus miss the MrBeast Discord malware?",
+          "acceptedAnswer": { "@type": "Answer", "text": "The implant is freshly compiled per victim, so its hash is unknown. The persistence uses a Startup shortcut instead of a Run key, and network functions are resolved at runtime. There is no generic signature until the sample is reported." }
+        }
+      ]
+    }
+  ]
+}
+</script>
+
+</body>
+</html>

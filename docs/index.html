@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MrBeast Discord Scam Remover — MrBeast Malware &amp; Hack Removal for Windows</title>
-<meta name="description" content="Finds and removes the MrBeast Discord scam malware on Windows: the fake giveaway loader, the AdobeARM implant and the Startup persistence. Free, open source, reversible.">
+<meta name="description" content="Finds and removes the MrBeast Discord scam malware on Windows: the fake giveaway loader, the AdobeARM implant and the Startup persistence. Quarantine first, no command-line switches.">
 <meta name="robots" content="index, follow">
 <link rel="canonical" href="https://pace1337.github.io/MrBeast-Discord-Scam-Remover/">
 <meta property="og:type" content="website">
@@ -18,7 +18,7 @@
 <meta property="og:image:alt" content="MrBeast Discord Scam Remover - malware and hack removal for Windows">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="MrBeast Discord Scam Remover">
-<meta name="twitter:description" content="Find and remove the MrBeast Discord scam malware on Windows. Quarantine, backups, one-command restore.">
+<meta name="twitter:description" content="Find and remove the MrBeast Discord scam malware on Windows. Quarantine first, inspect the folder, then decide. No switches.">
 <meta name="twitter:image" content="https://pace1337.github.io/MrBeast-Discord-Scam-Remover/og.png">
 <style>
   :root {
@@ -123,15 +123,16 @@
     A fake MrBeast giveaway on Discord asks you to “verify you are human”.
     The check is a PowerShell command. If you pasted it, this tool looks for
     the loader, the 5.9 MB payload disguised as Adobe ARM, and the Startup
-    shortcut that keeps it alive. It shows you where they are and asks before
-    removing anything.
+    shortcut that keeps it alive. It shows you where they are, moves them to
+    a quarantine folder you can read, and only then asks whether to delete
+    the folder.
   </p>
 
   <div class="actions">
     <a class="btn btn-primary" href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/releases/latest">Download for Windows</a>
     <a class="btn btn-ghost" href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover">Read the source</a>
   </div>
-  <p class="meta">Free · no installer · no account · no network connection · files are quarantined, not deleted</p>
+  <p class="meta">Free · no installer · no account · no network connection · no switches · built by Pace1337</p>
 
   <section>
     <h2>Am I infected?</h2>
@@ -149,38 +150,41 @@
       <div class="card"><span class="num">01</span><h3>Scam loader</h3><p>The obfuscated PowerShell script in <code>%TEMP%</code> that downloads and decrypts the second stage.</p></div>
       <div class="card"><span class="num">02</span><h3>AdobeARM implant</h3><p>The unsigned 5.9 MB executable, plus its VBS launcher and its forged version information.</p></div>
       <div class="card"><span class="num">03</span><h3>Persistence</h3><p>The Startup shortcut, Run values, scheduled tasks, WMI consumers and COM hijacks used by variants.</p></div>
-      <div class="card"><span class="num">04</span><h3>Traces</h3><p>Prefetch, BAM and Run dialog history, reported as evidence and deleted only if you ask.</p></div>
+      <div class="card"><span class="num">04</span><h3>Traces</h3><p>Prefetch, BAM and Run dialog history, reported as evidence and left alone. They are proof the payload ran, not an infection to erase.</p></div>
     </div>
   </section>
 
   <section>
     <h2>How it works</h2>
     <pre>  +--------------------------------------------------------------------+
-  |  MrBeast Discord Scam Remover 2.0.0                                |
+  |  MrBeast Discord Scam Remover 2.1.0                                |
   |  MrBeast scam malware and AdobeARM implant: find and remove        |
   +--------------------------------------------------------------------+
 
-  Scanning. Read-only until you answer the question at the end.
+  Scanning. Nothing changes until you answer the question at the end.
 
   Loader scripts in user-writable folders ............... 1 finding
   Startup folders ....................................... 1 finding
   Run and RunOnce keys .................................. clean
   ...
 
-  Do you want to start the removal procedure? [Y/n]</pre>
+  Move these to quarantine now? [Y/n]
+  Quarantine folder: C:\Users\you\MrBeastScam_Quarantine\20261214-153000
+  Delete this quarantine folder for good? [y/N]</pre>
     <ol class="steps">
       <li>Extract the zip and double-click <code>MrBeast-Discord-Scam-Remover.cmd</code>.</li>
       <li>Read the findings, with the full path of every file.</li>
-      <li>Answer <code>Y</code> to quarantine them, or <code>n</code> to stop.</li>
-      <li>Reboot and run it again. The high findings must be zero.</li>
+      <li>Answer <code>Y</code> to quarantine them. The folder opens so you can read the list.</li>
+      <li>Answer <code>y</code> to delete the folder for good, or press Enter to keep it. If you keep it, the next run offers to put the files back.</li>
     </ol>
   </section>
 
   <section>
     <h2>Safety</h2>
-    <p><strong>Audit first.</strong> Without an explicit removal run the tool reads and prints. It writes nothing.</p>
-    <p><strong>Quarantine, not delete.</strong> Files move to <code>%USERPROFILE%\MrBeastScam_Quarantine</code> with a <code>.quarantine</code> extension. Registry keys are exported to <code>.reg</code>, scheduled tasks to XML, and a manifest records every original path.</p>
-    <p><strong>Undo.</strong> One command puts everything back: <code>MrBeast-Discord-Scam-Remover.cmd -Restore</code>.</p>
+    <p><strong>Scan first.</strong> The scan reads and prints. It writes nothing until you answer the quarantine question.</p>
+    <p><strong>Quarantine, not delete.</strong> Files move to <code>%USERPROFILE%\MrBeastScam_Quarantine\&lt;run&gt;</code> with a <code>.quarantine</code> extension. Registry keys are exported to <code>.reg</code>, scheduled tasks to XML, and a manifest records every original path.</p>
+    <p><strong>You decide twice.</strong> The folder opens for inspection. Only then does the tool ask whether to delete it. The default is no.</p>
+    <p><strong>Undo without flags.</strong> If you keep the quarantine, the next run offers to restore it before scanning. There is no switch to remember.</p>
     <p><strong>No network.</strong> The tool makes no outbound connection and never executes a sample.</p>
   </section>
 
@@ -204,7 +208,7 @@
     </details>
     <details>
       <summary>Is this tool safe?</summary>
-      <p>It is plain PowerShell, readable line by line, with no obfuscation and no network code. It changes nothing unless you answer yes, and every removal is backed up and reversible.</p>
+      <p>It is plain PowerShell, readable line by line, with no obfuscation and no network code. It scans first, quarantines the files so you can look at them, and only deletes that folder if you answer yes to a second question. The default is no.</p>
     </details>
   </section>
 
@@ -227,7 +231,7 @@
 
 <footer>
   <div class="wrap">
-    <p>MrBeast Discord Scam Remover · MIT license · 2026</p>
+    <p>MrBeast Discord Scam Remover · MIT license · 2026 · maintained by <a href="https://github.com/Pace1337">Pace1337</a></p>
     <p>The tool targets one malware family. It is not an antivirus and it cannot clean other infections or restore stolen credentials.</p>
   </div>
 </footer>
@@ -241,10 +245,11 @@
       "name": "MrBeast Discord Scam Remover",
       "operatingSystem": "Windows 10, Windows 11",
       "applicationCategory": "SecurityApplication",
-      "description": "Finds and removes the MrBeast Discord scam malware, the fake AdobeARM implant and its Startup persistence on Windows, with quarantine and one-command restore.",
+      "description": "Finds and removes the MrBeast Discord scam malware, the fake AdobeARM implant and its Startup persistence on Windows, with quarantine for inspection and no command-line switches.",
       "url": "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/",
       "downloadUrl": "https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/releases/latest",
       "codeRepository": "https://github.com/Pace1337/MrBeast-Discord-Scam-Remover",
+      "author": { "@type": "Person", "name": "Pace1337", "url": "https://github.com/Pace1337" },
       "license": "https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/blob/main/LICENSE",
       "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
     },
@@ -274,7 +279,7 @@
         {
           "@type": "Question",
           "name": "Is this tool safe?",
-          "acceptedAnswer": { "@type": "Answer", "text": "It is plain PowerShell, readable line by line, with no obfuscation and no network code. It changes nothing unless you answer yes, and every removal is backed up and reversible." }
+          "acceptedAnswer": { "@type": "Answer", "text": "It is plain PowerShell, readable line by line, with no obfuscation and no network code. It scans first, quarantines the files so you can inspect them, and only deletes that folder if you answer yes to a second question. The default is no." }
         }
       ]
     }

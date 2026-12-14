@@ -362,3 +362,7 @@ A password change does not terminate an existing session. Revocation is the step
 - Public reporting on the ClickFix technique and the "Operation CloudFix" loader family.
 - Microsoft Security Blog, *Think before you ClickFix*.
 - Malwarebytes, reporting on fake verification pages used to deliver multiple malware families.
+
+---
+
+Maintained by [Pace1337](https://github.com/Pace1337). Samples and corrections are welcome through the issue tracker; do not attach live malware.

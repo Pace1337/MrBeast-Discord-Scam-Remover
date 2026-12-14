@@ -1,10 +1,10 @@
 # MrBeast Discord Scam Removal: Five-Minute Guide
 
-The short version: detect the MrBeast Discord giveaway malware, quarantine it, reboot, change passwords.
+The short version: check for the fake giveaway malware, quarantine it, look at what was moved, then decide whether to delete the quarantine folder. Reboot. Change passwords.
 
 ## 1. Get the tool
 
-Download `MrBeast-Discord-Scam-Remover-2.0.0.zip` from the Releases page and extract it. You get four files; two of them are the tool.
+Download the latest `MrBeast-Discord-Scam-Remover-2.1.0.zip` from the Releases page and extract it. You get four files; two of them are the tool.
 
 ## 2. Unblock it, if Windows asks
 
@@ -22,25 +22,37 @@ The tool prints what it is checking. A line that ends with `clean` means nothing
 
 Read the findings. `HIGH` is this family. `MEDIUM` matches the profile but not a known sample: look at the path before agreeing. `LOW` and `INFO` are traces and context.
 
-## 4. Answer the question
+## 4. Quarantine
 
-At the end it prints a numbered plan and asks:
-
-```text
-Do you want to start the removal procedure? [Y/n]
-```
-
-Press Enter to accept, or type `n` to stop. If you press Enter, files are moved to:
+At the end it prints the list of files it can quarantine and asks:
 
 ```text
-%USERPROFILE%\MrBeastScam_Quarantine
+Move these to quarantine now? [Y/n]
 ```
 
-They keep a `.quarantine` extension, so Windows will not run them even if you double-click. Registry keys and scheduled tasks are exported next to them, and a manifest records every original path.
+Press Enter to accept, or type `n` to stop. If you accept, the files move to:
 
-Nothing is permanently deleted.
+```text
+%USERPROFILE%\MrBeastScam_Quarantine\<date-time>
+```
 
-## 5. Reboot
+The folder opens. Read `README.txt` and `manifest.csv`. The files keep a `.quarantine` extension, so Windows will not run them even if you double-click. Registry keys and scheduled tasks are exported next to them.
+
+Nothing has been deleted yet.
+
+## 5. Delete or keep
+
+When you come back to the window, it asks:
+
+```text
+Delete this quarantine folder for good? [y/N]
+```
+
+The default is no. If you are sure this is the MrBeast scam, type `y`. If you are not sure, press Enter. The folder stays, and the next run offers to put the files back.
+
+If you delete it, there is no undo.
+
+## 6. Reboot
 
 ```powershell
 Restart-Computer
@@ -48,7 +60,7 @@ Restart-Computer
 
 Then run the tool again. The high findings must be zero. If a file could not be moved because it was in use, the first run says `failed`: the second run after the reboot removes it.
 
-## 6. Change your passwords
+## 7. Change your passwords
 
 From a different device, in this order:
 
@@ -61,38 +73,18 @@ Removing the file does not close the session the attacker already has. Revoking 
 
 ## If something looks wrong
 
-Undo the whole run:
-
-```text
-MrBeast-Discord-Scam-Remover.cmd -Restore
-```
-
-Show the plan without touching anything:
-
-```text
-MrBeast-Discord-Scam-Remover.cmd -WhatIf
-```
-
-Save a report to attach to an issue:
-
-```text
-MrBeast-Discord-Scam-Remover.cmd -ReportPath report.json
-```
-
-Block the known command and control addresses (needs administrator):
-
-```text
-MrBeast-Discord-Scam-Remover.cmd -BlockC2
-```
-
-Remove those rules later:
-
-```text
-MrBeast-Discord-Scam-Remover.cmd -UnblockC2
-```
+- To undo a quarantine you kept, run the tool again and answer `y` to "Put those files back before scanning?"
+- The scan itself never changes anything. You can close the window before answering the first question.
+- The JSON report is `report.json` inside the quarantine folder.
+- The firewall rules are named `MrBeastScamRemover - C2 block <ip>`. Remove them in Windows Firewall if you want.
+- To inspect a `.quarantine` file, right-click it, choose **Open with**, then **Notepad**. Do not rename it back and run it.
 
 ## What not to do
 
 - Do not run a second "cleaner" at the same time.
-- Do not delete the quarantine folder before you have rebooted and checked the machine.
+- Do not delete the quarantine folder before you have rebooted and checked the machine, unless you are sure.
 - Do not assume the machine is clean because the Run keys are empty. This family does not use them.
+
+---
+
+Maintained by [Pace1337](https://github.com/Pace1337).

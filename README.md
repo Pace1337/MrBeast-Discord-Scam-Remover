@@ -1,20 +1,20 @@
 # MrBeast Discord Scam: Malware and Hack Removal (Windows)
 
-![MrBeast Discord Scam Remover - malware and hack removal for Windows](docs/og.png)
+<img src="docs/og.png" alt="MrBeast Discord Scam Remover, malware and hack removal for Windows" width="420">
 
-Someone sent you a MrBeast giveaway on Discord. You clicked, a page asked you to "verify you are human", and you pasted a command. This tool checks whether that command installed the **MrBeast Discord scam malware**, shows you every file, shortcut and registry entry it can find, and asks before removing anything.
+Someone sent you a MrBeast giveaway on Discord. You clicked, the page asked you to "verify you are human", and you pasted a command. This tool checks whether that command installed the **MrBeast Discord scam malware**. It shows you every file, shortcut and registry entry it can find, moves the bad ones to a quarantine folder so you can look at them, and only then asks whether to delete the folder.
 
-It is one PowerShell file and one `.cmd` you can double-click. No installer, no account, no network connection. Files are quarantined, never deleted, and one command undoes the whole run.
+It is one PowerShell file and one `.cmd` you double-click. No installer, no account, no network connection, and no switches to remember. Built by [Pace1337](https://github.com/Pace1337).
 
 Project page: <https://pace1337.github.io/MrBeast-Discord-Scam-Remover/>
 
 ```text
   +--------------------------------------------------------------------+
-  |  MrBeast Discord Scam Remover 2.0.0                                |
+  |  MrBeast Discord Scam Remover 2.1.0                                |
   |  MrBeast scam malware and AdobeARM implant: find and remove        |
   +--------------------------------------------------------------------+
 
-  Scanning. Read-only until you answer the question at the end.
+  Scanning. Nothing changes until you answer the question at the end.
 
   Loader scripts in user-writable folders ............... 1 finding
        [HIGH] MrBeast scam loader script
@@ -27,12 +27,15 @@ Project page: <https://pace1337.github.io/MrBeast-Discord-Scam-Remover/>
   Run and RunOnce keys .................................. clean
   ...
 
-  Removal plan
+  What I can quarantine
    1. MrBeast scam loader script     %TEMP%\S836.ps1        move to quarantine
    2. VBS launcher                   %APPDATA%\Adobe\ARM\... move to quarantine
    ...
 
-  Do you want to start the removal procedure? [Y/n]
+  Move these to quarantine now? [Y/n]
+  ...
+  Quarantine folder: C:\Users\you\MrBeastScam_Quarantine\20261214-153000
+  Delete this quarantine folder for good? [y/N]
 ```
 
 ---
@@ -41,22 +44,22 @@ Project page: <https://pace1337.github.io/MrBeast-Discord-Scam-Remover/>
 
 Four checks you can do without downloading anything:
 
-1. Did you paste a PowerShell command from a page that wanted to prove you were human? That is the infection step, not a verification step.
-2. Does `%APPDATA%\Adobe\ARM\AdobeARM.exe` exist? Adobe ARM lives in `Program Files`. A copy in your roaming profile is not Adobe, whatever its version tab says.
-3. Does your Startup folder contain `AdobeARM.lnk`, or any shortcut that starts `wscript.exe` with a `.vbs` file? Press `Win+R`, type `shell:startup`, look.
-4. Are your Run keys empty? That proves nothing. This family does not use them.
+1. Did you paste a PowerShell command from a page that wanted to prove you were human? That was the infection step, not a verification step.
+2. Open `%APPDATA%\Adobe\ARM`. Real Adobe ARM lives in `Program Files`. A copy in your roaming profile is not Adobe, whatever the version tab says.
+3. Press `Win+R`, type `shell:startup`. Look for `AdobeARM.lnk`, or any shortcut that starts `wscript.exe` with a `.vbs` file.
+4. Empty Run keys prove nothing. This family does not use them.
 
-If the first answer is yes, run the tool. It takes about ten seconds.
+If the first answer is yes, run the tool. It takes a minute or two because the deep sweep is always on.
 
 ## What the MrBeast Discord scam is
 
-The message promises a share of a $2,500 MrBeast giveaway, or free credits on a crypto casino. It links to a page styled like Cloudflare that asks you to complete a "human check". The check is a keyboard shortcut and a command to paste into the Run dialog:
+The message promises a share of a $2,500 MrBeast giveaway, or free credits on a crypto casino. The link opens a page styled like Cloudflare with a "human check". The check is a keyboard shortcut and a command to paste into the Run dialog:
 
 ```text
 powershell.exe -w h -nop -ep bypass -File S836.ps1
 ```
 
-That command downloads a 5.9 MB executable disguised as Adobe ARM, starts it from memory, and installs persistence through the Startup folder. The payload talks to three command and control addresses and is built to survive a reboot. The full chain, with hashes and timestamps, is in [docs/MRBEAST-DISCORD-SCAM-ANALYSIS.md](docs/MRBEAST-DISCORD-SCAM-ANALYSIS.md).
+That command downloads a 5.9 MB executable disguised as Adobe ARM, starts it from memory, and adds a shortcut to your Startup folder so it comes back after a reboot. It talks to three command and control addresses. The full chain, with hashes and timestamps, is in [docs/MRBEAST-DISCORD-SCAM-ANALYSIS.md](docs/MRBEAST-DISCORD-SCAM-ANALYSIS.md).
 
 The scam impersonates MrBeast. MrBeast, YouTube and Discord are not involved, and this project is not affiliated with any of them.
 
@@ -64,9 +67,9 @@ The scam impersonates MrBeast. MrBeast, YouTube and Discord are not involved, an
 
 ## Why this exists
 
-This started with a real infection on a real machine. A Discord message about a MrBeast giveaway, a page that asked to "verify you are human", a PowerShell command pasted into the Run dialog. The cleanup took an evening of reading Prefetch files and registry keys, and the guides online either skipped the persistence or told people to run another one-liner from a stranger.
+This started with a real infection on a real machine. A Discord message about a MrBeast giveaway, a page that asked to "verify you are human", a PowerShell command pasted into the Run dialog. Cleaning it took an evening of reading Prefetch files and registry keys. The guides I found either skipped the persistence or told me to paste another one-liner from a stranger.
 
-So this repository is the tool I wished I had at the start, plus the analysis it was based on. It is deliberately boring: one PowerShell file you can read, a launcher you can double-click, and a quarantine folder you can undo.
+So this is the tool I wanted at the start, plus the notes I took along the way. It is small on purpose: one PowerShell file you can read, one launcher you can double-click, and a quarantine folder you can undo.
 
 ---
 
@@ -74,14 +77,13 @@ So this repository is the tool I wished I had at the start, plus the analysis it
 
 You need Windows 10 or 11. PowerShell 5.1 is already installed on both.
 
-1. Open the [Releases](../../releases) page and download `MrBeast-Discord-Scam-Remover-2.0.0.zip`.
+1. Open the [Releases](../../releases) page and download the latest `MrBeast-Discord-Scam-Remover-2.1.0.zip`.
 2. Extract the zip anywhere. Desktop is fine.
 3. Double-click **`MrBeast-Discord-Scam-Remover.cmd`**.
-4. Answer the question at the end.
+4. Let Windows ask for administrator rights. Scheduled tasks, services and WMI cannot be read without them. If you refuse, the tool still runs and skips those checks.
+5. Read the findings. When it asks, say yes to quarantine. The folder opens so you can read `README.txt` and `manifest.csv`. Then answer the delete question. The default is no.
 
-Windows will ask for administrator rights. Accept: scheduled tasks, services and WMI cannot be read without them. If you refuse, the tool still runs and simply reports those sections as unavailable.
-
-If SmartScreen blocks the file because it came from the internet, click **More info** then **Run anyway**. If you prefer to clear the mark first, right-click the zip, **Properties**, tick **Unblock**, then extract.
+Windows will mark the zip as coming from the internet. If SmartScreen blocks it, click **More info**, then **Run anyway**. Or right-click the zip, **Properties**, tick **Unblock**, then extract.
 
 There is no `irm ... | iex` one-liner in this project, on purpose. This tool exists because people paste commands from web pages.
 
@@ -100,11 +102,11 @@ There is no `irm ... | iex` one-liner in this project, on purpose. This tool exi
 | Scheduled tasks | Task Scheduler | Variants that survive without the Startup folder |
 | WMI consumers | `root\subscription` | Rare, but a classic add-on for this kit |
 | COM hijacks | `HKCU\Software\Classes\CLSID` | Points a trusted COM object at a file in `%TEMP%` |
-| Execution traces | Prefetch, BAM, RunMRU | Evidence, reported and optionally deleted |
+| Execution traces | Prefetch, BAM, RunMRU | Evidence, reported and left alone |
 
 It also checks `AppInit_DLLs`, `Winlogon` shell and userinit, `Image File Execution Options`, `SilentProcessExit`, a redirected Startup folder, the hosts file and live connections to the known C2 addresses. Those are reported for review, not removed automatically.
 
-A full audit takes about 10 seconds. `-Deep` adds a size and hash sweep of the profile, `ProgramData`, `Windows\Temp` and `Public`; `-ScanAllDrives` does the same on every fixed disk.
+Every scan includes the deep sweep: the user profile, `ProgramData`, `Windows\Temp`, `Public`, and a shallow look at the other fixed drives. There is no flag to turn it on.
 
 ---
 
@@ -120,7 +122,7 @@ There is no Run key, no RunOnce entry, no scheduled task and no service. A machi
 
 A check that needs no tools: legitimate Adobe ARM lives under `Program Files`. A copy at `%APPDATA%\Adobe\ARM\AdobeARM.exe` is not Adobe, regardless of what the version tab says.
 
-The payload is also written to disk for a reason. It ran twice on the reference machine, ten hours apart, the second time at logon with full user rights. Removing files is not the same as ending that.
+The payload is written to disk for a reason. It ran twice on the reference machine, ten hours apart, the second time at logon with full user rights. Removing files is not the same as ending that.
 
 ---
 
@@ -134,51 +136,37 @@ The same loader also appears under the technical name **ClickFix** or **Operatio
 
 ---
 
+## No switches
+
+There is nothing to type after the `.cmd`, and no flags to learn. I removed them on purpose.
+
+- The deep sweep runs every time.
+- The quarantine folder is `%USERPROFILE%\MrBeastScam_Quarantine`, one subfolder per run.
+- The only choices are the two `y/n` questions: quarantine now, then delete the folder or keep it.
+- If you keep the folder, the next run offers to put the files back before scanning. That is the restore path. No command needed.
+
+If you want to know what the tool will do before it does it, read the findings. The scan is already read-only. There is no dry-run switch because the first half of the run is the dry run.
+
+---
+
 ## Safety model
 
-- **Audit first.** Without `-Remediate` the tool reads and prints. It writes nothing.
-- **Quarantine, not delete.** Files move to `%USERPROFILE%\MrBeastScam_Quarantine` with a `.quarantine` extension, so they cannot be started by accident.
+- **Scan first.** The scan reads files, registry keys and scheduled tasks. It does not write, delete or block anything.
+- **Quarantine, not delete.** Files move to `%USERPROFILE%\MrBeastScam_Quarantine\<run>` with a `.quarantine` extension. They cannot run from there.
 - **Backups before removal.** Registry keys are exported to `.reg`, scheduled tasks to XML, WMI consumers to text.
-- **Manifest.** Every run writes `manifest-<timestamp>.csv` with the original path, the hash and the result.
-- **Undo.** `MrBeast-Discord-Scam-Remover.cmd -Restore` puts back the files and registry keys from the newest manifest.
-- **Narrow.** It removes only items it identifies. Your own tools, games and diagnostic scripts are not touched.
-- **No network.** The tool makes no outbound connection. `-BlockC2` creates local firewall rules and nothing else.
-- **Never executes a sample.** Files are only read, hashed and moved.
-
-`-Purge` is the only destructive option and it is opt-in: it deletes the quarantine folder, which also removes your ability to restore.
+- **Manifest.** Every run writes `manifest.csv` with the original path, hash and result.
+- **You decide.** After quarantine, the tool opens the folder and asks whether to delete it. The default answer is no. If you keep it, the next run offers to restore it.
+- **Narrow.** It removes only what it identifies. Your own tools, games and diagnostic scripts are left alone.
+- **No network.** The tool makes no outbound connection. It can add local firewall rules for the known C2 addresses as part of the quarantine step. The rules are named `MrBeastScamRemover - C2 block <ip>` and can be removed in Windows Firewall.
+- **Never runs a sample.** Files are read, hashed and moved. Nothing else.
 
 ---
 
-## Options
-
-| Command | What it does |
-|---|---|
-| `MrBeast-Discord-Scam-Remover.cmd` | Guided audit, then asks before removing |
-| `... -Remediate` | Removes after the plan is shown, still asks |
-| `... -Remediate -Yes` | No questions, for scripts |
-| `... -WhatIf` | Shows the plan, changes nothing |
-| `... -Deep` | Adds the recursive sweep |
-| `... -ScanAllDrives` | Sweeps every fixed disk |
-| `... -CleanTraces` | Deletes Prefetch entries for the payload |
-| `... -BlockC2` | Adds outbound firewall rules for the C2 IPs |
-| `... -UnblockC2` | Removes those rules |
-| `... -Restore` | Undoes the newest run |
-| `... -ReportPath report.json` | Saves the findings as JSON |
-| `... -QuarantineDir D:\q` | Uses a different quarantine folder |
-
-Running the engine directly works too:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\src\MrBeast-Discord-Scam-Remover.ps1 -WhatIf
-```
-
----
-
-## After the removal
+## After the cleanup
 
 Removing the file does not log the attacker out.
 
-1. Reboot, then run the tool again. High findings must be zero.
+1. Reboot, then run the tool again. The high findings must be zero.
 2. Change passwords from a different device. Email first, because it is the reset path for everything else.
 3. Discord: password, then 2FA, then Settings, Devices, Remove all. Check sent messages and warn your contacts.
 4. Steam, banking, exchanges, VPN: password and session revocation.
@@ -197,7 +185,7 @@ A password change does not end an open session. Revoking the sessions is the ste
 - Services are reported, never removed automatically. Deleting a service is how you break a machine.
 - If the infection used a mechanism that is not in the list above, the tool will say clean. The analysis in [docs/MRBEAST-DISCORD-SCAM-ANALYSIS.md](docs/MRBEAST-DISCORD-SCAM-ANALYSIS.md) explains how to check by hand.
 
-The `-Remediate` path was tested end to end on a synthetic infection with a loader script, a payload, a VBS launcher, a Startup shortcut, a Run value and a scheduled task. All eight items were quarantined, backed up and then restored from the manifest without errors.
+The quarantine and restore path was tested end to end on a synthetic infection with a loader-shaped script, a fake payload, a VBS launcher and a Startup shortcut. All four were quarantined, listed in the manifest and restored without errors. A second run tested the permanent-delete answer.
 
 ---
 
@@ -216,7 +204,7 @@ Yes. The payload is built to run commands, take screenshots, log keystrokes and 
 If the command started with `powershell -w h -nop -ep bypass`, yes, treat the machine as compromised until this tool or a manual cleanup says otherwise. If Windows blocked it or you closed the window before the download finished, you may be fine, but check the four signs above.
 
 **Is this tool safe?**
-It is plain PowerShell, readable line by line, with no obfuscation and no network code. It changes nothing unless you answer yes to the removal prompt. Every removal is backed up and reversible with `-Restore`.
+It is plain PowerShell, readable line by line, with no obfuscation and no network code. It scans first, moves files to a quarantine folder, and only deletes that folder if you answer yes to a second question. The default is no. If you keep it, the next run offers to restore it.
 
 **My antivirus says the machine is clean. Can I trust it?**
 Not on its own. On the reference machine, Defender had been turned off months earlier and the payload still ran. The scan here checks persistence locations that a file-only antivirus scan does not read, and it reports Defender's state in the result.
@@ -232,6 +220,12 @@ It removes only what matches the loader, payload, launcher and persistence rules
 
 **Why do some articles call this ClickFix?**
 ClickFix is the name the industry gave the "paste this command to prove you are human" trick. The MrBeast Discord scam is one campaign that uses it. Same technique, different bait.
+
+**Why are there no command-line options?**
+Because the person who needs this tool is already having a bad day. Double-click is the interface. The deep scan, the quarantine and the restore prompt all happen without flags.
+
+**Who made this?**
+[Pace1337](https://github.com/Pace1337). The GitHub handle is the only author identity on the project.
 
 ---
 
@@ -249,10 +243,13 @@ src/MrBeast-Discord-Scam-Remover.ps1   the engine, one file
 docs/MRBEAST-DISCORD-SCAM-ANALYSIS.md  full chain analysis with hashes and timeline
 docs/MRBEAST-DISCORD-SCAM-VARIANTS.md  what is detected and what is not
 docs/MRBEAST-DISCORD-SCAM-REMOVAL.md   five-minute guide
+docs/index.html                        project page
 iocs/mrbeast-discord-scam-iocs.json    machine-readable indicators
 tests/                                  Pester tests
 tools/Build-Release.ps1                 builds the release archive
 ```
+
+Maintained by [Pace1337](https://github.com/Pace1337).
 
 ## Contributing
 
@@ -264,4 +261,4 @@ MIT. See [LICENSE](LICENSE).
 
 ## Disclaimer
 
-This tool is provided as is. It automates the removal steps documented in the analysis, on the assumption that you read the findings before answering yes. Use it on a machine you own or are authorised to administer.
+This tool is provided as is. It automates the removal steps documented in the analysis, on the assumption that you read the findings before answering the quarantine question. Use it on a machine you own or are authorised to administer.

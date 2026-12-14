@@ -43,10 +43,12 @@ jobs:
             Windows 10 and 11. PowerShell 5.1, already installed.
 
             Download the zip, extract it, double-click MrBeast-Discord-Scam-Remover.cmd.
-            The tool scans, shows what it found and where, then asks before
-            removing anything.
 
-            Files are quarantined, never deleted, and a manifest lets you undo
-            the run with `MrBeast-Discord-Scam-Remover.cmd -Restore`.
+            The tool scans, shows what it found and where, moves the bad files into
+            a quarantine folder, and opens that folder so you can read the list.
+            Then it asks whether to delete the folder. The default is no.
+
+            There are no switches. If you keep the quarantine, the next run offers
+            to put the files back before scanning.
 
             Read docs/MRBEAST-DISCORD-SCAM-VARIANTS.md for what is detected and what is not.

@@ -1,6 +1,17 @@
 # Changelog
 
-All notable changes to this project are documented here.
+All notable changes to this project are documented here. Maintained by [Pace1337](https://github.com/Pace1337).
+
+## 2.1.0 - 2026-12-14
+
+- Removed every command-line switch. Double-click is the only interface.
+- The deep sweep now runs on every scan.
+- New flow: scan, quarantine, open the folder for review, then ask `y/n` before permanent deletion. The default is no.
+- One quarantine folder per run, with `README.txt` and `manifest.csv`.
+- If a quarantine exists, the next run offers to restore it before scanning.
+- Execution traces are reported only. They are no longer deleted.
+- The C2 firewall block is part of the quarantine confirmation instead of a separate command.
+- README, docs and console text rewritten in a plainer voice. The banner is smaller.
 
 ## 2.0.0 - 2026-12-14
 
@@ -10,7 +21,7 @@ Reworked for people who are not analysts.
 - `MrBeast-Discord-Scam-Remover.cmd`, a double-click launcher. It starts the engine, the engine scans, prints the findings with their paths, and asks before removing.
 - Variant-tolerant detection. The loader is scored on obfuscation profile, runtime script construction, shellcode allocation, download and decryption calls, and filename pattern. Hashes are a fast path, not the only rule.
 - New checks: VBS launchers, a redirected Startup folder, `Winlogon\Shell` and `Userinit`, `Image File Execution Options`, `SilentProcessExit`, Run dialog history.
-- `-Restore` undoes a run from the manifest.
+- Quarantine with registry and task backups, and a CSV manifest. A keep-or-delete question handles the quarantine folder.
 - Quarantined files are renamed to `.quarantine` so they cannot be started by accident.
 - The empty fake Adobe ARM folder is removed after its files are quarantined.
 - Deduplicated findings: a file reached by two checks is reported once and removed once.
@@ -27,7 +38,6 @@ Initial release.
 - Detection of the AdobeARM payload, VBS launcher and Startup shortcut.
 - Run/RunOnce, scheduled task, service, WMI, COM hijack and AppInit checks.
 - Prefetch and BAM evidence reporting.
-- `-Remediate` with quarantine, `.reg` and task XML backups, and a CSV manifest.
-- `-BlockC2` / `-UnblockC2` firewall rules for the known command and control addresses.
-- `-Deep` and `-ScanAllDrives` recursive sweeps.
-- JSON report output via `-ReportPath`.
+- Quarantine with `.reg` and task XML backups, and a CSV manifest.
+- Local firewall rules for the known command and control addresses.
+- Recursive sweep and JSON report.

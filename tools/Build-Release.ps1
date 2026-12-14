@@ -1,19 +1,11 @@
 #Requires -Version 5.1
-<#
-.SYNOPSIS
-    Build the release archive for MrBeastScamRemover.
 
-.DESCRIPTION
-    Copies the launcher and the engine into a clean folder, adds a short readme
-    and a copy of the quick start, then compresses the folder. The launcher
-    looks for MrBeast-Discord-Scam-Remover.ps1 next to itself first, so the archive works when
-    it is extracted anywhere.
-
-.EXAMPLE
-    .\tools\Build-Release.ps1 -Version 2.0.0
-#>
+# Build the release zip. Run it from the repo root:
+#   .\tools\Build-Release.ps1
+#
+# CI passes the version from the tag. Locally, the default is fine.
 param(
-    [string]$Version = '2.0.0'
+    [string]$Version = '2.1.0'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -36,18 +28,21 @@ Copy-Item -LiteralPath (Join-Path $root 'src\MrBeast-Discord-Scam-Remover.ps1') 
 Copy-Item -LiteralPath (Join-Path $root 'docs\MRBEAST-DISCORD-SCAM-REMOVAL.md') -Destination (Join-Path $stage 'MRBEAST-DISCORD-SCAM-REMOVAL.md')
 
 $readme = @'
-MrBeast Discord Scam Remover
-============================
+MrBeast Discord Scam Remover 2.1.0
+by Pace1337
 
 Double-click MrBeast-Discord-Scam-Remover.cmd.
 
 Windows will ask for administrator rights. The tool scans the machine, shows
-what it found and where, and then asks whether it should remove it.
+what it found, and moves the bad files into:
 
-Nothing is deleted. Files are moved to %USERPROFILE%\MrBeastScam_Quarantine
-and a manifest is written next to them. To undo a run, use:
+    %USERPROFILE%\MrBeastScam_Quarantine
 
-    MrBeast-Discord-Scam-Remover.cmd -Restore
+It opens that folder so you can read the list. Then it asks whether to delete
+the folder for good. The default is no. If you keep it, running the tool again
+will offer to put the files back.
+
+There are no switches to remember.
 
 Requirements: Windows 10 or 11, Windows PowerShell 5.1 (already installed).
 
@@ -55,7 +50,7 @@ If Windows shows a SmartScreen warning because the file came from the
 internet: More info, then Run anyway. Or right-click the .zip, Properties,
 Unblock before extracting.
 
-This is a defensive tool. It never executes anything it finds.
+This is a defensive tool. It never runs anything it finds.
 '@
 
 Set-Content -LiteralPath (Join-Path $stage 'README.txt') -Value $readme -Encoding ASCII

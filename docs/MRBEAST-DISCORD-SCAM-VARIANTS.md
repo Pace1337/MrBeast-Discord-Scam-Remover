@@ -78,7 +78,7 @@ The check is deliberately simple: it measures the ratio of letters and spaces in
 
 If you have a sample that is not detected:
 
-1. Run the audit with `-Deep -ReportPath report.json`.
+1. Run the tool normally. The deep sweep is part of every scan now, and the JSON report is written to the quarantine folder as `report.json`.
 2. Open an issue with the SHA-256, the size, the path and the JSON report.
 3. Do not attach the executable.
 
@@ -87,3 +87,7 @@ A new hash is added to `$script:KnownHashes` in `src/MrBeast-Discord-Scam-Remove
 ## Reporting a false positive
 
 More useful than a new detection. Open an issue with the path, the tool output and why you believe the file is legitimate. The thresholds are tuned to avoid touching development tools, per-user installs under `%LOCALAPPDATA%\Programs` and signed software, but no heuristic is perfect.
+
+---
+
+Maintained by [Pace1337](https://github.com/Pace1337).

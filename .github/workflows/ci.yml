@@ -54,11 +54,13 @@ jobs:
         shell: pwsh
         run: Invoke-Pester -Path ./tests -Output Detailed
 
-      - name: Live audit on the runner
+      - name: Smoke-test the engine
         shell: pwsh
         run: |
-          ./src/MrBeast-Discord-Scam-Remover.ps1 -NoPause -NoElevate -WhatIf
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $output = & ./src/MrBeast-Discord-Scam-Remover.ps1 2>&1 | Out-String
+          Write-Host $output
+          if ($output -notmatch 'Scanning') { throw 'The engine did not reach the scan.' }
+          if ($output -notmatch 'Result') { throw 'The engine did not reach the result.' }
 
       - name: Build the release archive
         shell: pwsh

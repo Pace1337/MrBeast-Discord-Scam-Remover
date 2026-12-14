@@ -3,10 +3,10 @@ MrBeastScam_Quarantine/
 clickfix-report*.json
 *.report.json
 
-# Backups produced by -Remediate
+# In case someone copies a quarantine folder into the repo
 *.quarantine
 *.reg
-manifest-*.csv
+manifest*.csv
 RESTORE-*.txt
 task-*.xml
 

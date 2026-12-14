@@ -1,136 +1,35 @@
 #Requires -Version 5.1
-# MrBeastScamRemover-Engine-Marker: the scanner skips any file that carries this
-# line, so a copy of the tool is never reported or quarantined.
+# MrBeastScamRemover-Engine-Marker: leave this line alone. The scanner skips
+# files that carry it, so it never quarantines a copy of itself.
 <#
-.SYNOPSIS
-    MrBeast Discord Scam Remover - find and remove the MrBeast Discord
-    giveaway malware and the fake AdobeARM implant, plus the persistence
-    shapes used by its variants.
+MrBeast Discord Scam Remover
 
-.DESCRIPTION
-    Double-click MrBeast-Discord-Scam-Remover.cmd for the guided mode. The tool scans the
-    machine, prints what it found and where, then asks whether it should run
-    the removal procedure.
+Double-click MrBeast-Discord-Scam-Remover.cmd. There are no switches to
+remember. It scans the machine, shows what it found, moves the bad files into
+a quarantine folder so you can look at them, and then asks whether to delete
+that folder for good.
 
-    The scan itself is read-only. Removal moves files into a quarantine folder,
-    exports every registry key it touches, writes scheduled tasks to XML, and
-    records the whole operation in a manifest that can be used to undo it.
-
-.PARAMETER Interactive
-    Force the guided interface. Used by MrBeast-Discord-Scam-Remover.cmd.
-
-.PARAMETER Remediate
-    Run the removal without asking. Skips the interactive prompt.
-
-.PARAMETER Yes
-    Answer yes to the confirmation prompts. Intended for scripted use together
-    with -Remediate.
-
-.PARAMETER WhatIf
-    Print the removal plan and stop. Nothing is changed.
-
-.PARAMETER Deep
-    Add a recursive size and hash sweep over the user profile, ProgramData,
-    Windows\Temp and the Public folder. Slow.
-
-.PARAMETER ScanAllDrives
-    Run the recursive sweep on every fixed drive.
-
-.PARAMETER CleanTraces
-    Delete Prefetch entries that belong to an identified payload. The entries
-    are evidence only; deleting them does not affect the repair.
-
-.PARAMETER Purge
-    Delete the quarantine folder after a successful run. This removes the
-    ability to restore what was quarantined.
-
-.PARAMETER BlockC2
-    Create outbound firewall rules for the known command and control
-    addresses. Requires an elevated window.
-
-.PARAMETER UnblockC2
-    Remove the firewall rules created by -BlockC2.
-
-.PARAMETER Restore
-    Restore the files and registry keys listed in the newest manifest inside
-    the quarantine folder. Nothing is scanned.
-
-.PARAMETER QuarantineDir
-    Folder for quarantined files, backups and manifests.
-    Default: %USERPROFILE%\MrBeastScam_Quarantine
-
-.PARAMETER ReportPath
-    Write the findings to a JSON file at this path.
-
-.PARAMETER NoElevate
-    Do not offer to restart with administrator rights.
-
-.PARAMETER NoPause
-    Do not wait for a key press at the end.
-
-.PARAMETER ExcludePath
-    One or more paths to skip during scanning. Useful for analysis folders
-    that contain extracted malware text.
-
-.EXAMPLE
-    .\MrBeast-Discord-Scam-Remover.cmd
-
-    Double-click equivalent. Audit, show findings, ask, remove.
-
-.EXAMPLE
-    .\src\MrBeast-Discord-Scam-Remover.ps1 -Remediate -Yes -Deep -ReportPath .\report.json
-
-    Unattended full run with a JSON report.
-
-.EXAMPLE
-    .\src\MrBeast-Discord-Scam-Remover.ps1 -Restore
-
-    Undo the most recent removal run using its manifest.
-
-.NOTES
-    Version 2.0.0
-    License: MIT
-    Documentation: README.md and docs/ in this repository
+Version 2.1.0. MIT. Built by Pace1337.
 #>
-
-[CmdletBinding()]
-param(
-    [switch]$Interactive,
-    [switch]$Remediate,
-    [switch]$Yes,
-    [switch]$WhatIf,
-    [switch]$Deep,
-    [switch]$ScanAllDrives,
-    [switch]$CleanTraces,
-    [switch]$Purge,
-    [switch]$BlockC2,
-    [switch]$UnblockC2,
-    [switch]$Restore,
-    [string]$QuarantineDir,
-    [string]$ReportPath,
-    [switch]$NoElevate,
-    [switch]$NoPause,
-    [string[]]$ExcludePath = @()
-)
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference    = 'SilentlyContinue'
 
-$script:Version = '2.0.0'
+$script:Version = '2.1.0'
 $script:RunId   = Get-Date -Format 'yyyyMMdd-HHmmss'
 
-if ($QuarantineDir) {
-    $script:QuarantineDir = [IO.Path]::GetFullPath($QuarantineDir)
-} else {
-    $script:QuarantineDir = Join-Path $env:USERPROFILE 'MrBeastScam_Quarantine'
-}
+$script:QuarantineRoot = Join-Path $env:USERPROFILE 'MrBeastScam_Quarantine'
+$script:QuarantineDir  = Join-Path $script:QuarantineRoot $script:RunId
 
 $script:IsAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
     [Security.Principal.WindowsBuiltInRole]::Administrator)
 
-# The guided interface needs a real console. Piping the output, running under
-# a CI agent or using -NoPause all disable the prompts.
-$script:CanPrompt = ($Host.Name -eq 'ConsoleHost') -and [Environment]::UserInteractive -and (-not $NoPause)
+# A real double-click has a console and nothing redirected. CI and pipes do
+# not, so the tool scans and stops without touching anything.
+$script:CanPrompt = ($Host.Name -eq 'ConsoleHost') -and
+                    [Environment]::UserInteractive -and
+                    (-not [Console]::IsInputRedirected) -and
+                    (-not [Console]::IsOutputRedirected)
 
 $script:Findings   = New-Object System.Collections.Generic.List[object]
 $script:CheckName  = ''
@@ -141,8 +40,8 @@ $script:SigCache   = @{}
 $script:Actions    = New-Object System.Collections.Generic.List[object]
 $script:Targets    = @{}
 
-# Observed in the reference infection. Variants change names, sizes and
-# addresses, so these are used as a fast path and never as the only rule.
+# Hashes from the sample I took apart. Variants change names, sizes and
+# addresses, so these are a shortcut, not the whole detection.
 $script:KnownHashes = @{
     'BF90FD5B423AF3520413B5D6683839D98445535D15045E9C8966C858B8060B12' = 'MrBeast scam loader (PowerShell)'
     '732CB4ED71E84810C4EFFC9AD84734B67AF0D590E217EDE06C710E7B79200F46' = 'stage 2 payload / AdobeARM.exe'
@@ -154,13 +53,17 @@ $script:KnownSizes = @(5938176, 581335)
 $script:KnownC2    = @('85.234.100.31', '68.164.4.84', '81.127.234.248')
 
 $script:QuietPaths = @()
-foreach ($p in $ExcludePath) {
-    if ($p) { $script:QuietPaths += [IO.Path]::GetFullPath($p).TrimEnd('\') }
-}
 if ($PSCommandPath) {
     $script:QuietPaths += (Split-Path -Parent $PSCommandPath).TrimEnd('\')
 }
-$script:QuietPaths += $script:QuarantineDir.TrimEnd('\')
+$script:QuietPaths += $script:QuarantineRoot.TrimEnd('\')
+
+# My own working notes. The scanner must never touch these, and there is no
+# longer a switch to pass an exclusion list.
+if ($env:TEMP) {
+    $script:QuietPaths += (Join-Path $env:TEMP 'opencode').TrimEnd('\')
+    $script:QuietPaths += (Join-Path $env:TEMP 'tic.txt').TrimEnd('\')
+}
 
 #region console output
 
@@ -180,8 +83,8 @@ function Write-Banner {
     $role = 'standard user'
     if ($script:IsAdmin) { $role = 'administrator' }
 
-    Write-Host ('  {0}  |  {1}  |  {2}  |  {3}' -f $os.Trim(), $env:COMPUTERNAME, $env:USERNAME, $role) -ForegroundColor DarkGray
-    Write-Host ('  {0}' -f (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')) -ForegroundColor DarkGray
+    Write-Host ('  {0}  |  {1}  |  {2} ({3})' -f $os.Trim(), $env:COMPUTERNAME, $env:USERNAME, $role) -ForegroundColor DarkGray
+    Write-Host ('  {0}  |  by Pace1337' -f (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')) -ForegroundColor DarkGray
     Write-Host ''
 }
 
@@ -1113,7 +1016,7 @@ function Test-WmiPersistence {
         $consumers = @(Get-CimInstance -Namespace 'root/subscription' -ClassName 'ActiveScriptEventConsumer' -ErrorAction Stop)
         foreach ($consumer in $consumers) {
             $scriptText = [string]$consumer.ScriptText
-            $detail = ($script -replace '\s+', ' ').Trim()
+            $detail = ($scriptText -replace '\s+', ' ').Trim()
             if ($detail.Length -gt 140) { $detail = $detail.Substring(0, 140) + '...' }
 
             Add-Finding -Rule 'WMI-SCRIPT' -Severity High -Category Wmi `
@@ -1318,10 +1221,11 @@ function Test-ExecutionTraces {
             if ($entry.Name -match '(?i)^(ADOBEARM|CURANDLE|PP3M)') { $match = $true }
             if (-not $match) { continue }
 
+            # Evidence only. Deleting a Prefetch entry does not clean anything,
+            # so the tool reports it and leaves it alone.
             Add-Finding -Rule 'PREFETCH' -Severity Low -Category Trace `
                 -Title 'Prefetch entry shows the payload ran' -Target $entry.FullName `
-                -Detail ('created {0}' -f $entry.CreationTime.ToString('yyyy-MM-dd HH:mm:ss')) `
-                -Removable -Action 'DeleteTrace' -ActionLabel 'delete the trace (optional)'
+                -Detail ('created {0}' -f $entry.CreationTime.ToString('yyyy-MM-dd HH:mm:ss'))
         }
     }
 
@@ -1405,27 +1309,45 @@ function Test-SecurityPosture {
 }
 
 function Test-DeepSweep {
-    param([switch]$AllDrives)
+    Start-Check 'Deep sweep'
 
-    Start-Check 'Recursive sweep'
+    # This runs on every scan. There is no separate deep mode to remember: if
+    # a check is worth doing, it should happen every time.
+    $roots = @(
+        @{ Path = $env:USERPROFILE;                     Depth = 0 },
+        @{ Path = $env:ProgramData;                     Depth = 0 },
+        @{ Path = (Join-Path $env:SystemRoot 'Temp');   Depth = 0 },
+        @{ Path = $env:PUBLIC;                          Depth = 0 }
+    )
 
-    if ($AllDrives) {
-        $roots = @(Get-PSDrive -PSProvider FileSystem -ErrorAction SilentlyContinue |
-            Where-Object { $_.Root -match '^[A-Za-z]:\\$' } |
-            Select-Object -ExpandProperty Root)
-    } else {
-        $roots = @($env:USERPROFILE, $env:ProgramData, (Join-Path $env:SystemRoot 'Temp'), $env:PUBLIC)
-    }
+    # Other fixed drives get a shallow look. Crawling a 4 TB game drive for
+    # one file is a waste of an afternoon, but a copy in D:\Downloads is not.
+    try {
+        foreach ($drive in @(Get-PSDrive -PSProvider FileSystem -ErrorAction SilentlyContinue)) {
+            if ($drive.Root -notmatch '^[A-Za-z]:\\$') { continue }
+            if ($drive.Root -ieq ($env:SystemDrive + '\')) { continue }
+            $roots += @{ Path = $drive.Root; Depth = 2 }
+        }
+    } catch { }
 
     $seen = @{}
 
     foreach ($root in $roots) {
-        if (-not $root -or -not (Test-Path -LiteralPath $root)) { continue }
-        if (Test-QuietPath $root) { continue }
+        if (-not $root.Path -or -not (Test-Path -LiteralPath $root.Path)) { continue }
+        if (Test-QuietPath $root.Path) { continue }
 
         $files = @()
         try {
-            $files = @(Get-ChildItem -LiteralPath $root -File -Force -Recurse -ErrorAction SilentlyContinue |
+            $options = @{
+                LiteralPath   = $root.Path
+                File          = $true
+                Force         = $true
+                Recurse       = $true
+                ErrorAction   = 'SilentlyContinue'
+            }
+            if ($root.Depth -gt 0) { $options.Depth = $root.Depth }
+
+            $files = @(Get-ChildItem @options |
                 Where-Object { $script:KnownSizes -contains $_.Length -or $_.Name -match '(?i)^AdobeARM\.(exe|vbs)$' })
         } catch {
             continue
@@ -1442,7 +1364,7 @@ function Test-DeepSweep {
 
             if (-not ($known -or $sizeMatch)) { continue }
 
-            # Already reported by the targeted checks.
+            # A targeted check may already have this file. One entry is enough.
             $duplicate = $false
             foreach ($finding in $script:Findings) {
                 if ($finding.Target -eq $file.FullName) { $duplicate = $true; break }
@@ -1497,12 +1419,28 @@ function Test-RunMru {
 
 #endregion
 
-#region remediation
+#region quarantine and restore
 
 function Ensure-Quarantine {
     if (-not (Test-Path -LiteralPath $script:QuarantineDir)) {
         New-Item -ItemType Directory -Path $script:QuarantineDir -Force | Out-Null
     }
+}
+
+function Get-QuarantinePath {
+    param([string]$Name)
+
+    $path = Join-Path $script:QuarantineDir $Name
+    if (-not (Test-Path -LiteralPath $path)) { return $path }
+
+    $base  = [IO.Path]::GetFileNameWithoutExtension($Name)
+    $ext   = [IO.Path]::GetExtension($Name)
+    $index = 1
+    while (Test-Path -LiteralPath $path) {
+        $path = Join-Path $script:QuarantineDir ('{0}_{1}{2}' -f $base, $index, $ext)
+        $index++
+    }
+    return $path
 }
 
 function Move-FileToQuarantine {
@@ -1511,16 +1449,8 @@ function Move-FileToQuarantine {
     if (-not (Test-Path -LiteralPath $Path)) { throw 'file no longer exists' }
     Ensure-Quarantine
 
-    $leaf  = Split-Path -Path $Path -Leaf
-    $stamp = $script:RunId
-    $dest  = Join-Path $script:QuarantineDir ('{0}_{1}.quarantine' -f $stamp, $leaf)
-
-    $index = 1
-    while (Test-Path -LiteralPath $dest) {
-        $dest = Join-Path $script:QuarantineDir ('{0}_{1}_{2}.quarantine' -f $stamp, $index, $leaf)
-        $index++
-    }
-
+    $leaf = Split-Path -Path $Path -Leaf
+    $dest = Get-QuarantinePath ($leaf + '.quarantine')
     Move-Item -LiteralPath $Path -Destination $dest -Force -ErrorAction Stop
     return $dest
 }
@@ -1530,7 +1460,7 @@ function Export-RegistryKey {
 
     Ensure-Quarantine
     $safe = ($Label -replace '[^A-Za-z0-9._-]', '_')
-    $file = Join-Path $script:QuarantineDir ('{0}_reg_{1}.reg' -f $script:RunId, $safe)
+    $file = Get-QuarantinePath ('registry_{0}.reg' -f $safe)
 
     $regPath = Get-RegPath $PSPath
     & reg.exe export $regPath $file /y 2>&1 | Out-Null
@@ -1544,7 +1474,7 @@ function Export-TaskXml {
 
     Ensure-Quarantine
     $safe = ($Name -replace '[^A-Za-z0-9._-]', '_')
-    $file = Join-Path $script:QuarantineDir ('{0}_task_{1}.xml' -f $script:RunId, $safe)
+    $file = Get-QuarantinePath ('task_{0}.xml' -f $safe)
 
     try {
         Export-ScheduledTask -TaskName $Name -TaskPath $Path -ErrorAction Stop | Set-Content -LiteralPath $file -Encoding UTF8
@@ -1561,10 +1491,10 @@ function Export-WmiConsumer {
 
     Ensure-Quarantine
     $safe = ($Name -replace '[^A-Za-z0-9._-]', '_')
-    $file = Join-Path $script:QuarantineDir ('{0}_wmi_{1}.txt' -f $script:RunId, $safe)
+    $file = Get-QuarantinePath ('wmi_{0}.txt' -f $safe)
 
     $lines = New-Object System.Collections.Generic.List[string]
-    $lines.Add('WMI consumer removed by MrBeastScamRemover ' + $script:Version)
+    $lines.Add('WMI consumer removed by MrBeast Discord Scam Remover ' + $script:Version)
     $lines.Add('Class: ' + $Class)
     $lines.Add('Name : ' + $Name)
 
@@ -1687,12 +1617,6 @@ function Invoke-Finding {
                 $result.Result = 'removed'
             }
 
-            'DeleteTrace' {
-                Remove-Item -LiteralPath $Finding.Target -Force -ErrorAction Stop
-                $result.Kind = 'Trace'
-                $result.Result = 'deleted'
-            }
-
             default {
                 $result.Note = 'action not automated'
                 $result.Result = 'skipped'
@@ -1706,136 +1630,95 @@ function Invoke-Finding {
     return $result
 }
 
-function Invoke-Remediation {
-    $targets = @($script:Findings | Where-Object { $_.Removable -and $_.Rule -ne 'PREFETCH' })
+function Show-RemovalPlan {
+    param($Targets)
 
-    if ($targets.Count -eq 0) {
-        Write-Host ''
-        Write-InfoLine 'Nothing can be removed automatically.' 'Yellow'
-        return
-    }
-
-    Write-Section 'Removal plan'
+    Write-Section 'What I can quarantine'
 
     $index = 1
-    foreach ($target in $targets) {
+    foreach ($target in $Targets) {
         Write-Host ('   {0}. {1}' -f $index, $target.Title) -ForegroundColor White
         Write-Host ('      {0}' -f (Format-ShortPath $target.Target)) -ForegroundColor Gray
         Write-Host ('      {0}' -f $target.ActionLabel) -ForegroundColor DarkCyan
         $index++
     }
-
-    if ($WhatIf) {
-        Write-Host ''
-        Write-InfoLine 'Read-only run: the plan above was not applied.' 'Yellow'
-        return
-    }
-
-    if (-not $Remediate) {
-        # Without a console there is nobody to answer, and removing malware
-        # without consent is not something this tool does.
-        if (-not $script:CanPrompt) {
-            Write-Host ''
-            Write-InfoLine 'Read-only run. Add -Remediate to apply the plan above.' 'Yellow'
-            return
-        }
-
-        $answer = Get-Answer 'Do you want to start the removal procedure?'
-        if ($answer -ne 'Y') {
-            Write-Host ''
-            Write-InfoLine 'Nothing was changed. Re-run the tool when you are ready.' 'Yellow'
-            return
-        }
-    }
-
-    Ensure-Quarantine
-
-    Write-Section 'Removing'
-
-    foreach ($target in $targets) {
-        $result = Invoke-Finding -Finding $target
-
-        if ($result.Result -eq 'failed' -or $result.Result -eq 'skipped') {
-            Write-Host ('   [FAILED] {0}' -f (Format-ShortPath $target.Target)) -ForegroundColor Red
-            if ($result.Note) { Write-Host ('            {0}' -f $result.Note) -ForegroundColor DarkGray }
-            continue
-        }
-
-        $label = $result.Result.ToUpperInvariant()
-        Write-Host ('   [{0}] {1}' -f $label, (Format-ShortPath $target.Target)) -ForegroundColor Green
-        if ($result.Note) { Write-Host ('            {0}' -f $result.Note) -ForegroundColor DarkGray }
-    }
-
-    # The implant keeps its files in a folder it created. Once the files are
-    # out, an empty %APPDATA%\Adobe\ARM is a leftover, not an Adobe install.
-    $fakeArm = Join-Path $env:APPDATA 'Adobe\ARM'
-    if (Test-Path -LiteralPath $fakeArm) {
-        $left = @(Get-ChildItem -LiteralPath $fakeArm -Force -ErrorAction SilentlyContinue)
-        if ($left.Count -eq 0) {
-            try {
-                Remove-Item -LiteralPath $fakeArm -Force -ErrorAction Stop
-                Write-Host ('   [REMOVED]  {0}' -f (Format-ShortPath $fakeArm)) -ForegroundColor Green
-            } catch { }
-        }
-    }
-
-    Write-Manifest
-    Write-RestoreNote
 }
 
 function Write-Manifest {
     if ($script:Actions.Count -eq 0) { return }
 
-    $file = Join-Path $script:QuarantineDir ('manifest-{0}.csv' -f $script:RunId)
+    $file = Join-Path $script:QuarantineDir 'manifest.csv'
     $script:Actions | Export-Csv -LiteralPath $file -NoTypeInformation -Encoding UTF8
-    Write-Host ''
-    Write-InfoLine ('Manifest: {0}' -f $file)
+    Write-InfoLine ('Manifest: ' + $file)
 }
 
-function Write-RestoreNote {
-    $file = Join-Path $script:QuarantineDir ('RESTORE-{0}.txt' -f $script:RunId)
+function Write-QuarantineReadme {
+    $file = Join-Path $script:QuarantineDir 'README.txt'
 
     $lines = New-Object System.Collections.Generic.List[string]
-    $lines.Add('MrBeastScamRemover ' + $script:Version + ' - restore instructions')
-    $lines.Add('Run: ' + $script:RunId)
+    $lines.Add('MrBeast Discord Scam Remover ' + $script:Version)
+    $lines.Add('Quarantine from ' + (Get-Date).ToString('yyyy-MM-dd HH:mm:ss'))
     $lines.Add('')
-    $lines.Add('To undo this run, open PowerShell and execute:')
+    $lines.Add('Files ending in .quarantine were moved out of their original folders.')
+    $lines.Add('They cannot run from here. manifest.csv lists where each one came from.')
+    $lines.Add('.reg files are registry backups. .xml files are scheduled task backups.')
+    $lines.Add('.txt files hold WMI consumer details.')
     $lines.Add('')
-    $lines.Add('    .\MrBeast-Discord-Scam-Remover.cmd -Restore')
+    $lines.Add('To put everything back, run MrBeast-Discord-Scam-Remover.cmd again.')
+    $lines.Add('It will see this folder and ask whether it should restore it.')
     $lines.Add('')
-    $lines.Add('or, without the launcher:')
+    $lines.Add('If you are sure this is malware, answer yes when the tool asks to delete')
+    $lines.Add('this folder. That is permanent.')
     $lines.Add('')
-    $lines.Add('    powershell -ExecutionPolicy Bypass -File .\src\MrBeast-Discord-Scam-Remover.ps1 -Restore')
-    $lines.Add('')
-    $lines.Add('Files are stored with a .quarantine extension. Registry backups are .reg')
-    $lines.Add('files, scheduled tasks are .xml files. The manifest with the original path')
-    $lines.Add('of every item is next to this file.')
-    $lines.Add('')
-    $lines.Add('Kept for your own review. Nothing is uploaded anywhere.')
+    $lines.Add('Nothing here is uploaded anywhere.')
 
     try {
         $lines | Set-Content -LiteralPath $file -Encoding UTF8
     } catch { }
 }
 
-function Invoke-Restore {
-    if (-not (Test-Path -LiteralPath $script:QuarantineDir)) {
-        Write-InfoLine ('Quarantine folder not found: ' + $script:QuarantineDir) 'Yellow'
-        return
-    }
+function Remove-QuarantineRun {
+    if (-not (Test-Path -LiteralPath $script:QuarantineDir)) { return $false }
 
-    $manifest = Get-ChildItem -LiteralPath $script:QuarantineDir -Filter 'manifest-*.csv' -File -ErrorAction SilentlyContinue |
+    Remove-Item -LiteralPath $script:QuarantineDir -Recurse -Force -ErrorAction Stop
+
+    $left = @(Get-ChildItem -LiteralPath $script:QuarantineRoot -Force -ErrorAction SilentlyContinue)
+    if ($left.Count -eq 0) {
+        Remove-Item -LiteralPath $script:QuarantineRoot -Force -ErrorAction SilentlyContinue
+    }
+    return $true
+}
+
+function Get-NewestQuarantineManifest {
+    if (-not (Test-Path -LiteralPath $script:QuarantineRoot)) { return $null }
+
+    return Get-ChildItem -LiteralPath $script:QuarantineRoot -Filter 'manifest*.csv' -File -Recurse -ErrorAction SilentlyContinue |
         Sort-Object LastWriteTime -Descending |
         Select-Object -First 1
+}
 
-    if (-not $manifest) {
-        Write-InfoLine 'No manifest found. Nothing to restore.' 'Yellow'
+function Invoke-Restore {
+    param([string]$ManifestPath)
+
+    if (-not $ManifestPath) {
+        $manifest = Get-NewestQuarantineManifest
+        if ($manifest) { $ManifestPath = $manifest.FullName }
+    }
+
+    if (-not $ManifestPath -or -not (Test-Path -LiteralPath $ManifestPath)) {
+        Write-InfoLine 'No quarantine manifest found. Nothing to restore.' 'Yellow'
         return
     }
 
-    Write-Section ('Restoring ' + $manifest.Name)
+    $ManifestPath = [IO.Path]::GetFullPath($ManifestPath)
+    Write-Section ('Restoring ' + (Split-Path -Path $ManifestPath -Leaf))
 
-    $rows = @(Import-Csv -LiteralPath $manifest.FullName)
+    $rows = @(Import-Csv -LiteralPath $ManifestPath)
+    if ($rows.Count -eq 0) {
+        Write-InfoLine 'The manifest is empty. Nothing to restore.' 'Yellow'
+        return
+    }
+
     $restored = 0
     $failed = 0
 
@@ -1858,12 +1741,14 @@ function Invoke-Restore {
                 'RegistryValue' {
                     if (-not $row.Backup -or -not (Test-Path -LiteralPath $row.Backup)) { throw 'backup missing' }
                     & reg.exe import $row.Backup 2>&1 | Out-Null
+                    if ($LASTEXITCODE -ne 0) { throw 'reg import failed' }
                     Write-Host ('   [IMPORTED] {0}' -f $row.Backup) -ForegroundColor Green
                     $restored++
                 }
                 'RegistryKey' {
                     if (-not $row.Backup -or -not (Test-Path -LiteralPath $row.Backup)) { throw 'backup missing' }
                     & reg.exe import $row.Backup 2>&1 | Out-Null
+                    if ($LASTEXITCODE -ne 0) { throw 'reg import failed' }
                     Write-Host ('   [IMPORTED] {0}' -f $row.Backup) -ForegroundColor Green
                     $restored++
                 }
@@ -1889,6 +1774,119 @@ function Invoke-Restore {
 
     Write-Host ''
     Write-InfoLine ('Restored {0} item(s), {1} failed.' -f $restored, $failed)
+
+    if ($failed -eq 0) {
+        $folder = Split-Path -Parent $ManifestPath
+        if ($folder -and $folder.TrimEnd('\') -ne $script:QuarantineRoot.TrimEnd('\')) {
+            try {
+                Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction Stop
+                Write-InfoLine 'Quarantine folder removed after a clean restore.'
+            } catch { }
+        }
+    } else {
+        Write-InfoLine 'Some items could not be restored, so the folder was kept.' 'Yellow'
+    }
+}
+
+function Invoke-Quarantine {
+    $targets = @($script:Findings | Where-Object { $_.Removable })
+    if ($targets.Count -eq 0) {
+        Write-Host ''
+        Write-InfoLine 'Nothing here can be quarantined automatically.' 'Yellow'
+        return
+    }
+
+    Show-RemovalPlan -Targets $targets
+    Write-Host ''
+    Write-InfoLine 'These go to a quarantine folder. Nothing is deleted until you answer the next question.' 'Gray'
+
+    if (-not $script:CanPrompt) {
+        Write-InfoLine 'No console to ask, so I left everything alone.' 'Yellow'
+        return
+    }
+
+    $answer = Get-Answer 'Move these to quarantine now? I will block the known C2 addresses too if Windows lets me.'
+    if ($answer -ne 'Y') {
+        Write-Host ''
+        Write-InfoLine 'Nothing changed. Run the tool again when you are ready.' 'Yellow'
+        return
+    }
+
+    Ensure-Quarantine
+
+    if ($script:IsAdmin) {
+        Set-C2Firewall
+    } else {
+        Write-InfoLine 'No administrator rights, so the firewall block was skipped.' 'DarkGray'
+    }
+
+    Write-Section 'Quarantining'
+
+    foreach ($target in $targets) {
+        $result = Invoke-Finding -Finding $target
+
+        if ($result.Result -eq 'failed' -or $result.Result -eq 'skipped') {
+            Write-Host ('   [FAILED] {0}' -f (Format-ShortPath $target.Target)) -ForegroundColor Red
+            if ($result.Note) { Write-Host ('            {0}' -f $result.Note) -ForegroundColor DarkGray }
+            continue
+        }
+
+        $label = $result.Result.ToUpperInvariant()
+        Write-Host ('   [{0}] {1}' -f $label, (Format-ShortPath $target.Target)) -ForegroundColor Green
+        if ($result.Note) { Write-Host ('            {0}' -f $result.Note) -ForegroundColor DarkGray }
+    }
+
+    # The implant made this folder. Once the files are out, an empty
+    # %APPDATA%\Adobe\ARM is a leftover, not an Adobe installation.
+    $fakeArm = Join-Path $env:APPDATA 'Adobe\ARM'
+    if (Test-Path -LiteralPath $fakeArm) {
+        $left = @(Get-ChildItem -LiteralPath $fakeArm -Force -ErrorAction SilentlyContinue)
+        if ($left.Count -eq 0) {
+            try {
+                Remove-Item -LiteralPath $fakeArm -Force -ErrorAction Stop
+                Write-Host ('   [REMOVED]  {0}' -f (Format-ShortPath $fakeArm)) -ForegroundColor Green
+            } catch { }
+        }
+    }
+
+    Write-Manifest
+    Write-QuarantineReadme
+    Write-Report
+
+    $handled = @($script:Actions | Where-Object { $_.Result -in @('quarantined', 'removed', 'unregistered') }).Count
+    if ($handled -eq 0) {
+        Write-Host ''
+        Write-InfoLine 'Nothing could be moved. Reboot and run the tool again.' 'Yellow'
+        return
+    }
+
+    Write-NextSteps -Removed $handled
+
+    Write-Host ''
+    Write-Host ('  Quarantine folder: {0}' -f $script:QuarantineDir) -ForegroundColor White
+    Write-Host '  I am opening it now. Read README.txt and manifest.csv.' -ForegroundColor Gray
+    try {
+        Start-Process -FilePath 'explorer.exe' -ArgumentList ('"{0}"' -f $script:QuarantineDir) -ErrorAction Stop
+    } catch { }
+
+    Write-Host ''
+    Read-Host '  Press Enter when you are done looking' | Out-Null
+
+    $delete = Get-Answer 'Delete this quarantine folder for good? There is no undo.' 'N'
+    if ($delete -eq 'Y') {
+        try {
+            Remove-QuarantineRun | Out-Null
+            Write-Host ''
+            Write-InfoLine 'Deleted. The files are gone.' 'Green'
+        } catch {
+            Write-InfoLine ('Could not delete the folder: ' + $_.Exception.Message) 'Red'
+            Write-InfoLine ('You can delete it by hand: ' + $script:QuarantineDir) 'DarkGray'
+        }
+    } else {
+        Write-Host ''
+        Write-InfoLine ('Kept for inspection: ' + $script:QuarantineDir) 'Yellow'
+        Write-InfoLine 'Next time you run the tool, it will offer to put the files back.' 'DarkGray'
+    }
 }
 
 #endregion
@@ -1896,19 +1894,8 @@ function Invoke-Restore {
 #region firewall
 
 function Set-C2Firewall {
-    param([switch]$Remove)
-
     if (-not $script:IsAdmin) {
-        Write-InfoLine 'Firewall changes need an elevated window.' 'Yellow'
-        return
-    }
-
-    if ($Remove) {
-        $rules = @(Get-NetFirewallRule -DisplayName 'MrBeastScamRemover - C2 block*' -ErrorAction SilentlyContinue)
-        foreach ($rule in $rules) {
-            Remove-NetFirewallRule -Name $rule.Name -Confirm:$false -ErrorAction SilentlyContinue
-        }
-        Write-InfoLine ('Removed {0} firewall rule(s).' -f $rules.Count) 'Green'
+        Write-InfoLine 'Firewall changes need an elevated window. Skipped.' 'Yellow'
         return
     }
 
@@ -1939,7 +1926,7 @@ function Write-Summary {
     Write-Section 'Result'
 
     if ($total -eq 0) {
-        Write-Host '   Nothing from this family is present on the machine.' -ForegroundColor Green
+        Write-Host '   Nothing from this family is on the machine.' -ForegroundColor Green
         return
     }
 
@@ -1947,7 +1934,7 @@ function Write-Summary {
     Write-Host ''
 
     if ($high -gt 0) {
-        Write-Host '   The high findings are the infection. Remove them, then reboot.' -ForegroundColor Red
+        Write-Host '   The high findings are the infection. Quarantine them, then reboot.' -ForegroundColor Red
     } elseif ($medium -gt 0) {
         Write-Host '   Nothing conclusive. The medium findings are worth a look.' -ForegroundColor Yellow
     } elseif ($low -gt 0) {
@@ -1960,28 +1947,25 @@ function Write-Summary {
 function Write-NextSteps {
     param([int]$Removed)
 
-    if ($Removed -gt 0) {
-        Write-Section 'After the removal'
-        Write-Host '   1. Reboot the machine.' -ForegroundColor White
-        Write-Host '   2. Run the tool again. High findings must be zero.' -ForegroundColor White
-        Write-Host '   3. Change the passwords from a different device: email first,' -ForegroundColor White
-        Write-Host '      then Discord (password, 2FA, Devices, remove all sessions),' -ForegroundColor White
-        Write-Host '      then Steam, banking, exchanges and wallets.' -ForegroundColor White
-        Write-Host ''
-        Write-Host '   Removing the file does not log the attacker out. A password change' -ForegroundColor DarkGray
-        Write-Host '   does not end an open session: revoking the sessions is the step' -ForegroundColor DarkGray
-        Write-Host '   that matters.' -ForegroundColor DarkGray
-    }
+    if ($Removed -le 0) { return }
+
+    Write-Section 'After the cleanup'
+    Write-Host '   1. Reboot.' -ForegroundColor White
+    Write-Host '   2. Run the tool again. The high findings should be gone.' -ForegroundColor White
+    Write-Host '   3. Change passwords from a different device: email first,' -ForegroundColor White
+    Write-Host '      then Discord (password, 2FA, Devices, remove all sessions),' -ForegroundColor White
+    Write-Host '      then Steam, banking, exchanges and wallets.' -ForegroundColor White
+    Write-Host ''
+    Write-Host '   Removing the file does not log the attacker out. A password change' -ForegroundColor DarkGray
+    Write-Host '   does not end an open session. Revoking the sessions is the step' -ForegroundColor DarkGray
+    Write-Host '   that matters.' -ForegroundColor DarkGray
 }
 
 function Write-Report {
-    param([string]$Path)
+    if ($script:Actions.Count -eq 0) { return }
 
-    if (-not $Path) {
-        if ($script:Actions.Count -eq 0) { return }
-        Ensure-Quarantine
-        $Path = Join-Path $script:QuarantineDir ('report-{0}.json' -f $script:RunId)
-    }
+    Ensure-Quarantine
+    $Path = Join-Path $script:QuarantineDir 'report.json'
 
     # Built explicitly: Select-Object on a generic list throws a type error in
     # Windows PowerShell 5.1 once the objects carry a hashtable property.
@@ -2041,167 +2025,88 @@ function Write-Report {
 
 #region main
 
-if ($Restore) {
-    Write-Banner
-    Invoke-Restore
-    Write-Host ''
-    if ($script:CanPrompt -and -not $NoPause) { Read-Host 'Press Enter to close' | Out-Null }
-    exit 0
-}
-
-if ($UnblockC2) {
-    Write-Banner
-    Set-C2Firewall -Remove
-    Write-Host ''
-    if ($script:CanPrompt -and -not $NoPause) { Read-Host 'Press Enter to close' | Out-Null }
-    exit 0
-}
-
-if ($BlockC2 -and -not $Remediate) {
-    Write-Banner
-    Set-C2Firewall
-    Write-Host ''
-    if ($script:CanPrompt -and -not $NoPause) { Read-Host 'Press Enter to close' | Out-Null }
-    exit 0
-}
-
-Write-Banner
-
-if (-not $script:IsAdmin -and $script:CanPrompt -and -not $NoElevate) {
-    Write-InfoLine 'Scheduled tasks, services and WMI checks need administrator rights.'
-    $answer = Get-Answer 'Restart the tool as administrator?' 'Y'
-
-    if ($answer -eq 'Y') {
-        $arguments = '-NoProfile -ExecutionPolicy Bypass -NoExit -File "{0}" -Interactive' -f $PSCommandPath
-        if ($Remediate) { $arguments += ' -Remediate' }
-        if ($Yes) { $arguments += ' -Yes' }
-        if ($Deep) { $arguments += ' -Deep' }
-        if ($ScanAllDrives) { $arguments += ' -ScanAllDrives' }
-        if ($CleanTraces) { $arguments += ' -CleanTraces' }
-        if ($Purge) { $arguments += ' -Purge' }
-        if ($QuarantineDir) { $arguments += (' -QuarantineDir "{0}"' -f $QuarantineDir) }
-        if ($ReportPath) { $arguments += (' -ReportPath "{0}"' -f $ReportPath) }
-
+function Invoke-Main {
+    if (-not $script:IsAdmin -and $script:CanPrompt) {
+        Write-Host ''
+        Write-Host '  Asking Windows for administrator rights...' -ForegroundColor Gray
+        $arguments = '-NoProfile -ExecutionPolicy Bypass -File "{0}"' -f $PSCommandPath
         try {
-            Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList $arguments -ErrorAction Stop
+            Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList $arguments -WorkingDirectory (Split-Path -Parent $PSCommandPath) -ErrorAction Stop
             exit 0
         } catch {
-            Write-InfoLine 'Elevation was refused. Continuing without it.' 'Yellow'
+            Write-Host '  No admin rights. I will skip the checks that need them.' -ForegroundColor Yellow
         }
     }
-}
 
-Write-Host ''
-Write-Host '  Scanning. Read-only until you answer the question at the end.' -ForegroundColor Gray
-Write-Host ''
+    Write-Banner
 
-Test-LoaderFiles
-Test-LauncherFiles
-Test-PayloadFiles
-Test-StartupFolders
-Test-RunKeys
-Test-ScheduledTasks
-Test-Services
-Test-WmiPersistence
-Test-ComHijacks
-Test-SystemTampering
-Test-RunMru
-Test-ExecutionTraces
-Test-Network
-Test-SecurityPosture
-
-if ($Deep)         { Test-DeepSweep }
-if ($ScanAllDrives) { Test-DeepSweep -AllDrives }
-
-Write-Summary
-
-# Execution traces are evidence, not an active infection. They do not count
-# towards the decision to run the removal.
-$traces    = @($script:Findings | Where-Object { $_.Rule -eq 'PREFETCH' -and $_.Removable })
-$active    = @($script:Findings | Where-Object { $_.Removable -and $_.Rule -ne 'PREFETCH' })
-$removable = @($script:Findings | Where-Object { $_.Removable })
-
-if ($BlockC2) {
-    Write-Section 'Network block'
-    Set-C2Firewall
-}
-
-$didSomething = $false
-
-if ($active.Count -gt 0) {
-    Invoke-Remediation
-
-    if ($script:Actions.Count -gt 0) {
-        $didSomething = $true
-
-        $removed = @($script:Actions | Where-Object { $_.Result -in @('quarantined', 'removed', 'unregistered', 'deleted') }).Count
-        $failed  = @($script:Actions | Where-Object { $_.Result -eq 'failed' }).Count
-
-        Write-Section 'Removal result'
-        Write-Host ('   {0} item(s) handled, {1} failed.' -f $removed, $failed)
-
-        if ($failed -gt 0) {
-            Write-Host '   A file that is in use cannot be moved. Reboot and run the tool again.' -ForegroundColor Yellow
-        }
-
-        Write-NextSteps -Removed $removed
-    }
-} elseif ($removable.Count -eq 0 -and $script:Findings.Count -gt 0) {
-    Write-Section 'Removal'
-    Write-Host '   Nothing removable was found.' -ForegroundColor Green
-    Write-Host '   If a finding above looks wrong, check the path before deleting anything.' -ForegroundColor DarkGray
-}
-
-if ($traces.Count -gt 0) {
-    $deleteTraces = [bool]$CleanTraces
-
-    if (-not $deleteTraces -and $script:CanPrompt -and -not $Remediate) {
-        Write-Section 'Execution traces'
-        Write-Host '   Prefetch entries are left over from the execution. They are evidence,' -ForegroundColor Gray
-        Write-Host '   not an active infection, and deleting them is optional.' -ForegroundColor Gray
-        $answer = Get-Answer 'Delete the execution traces as well?' 'N'
-        if ($answer -eq 'Y') { $deleteTraces = $true }
-    }
-
-    if ($deleteTraces) {
-        Write-Section 'Execution traces'
-        foreach ($trace in $traces) {
-            try {
-                Remove-Item -LiteralPath $trace.Target -Force -ErrorAction Stop
-                Write-Host ('   [DELETED] {0}' -f (Format-ShortPath $trace.Target)) -ForegroundColor Green
-                $didSomething = $true
-            } catch {
-                Write-Host ('   [FAILED] {0}' -f (Format-ShortPath $trace.Target)) -ForegroundColor Red
+    if ($script:CanPrompt) {
+        $manifest = Get-NewestQuarantineManifest
+        if ($manifest) {
+            Write-Section 'Quarantine from an earlier run'
+            Write-Host ('  {0}' -f $manifest.Directory.FullName) -ForegroundColor Gray
+            Write-Host ('  Created {0}.' -f $manifest.LastWriteTime.ToString('yyyy-MM-dd HH:mm')) -ForegroundColor Gray
+            $restore = Get-Answer 'Put those files back before scanning?' 'N'
+            if ($restore -eq 'Y') {
+                Invoke-Restore -ManifestPath $manifest.FullName
+                Write-Host ''
+                Read-Host 'Press Enter to close' | Out-Null
+                exit 0
             }
         }
-    } else {
-        Write-InfoLine 'Execution traces are present. Add -CleanTraces to delete them.' 'DarkGray'
     }
-}
 
-if ($Purge -and $didSomething -and (Test-Path -LiteralPath $script:QuarantineDir)) {
-    if ($script:CanPrompt -and -not $Yes) {
-        $answer = Get-Answer 'Delete the quarantine folder now? This cannot be undone.' 'N'
-        if ($answer -ne 'Y') {
-            Write-InfoLine ('Kept: ' + $script:QuarantineDir) 'DarkGray'
+    Write-Host ''
+    Write-Host '  Scanning. Nothing changes until you answer the question at the end.' -ForegroundColor Gray
+    Write-Host ''
+
+    Test-LoaderFiles
+    Test-LauncherFiles
+    Test-PayloadFiles
+    Test-StartupFolders
+    Test-RunKeys
+    Test-ScheduledTasks
+    Test-Services
+    Test-WmiPersistence
+    Test-ComHijacks
+    Test-SystemTampering
+    Test-RunMru
+    Test-ExecutionTraces
+    Test-Network
+    Test-SecurityPosture
+    Test-DeepSweep
+
+    Write-Summary
+
+    $active = @($script:Findings | Where-Object { $_.Removable })
+    $traces = @($script:Findings | Where-Object { $_.Rule -eq 'PREFETCH' })
+
+    if ($active.Count -gt 0) {
+        Invoke-Quarantine
+    } elseif ($script:Findings.Count -gt 0) {
+        Write-Section 'What happens next'
+        if ($traces.Count -gt 0) {
+            Write-Host '   The only file findings are execution traces. I leave those alone.' -ForegroundColor Gray
+            Write-Host '   They are evidence that the payload ran, not an active infection.' -ForegroundColor Gray
+        } elseif (@($script:Findings | Where-Object { $_.Severity -in @('High', 'Medium') }).Count -eq 0) {
+            Write-Host '   The notes above are context, not an infection. Nothing to do.' -ForegroundColor Green
         } else {
-            Remove-Item -LiteralPath $script:QuarantineDir -Recurse -Force -ErrorAction SilentlyContinue
-            Write-InfoLine 'Quarantine folder deleted.' 'DarkGray'
+            Write-Host '   Nothing here can be removed automatically.' -ForegroundColor Green
+            Write-Host '   If a finding above looks wrong, check the path before deleting anything.' -ForegroundColor DarkGray
         }
-    } else {
-        Remove-Item -LiteralPath $script:QuarantineDir -Recurse -Force -ErrorAction SilentlyContinue
-        Write-InfoLine 'Quarantine folder deleted.' 'DarkGray'
     }
+
+    Write-Host ''
+    if ($script:CanPrompt) {
+        Read-Host 'Press Enter to close' | Out-Null
+    }
+    exit 0
 }
 
-Write-Report -Path $ReportPath
-
-Write-Host ''
-if ($script:CanPrompt -and -not $NoPause) {
-    Write-Host '  Press Enter to close.' -ForegroundColor DarkGray
-    Read-Host | Out-Null
+# The engine is safe to dot-source for tests. Running the file starts the
+# guided flow; importing it does not.
+if ($MyInvocation.InvocationName -ne '.') {
+    Invoke-Main
 }
-
-exit 0
 
 #endregion

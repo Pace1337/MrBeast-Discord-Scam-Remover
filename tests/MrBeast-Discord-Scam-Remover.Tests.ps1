@@ -3,15 +3,15 @@
 <#
     Sanity tests for MrBeastScamRemover.
 
-    They never remediate anything. The functional tests check that the engine
-    parses, that the safety switches exist, and that the launcher points at the
-    engine. The live scan is exercised by CI as a separate step.
+    These never touch a real infection. The quarantine and restore paths run
+    against made-up files in Pester's TestDrive folder.
 #>
 
 BeforeAll {
     $root       = Split-Path -Parent $PSScriptRoot
     $scriptPath = Join-Path $root 'src\MrBeast-Discord-Scam-Remover.ps1'
     $launcher   = Join-Path $root 'MrBeast-Discord-Scam-Remover.cmd'
+    $readme     = Join-Path $root 'README.md'
 
     $ast = [System.Management.Automation.Language.Parser]::ParseFile(
         $scriptPath,
@@ -19,11 +19,15 @@ BeforeAll {
         [ref]$null
     )
 
-    $parameterNames = @()
-    if ($ast.ParamBlock) {
-        $parameterNames = $ast.ParamBlock.Parameters |
-            ForEach-Object { $_.Name.VariablePath.UserPath }
-    }
+    $content = Get-Content -LiteralPath $scriptPath -Raw
+
+    # Dot-sourcing only defines the functions. The engine's entry point checks
+    # the invocation name, so the scan does not start here.
+    . $scriptPath
+
+    $script:QuarantineRoot = Join-Path $TestDrive 'quarantine'
+    $script:QuarantineDir  = Join-Path $script:QuarantineRoot 'run-test'
+    $script:RunId          = 'run-test'
 }
 
 Describe 'MrBeastScamRemover engine' {
@@ -43,21 +47,23 @@ Describe 'MrBeastScamRemover engine' {
         $errors.Count | Should -Be 0
     }
 
-    It 'declares comment-based help' {
-        (Get-Help -Full -Name $scriptPath -ErrorAction SilentlyContinue).Synopsis |
-            Should -Not -BeNullOrEmpty
-    }
-
     It 'requires PowerShell 5.1' {
         (Get-Content -LiteralPath $scriptPath -TotalCount 1) | Should -Be '#Requires -Version 5.1'
     }
 
-    It 'exposes the safety switches' {
-        $parameterNames | Should -Contain 'Remediate'
-        $parameterNames | Should -Contain 'WhatIf'
-        $parameterNames | Should -Contain 'Restore'
-        $parameterNames | Should -Contain 'QuarantineDir'
-        $parameterNames | Should -Contain 'ReportPath'
+    It 'has no user-facing switches at all' {
+        $ast.ParamBlock | Should -BeNullOrEmpty
+        $content | Should -Not -Match '(?<![\w-])-(Remediate|WhatIf|Deep|ScanAllDrives|CleanTraces|Purge|BlockC2|UnblockC2|Restore|ReportPath|QuarantineDir|NoElevate|NoPause|Interactive|Yes|ExcludePath)\b'
+    }
+
+    It 'protects the analysis scratch files' {
+        $content | Should -Match "Join-Path \`$env:TEMP 'opencode'"
+        $content | Should -Match "Join-Path \`$env:TEMP 'tic\.txt'"
+    }
+
+    It 'always runs the deep sweep' {
+        $content | Should -Match '(?m)^\s*Test-DeepSweep\s*$'
+        $content | Should -Not -Match 'if\s*\(\s*\$Deep\s*\)'
     }
 
     It 'contains the self-identification marker' {
@@ -66,16 +72,133 @@ Describe 'MrBeastScamRemover engine' {
     }
 
     It 'contains every known hash from the analysis' {
-        $content = Get-Content -LiteralPath $scriptPath -Raw
-
         $content | Should -Match 'BF90FD5B423AF3520413B5D6683839D98445535D15045E9C8966C858B8060B12'
         $content | Should -Match '732CB4ED71E84810C4EFFC9AD84734B67AF0D590E217EDE06C710E7B79200F46'
         $content | Should -Match '17EE0D0015B14D44F2220E7C47F1198DF199F4A40C3CB62B9CE4803221505AB7'
         $content | Should -Match '98750C970207C7E1AB191DB617A13CEF6FE6685B94F241BDC20108F3B78280F6'
     }
 
-    It 'does not contain placeholder repository links' {
-        (Get-Content -LiteralPath $scriptPath -Raw) | Should -Not -Match '<your-user>'
+    It 'has a quarantine folder per run and a restore prompt' {
+        $content | Should -Match 'Join-Path \$script:QuarantineRoot \$script:RunId'
+        $content | Should -Match 'Get-NewestQuarantineManifest'
+        $content | Should -Match 'Delete this quarantine folder for good'
+    }
+
+    It 'does not contain the old remediation function' {
+        $content | Should -Not -Match 'function Invoke-Remediation'
+    }
+}
+
+Describe 'Detection helpers' {
+
+    It 'scores a loader-shaped script as malicious' {
+        $text = @'
+ScriptBlock::Create
+VirtualAlloc
+CreateThread
+DownloadData
+AesManaged
+FromBase64String
+CloudTrust
+GetConsoleWindow
+ShowWindow
+TR1991
+powershell -w h -nop -ep bypass
+'@
+
+        $score = Get-LoaderScore -Text $text -Name 'S836.ps1' -Size 400KB
+        $score.Strong | Should -BeTrue
+        $score.Score | Should -BeGreaterThan 5
+    }
+
+    It 'scores a hidden PowerShell command as high risk' {
+        $risk = Get-CommandRisk 'powershell.exe -w h -nop -ep bypass -File S836.ps1'
+        $risk.Score | Should -BeGreaterThan 4
+    }
+
+    It 'leaves a normal program alone' {
+        $risk = Get-CommandRisk 'C:\Windows\System32\notepad.exe'
+        $risk.Score | Should -Be 0
+    }
+}
+
+Describe 'Quarantine and restore' {
+
+    BeforeEach {
+        $script:QuarantineRoot = Join-Path $TestDrive ('q-' + [guid]::NewGuid().ToString('N'))
+        $script:QuarantineDir  = Join-Path $script:QuarantineRoot 'run'
+        $script:RunId          = 'run'
+        $script:Actions        = New-Object System.Collections.Generic.List[object]
+        $script:Findings       = New-Object System.Collections.Generic.List[object]
+        $script:Targets        = @{}
+    }
+
+    It 'moves a file into quarantine with a safe extension' {
+        $file = Join-Path $TestDrive 'AdobeARM.exe'
+        Set-Content -LiteralPath $file -Value 'not really malware'
+
+        $dest = Move-FileToQuarantine -Path $file
+
+        $dest | Should -Match '\.quarantine$'
+        Test-Path -LiteralPath $file | Should -BeFalse
+        Test-Path -LiteralPath $dest | Should -BeTrue
+    }
+
+    It 'writes a manifest that keeps the original path' {
+        Ensure-Quarantine
+        $script:Actions.Add([pscustomobject]@{
+            Time     = '2026-12-14T12:00:00'
+            Rule     = 'TEST'
+            Severity = 'High'
+            Kind     = 'File'
+            Original = 'C:\Users\Test\AppData\Local\Temp\S836.ps1'
+            Backup   = 'C:\Quarantine\S836.ps1.quarantine'
+            Sha256   = 'ABC'
+            Result   = 'quarantined'
+            Note     = ''
+        })
+
+        Write-Manifest
+
+        $manifest = Join-Path $script:QuarantineDir 'manifest.csv'
+        Test-Path -LiteralPath $manifest | Should -BeTrue
+        (Import-Csv -LiteralPath $manifest).Original | Should -Be 'C:\Users\Test\AppData\Local\Temp\S836.ps1'
+    }
+
+    It 'restores a file from the manifest' {
+        $original = Join-Path $TestDrive 'restore-target.txt'
+        $backup   = Join-Path $script:QuarantineDir 'restore-target.txt.quarantine'
+        $manifest = Join-Path $script:QuarantineDir 'manifest.csv'
+
+        New-Item -ItemType Directory -Path $script:QuarantineDir -Force | Out-Null
+        Set-Content -LiteralPath $backup -Value 'hello'
+
+        [pscustomobject]@{
+            Time     = '2026-12-14T12:00:00'
+            Rule     = 'TEST'
+            Severity = 'High'
+            Kind     = 'File'
+            Original = $original
+            Backup   = $backup
+            Sha256   = ''
+            Result   = 'quarantined'
+            Note     = ''
+        } | Export-Csv -LiteralPath $manifest -NoTypeInformation -Encoding UTF8
+
+        Invoke-Restore -ManifestPath $manifest
+
+        Test-Path -LiteralPath $original | Should -BeTrue
+        Get-Content -LiteralPath $original -Raw | Should -Match 'hello'
+        Test-Path -LiteralPath $script:QuarantineDir | Should -BeFalse
+    }
+
+    It 'deletes the run folder when asked' {
+        Ensure-Quarantine
+        Set-Content -LiteralPath (Join-Path $script:QuarantineDir 'item.quarantine') -Value 'x'
+
+        Remove-QuarantineRun | Should -BeTrue
+
+        Test-Path -LiteralPath $script:QuarantineDir | Should -BeFalse
     }
 }
 
@@ -86,27 +209,50 @@ Describe 'Launcher' {
     }
 
     It 'starts the engine with a per-process execution policy bypass' {
-        $content = Get-Content -LiteralPath $launcher -Raw
-        $content | Should -Match 'ExecutionPolicy Bypass'
-        $content | Should -Match 'MrBeast-Discord-Scam-Remover\.ps1'
+        $launcherContent = Get-Content -LiteralPath $launcher -Raw
+        $launcherContent | Should -Match 'ExecutionPolicy Bypass'
+        $launcherContent | Should -Match 'MrBeast-Discord-Scam-Remover\.ps1'
     }
 
     It 'looks for the engine next to itself and under src' {
-        $content = Get-Content -LiteralPath $launcher -Raw
-        $content | Should -Match '%~dp0MrBeast-Discord-Scam-Remover\.ps1'
-        $content | Should -Match '%~dp0src\\MrBeast-Discord-Scam-Remover\.ps1'
+        $launcherContent = Get-Content -LiteralPath $launcher -Raw
+        $launcherContent | Should -Match '%~dp0MrBeast-Discord-Scam-Remover\.ps1'
+        $launcherContent | Should -Match '%~dp0src\\MrBeast-Discord-Scam-Remover\.ps1'
+    }
+
+    It 'does not forward command-line arguments' {
+        $launcherContent = Get-Content -LiteralPath $launcher -Raw
+        $launcherContent | Should -Not -Match '%\*'
+        $launcherContent | Should -Not -Match '-Interactive'
+    }
+
+    It 'keeps CRLF line endings for cmd.exe' {
+        $bytes = [IO.File]::ReadAllBytes($launcher)
+        $crlf  = 0
+        for ($i = 0; $i -lt $bytes.Length - 1; $i++) {
+            if ($bytes[$i] -eq 13 -and $bytes[$i + 1] -eq 10) { $crlf++ }
+        }
+        $crlf | Should -BeGreaterThan 10
     }
 }
 
 Describe 'Repository files' {
 
-    It 'has a valid IOC file' {
+    It 'has a valid IOC file with the author' {
         $json = Get-Content -LiteralPath (Join-Path $root 'iocs\mrbeast-discord-scam-iocs.json') -Raw | ConvertFrom-Json
         $json.hashes.Count | Should -BeGreaterThan 0
         $json.hashes[0].sha256.Length | Should -Be 64
+        $json.author | Should -Be 'Pace1337'
     }
 
     It 'has a build script' {
         Test-Path -LiteralPath (Join-Path $root 'tools\Build-Release.ps1') | Should -BeTrue
+    }
+
+    It 'does not show command-line switches in the README' {
+        $readmeContent = Get-Content -LiteralPath $readme -Raw
+        $readmeContent | Should -Not -Match 'MrBeast-Discord-Scam-Remover\.cmd\s+-'
+        $readmeContent | Should -Match 'width="420"'
+        $readmeContent | Should -Match 'Pace1337'
     }
 }

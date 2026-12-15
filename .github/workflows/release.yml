@@ -34,24 +34,50 @@ jobs:
         shell: pwsh
         run: ./tools/Build-Release.ps1 -Version $env:GITHUB_REF_NAME.TrimStart('v')
 
+      - name: Build release notes
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME.TrimStart('v')
+          $changelog = Get-Content -LiteralPath CHANGELOG.md -Raw
+          $pattern = '(?ms)^## ' + [regex]::Escape($version) + ' - [^\r\n]*\r?\n(?<body>.*?)(?=^## |\z)'
+          $match = [regex]::Match($changelog, $pattern)
+          if (-not $match.Success -or -not $match.Groups['body'].Value.Trim()) {
+            Write-Error "CHANGELOG.md has no section for $version"
+            exit 1
+          }
+          $changes = $match.Groups['body'].Value.Trim()
+          $intro = @(
+            'Windows 10 and 11. PowerShell 5.1, already installed.',
+            '',
+            'Download the zip and extract it. Everything unpacks into one folder:',
+            'open it and double-click MrBeast-Discord-Scam-Remover.cmd.',
+            '',
+            'The tool scans, shows what it found and where, moves the bad files into',
+            'a quarantine folder, and opens that folder so you can read the list.',
+            'Every quarantine includes report.html, a readable offline report, plus',
+            'report.json and manifest.csv. Then it asks whether to delete the folder.',
+            'The default is no.',
+            '',
+            'There are no switches. If you keep the quarantine, the next run offers',
+            'to put the files back before scanning.',
+            '',
+            'Read docs/MRBEAST-DISCORD-SCAM-VARIANTS.md for what is detected and what is not.'
+          ) -join "`n"
+          $notes = @(
+            $intro,
+            '',
+            "## What's new in $version",
+            '',
+            $changes,
+            '',
+            'Full changelog: https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/blob/main/CHANGELOG.md'
+          ) -join "`n"
+          $out = Join-Path $env:RUNNER_TEMP 'release-notes.md'
+          [System.IO.File]::WriteAllText($out, $notes + "`n", (New-Object System.Text.UTF8Encoding($false)))
+
       - name: Publish the release
         uses: softprops/action-gh-release@v2
         with:
           files: dist/*.zip
           generate_release_notes: true
-          body: |
-            Windows 10 and 11. PowerShell 5.1, already installed.
-
-            Download the zip and extract it. Everything unpacks into one folder:
-            open it and double-click MrBeast-Discord-Scam-Remover.cmd.
-
-            The tool scans, shows what it found and where, moves the bad files into
-            a quarantine folder, and opens that folder so you can read the list.
-            Every quarantine includes report.html, a readable offline report, plus
-            report.json and manifest.csv. Then it asks whether to delete the folder.
-            The default is no.
-
-            There are no switches. If you keep the quarantine, the next run offers
-            to put the files back before scanning.
-
-            Read docs/MRBEAST-DISCORD-SCAM-VARIANTS.md for what is detected and what is not.
+          body_path: ${{ runner.temp }}/release-notes.md

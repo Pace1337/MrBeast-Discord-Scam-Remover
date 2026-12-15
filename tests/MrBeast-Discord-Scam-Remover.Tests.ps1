@@ -391,6 +391,14 @@ Describe 'Repository files' {
         $readmeContent | Should -Not -Match 'MrBeast-Discord-Scam-Remover\.cmd\s+-'
         $readmeContent | Should -Match 'Pace1337'
     }
+
+    It 'surfaces the changelog in the README and release notes' {
+        $readmeContent = Get-Content -LiteralPath $readme -Raw
+        $readmeContent | Should -Match '\[Changelog\]\(CHANGELOG\.md\)'
+        $releaseWorkflow = Get-Content -LiteralPath (Join-Path $root '.github\workflows\release.yml') -Raw
+        $releaseWorkflow | Should -Match 'CHANGELOG\.md'
+        $releaseWorkflow | Should -Match 'body_path: \$\{\{ runner\.temp \}\}/release-notes\.md'
+    }
 }
 
 Describe 'Website' {

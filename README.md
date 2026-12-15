@@ -6,7 +6,7 @@ Someone sent you a MrBeast giveaway on Discord. You clicked, the page asked you 
 
 It is one PowerShell file and one `.cmd` you double-click. No installer, no account, no network connection, and no switches to remember. Built by [Pace1337](https://github.com/Pace1337).
 
-Project page: <https://pace1337.github.io/MrBeast-Discord-Scam-Remover/>
+[Project page](https://pace1337.github.io/MrBeast-Discord-Scam-Remover/) · [Changelog](CHANGELOG.md) · [Releases](../../releases)
 
 ```text
   +--------------------------------------------------------------------+
@@ -240,6 +240,7 @@ This project is not affiliated with, endorsed by, or connected to MrBeast, YouTu
 ## Repository layout
 
 ```text
+CHANGELOG.md                           release notes by version
 MrBeast-Discord-Scam-Remover.cmd   double-click launcher
 src/MrBeast-Discord-Scam-Remover.ps1   the engine, one file
 docs/MRBEAST-DISCORD-SCAM-ANALYSIS.md  full chain analysis with hashes and timeline

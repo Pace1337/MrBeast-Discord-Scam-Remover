@@ -10,7 +10,7 @@ Project page: <https://pace1337.github.io/MrBeast-Discord-Scam-Remover/>
 
 ```text
   +--------------------------------------------------------------------+
-  |  MrBeast Discord Scam Remover 2.1.2                                |
+  |  MrBeast Discord Scam Remover 2.2.0                                |
   |  MrBeast scam malware and AdobeARM implant: find and remove        |
   +--------------------------------------------------------------------+
 
@@ -35,6 +35,7 @@ Project page: <https://pace1337.github.io/MrBeast-Discord-Scam-Remover/>
   Move these to quarantine now? [Y/n]
   ...
   Quarantine folder: C:\Users\you\MrBeastScam_Quarantine\20261214-153000
+  Report: C:\Users\you\MrBeastScam_Quarantine\20261214-153000\report.html
   Delete this quarantine folder for good? [y/N]
 ```
 
@@ -77,11 +78,11 @@ So this is the tool I wanted at the start, plus the notes I took along the way. 
 
 You need Windows 10 or 11. PowerShell 5.1 is already installed on both.
 
-1. Open the [Releases](../../releases) page and download the latest `MrBeast-Discord-Scam-Remover-2.1.2.zip`.
-2. Extract the zip anywhere. Desktop is fine. The archive has one top-level folder, so WinRAR and Explorer both unpack everything inside `MrBeast-Discord-Scam-Remover-2.1.2`.
+1. Open the [Releases](../../releases) page and download the latest `MrBeast-Discord-Scam-Remover-2.2.0.zip`.
+2. Extract the zip anywhere. Desktop is fine. The archive has one top-level folder, so WinRAR and Explorer both unpack everything inside `MrBeast-Discord-Scam-Remover-2.2.0`.
 3. Double-click **`MrBeast-Discord-Scam-Remover.cmd`**.
 4. Let Windows ask for administrator rights. Scheduled tasks, services and WMI cannot be read without them. If you refuse, the tool still runs and skips those checks.
-5. Read the findings. When it asks, say yes to quarantine. The folder opens so you can read `README.txt` and `manifest.csv`. Then answer the delete question. The default is no.
+5. Read the findings. When it asks, say yes to quarantine. The folder opens with `report.html`, a readable summary you can open in a browser, plus `README.txt` and `manifest.csv`. Then answer the delete question. The default is no.
 
 Windows will mark the zip as coming from the internet. If SmartScreen blocks it, click **More info**, then **Run anyway**. Or right-click the zip, **Properties**, tick **Unblock**, then extract.
 
@@ -155,6 +156,7 @@ If you want to know what the tool will do before it does it, read the findings. 
 - **Quarantine, not delete.** Files move to `%USERPROFILE%\MrBeastScam_Quarantine\<run>` with a `.quarantine` extension. They cannot run from there.
 - **Backups before removal.** Registry keys are exported to `.reg`, scheduled tasks to XML, WMI consumers to text.
 - **Manifest.** Every run writes `manifest.csv` with the original path, hash and result.
+- **Readable report.** Every quarantine also writes `report.html`, a self-contained page you can open offline: summary, actions, findings, hashes and backups. It runs no scripts and makes no network requests. `report.json` carries the same data for scripts.
 - **You decide.** After quarantine, the tool opens the folder and asks whether to delete it. The default answer is no. If you keep it, the next run offers to restore it.
 - **Narrow.** It removes only what it identifies. Your own tools, games and diagnostic scripts are left alone.
 - **No network.** The tool makes no outbound connection. It can add local firewall rules for the known C2 addresses as part of the quarantine step. The rules are named `MrBeastScamRemover - C2 block <ip>` and can be removed in Windows Firewall.

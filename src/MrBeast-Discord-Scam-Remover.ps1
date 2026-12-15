@@ -7,15 +7,16 @@ MrBeast Discord Scam Remover
 Double-click MrBeast-Discord-Scam-Remover.cmd. There are no switches to
 remember. It scans the machine, shows what it found, moves the bad files into
 a quarantine folder so you can look at them, and then asks whether to delete
-that folder for good.
+that folder for good. The folder gets report.html and report.json alongside
+the manifest.
 
-Version 2.1.2. MIT. Built by Pace1337.
+Version 2.2.0. MIT. Built by Pace1337.
 #>
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference    = 'SilentlyContinue'
 
-$script:Version = '2.1.2'
+$script:Version = '2.2.0'
 $script:RunId   = Get-Date -Format 'yyyyMMdd-HHmmss'
 
 $script:QuarantineRoot = Join-Path $env:USERPROFILE 'MrBeastScam_Quarantine'
@@ -467,6 +468,12 @@ function Get-CommandRisk {
 function Get-RegPath {
     param([string]$PSPath)
     return ($PSPath -replace '^HKCU:', 'HKEY_CURRENT_USER' -replace '^HKLM:', 'HKEY_LOCAL_MACHINE' -replace '^HKCR:', 'HKEY_CLASSES_ROOT')
+}
+
+function ConvertTo-HtmlText {
+    param([string]$Text)
+    if (-not $Text) { return '' }
+    return [System.Net.WebUtility]::HtmlEncode($Text)
 }
 
 #endregion
@@ -1664,6 +1671,10 @@ function Write-QuarantineReadme {
     $lines.Add('')
     $lines.Add('Files ending in .quarantine were moved out of their original folders.')
     $lines.Add('They cannot run from here. manifest.csv lists where each one came from.')
+    $lines.Add('')
+    $lines.Add('Open report.html in a browser for a readable summary of the scan and')
+    $lines.Add('what was moved. report.json carries the same data for scripts.')
+    $lines.Add('')
     $lines.Add('.reg files are registry backups. .xml files are scheduled task backups.')
     $lines.Add('.txt files hold WMI consumer details.')
     $lines.Add('')
@@ -1867,7 +1878,7 @@ function Invoke-Quarantine {
 
     Write-Host ''
     Write-Host ('  Quarantine folder: {0}' -f $script:QuarantineDir) -ForegroundColor White
-    Write-Host '  I am opening it now. Read README.txt and manifest.csv.' -ForegroundColor Gray
+    Write-Host '  I am opening it now. Read README.txt, manifest.csv and report.html.' -ForegroundColor Gray
     try {
         Start-Process -FilePath 'explorer.exe' -ArgumentList ('"{0}"' -f $script:QuarantineDir) -ErrorAction Stop
     } catch { }
@@ -1964,11 +1975,331 @@ function Write-NextSteps {
     Write-Host '   that matters.' -ForegroundColor DarkGray
 }
 
+function New-ReportHtml {
+    param($Report)
+
+    $findings = [object[]]$Report.findings
+    $actions  = [object[]]$Report.actions
+
+    $high    = @($findings | Where-Object { $_.severity -eq 'High' }).Count
+    $total   = $findings.Count
+    $handled = @($actions | Where-Object { $_.result -in @('quarantined', 'removed', 'unregistered') }).Count
+    $failed  = @($actions | Where-Object { $_.result -in @('failed', 'skipped') }).Count
+
+    $version   = [string]$Report.version
+    $runId     = [string]$Report.run_id
+    $timestamp = [string]$Report.timestamp
+    try {
+        $timestamp = [datetime]::Parse(
+            $timestamp,
+            [Globalization.CultureInfo]::InvariantCulture,
+            [Globalization.DateTimeStyles]::RoundtripKind
+        ).ToString('yyyy-MM-dd HH:mm:ss')
+    } catch { }
+
+    $role = 'standard user'
+    if ([bool]$Report.admin) { $role = 'administrator' }
+    $machine = ([string]$Report.host) + '\' + ([string]$Report.user)
+
+    $verdictClass = 'verdict'
+    if ($failed -gt 0) { $verdictClass = 'verdict warn' }
+
+    if ($total -eq 0) {
+        $verdict = 'No findings were recorded for this run.'
+    } elseif ($failed -gt 0) {
+        $verdict = '{0} finding(s) were recorded, including {1} high-severity. {2} item(s) were handled and {3} did not complete. Reboot, then run the tool again for anything that failed.' -f $total, $high, $handled, $failed
+    } elseif ($handled -gt 0) {
+        $verdict = '{0} finding(s) were recorded, including {1} high-severity. {2} item(s) were moved to quarantine or removed. Nothing is permanently deleted until you answer the delete question.' -f $total, $high, $handled
+    } else {
+        $verdict = '{0} finding(s) were recorded, including {1} high-severity. No automatic action was completed.' -f $total, $high
+    }
+
+    $statFailedClass = 'stat'
+    if ($failed -gt 0) { $statFailedClass = 'stat bad' }
+
+    $css = @'
+:root {
+  color-scheme: light dark;
+  --bg: #f2f5f7;
+  --card: #ffffff;
+  --text: #172026;
+  --muted: #566571;
+  --line: #d8e0e6;
+  --brand: #0e5968;
+  --high: #b42318;
+  --high-bg: #fde7e4;
+  --medium: #8a5200;
+  --medium-bg: #fff0d2;
+  --low: #655800;
+  --low-bg: #fff7c8;
+  --info: #215a86;
+  --info-bg: #e1edf7;
+  --ok: #17643a;
+  --ok-bg: #e0f3e7;
+  --review-bg: #ebf0f3;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d1317;
+    --card: #151e24;
+    --text: #e7eef2;
+    --muted: #9db0bc;
+    --line: #293843;
+    --brand: #7bd3de;
+    --high: #ff9d92;
+    --high-bg: #431b18;
+    --medium: #ffc76b;
+    --medium-bg: #3d2c0c;
+    --low: #f0df86;
+    --low-bg: #35310f;
+    --info: #9bcbf1;
+    --info-bg: #163047;
+    --ok: #8ed8a9;
+    --ok-bg: #143622;
+    --review-bg: #1d2a33;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
+.wrap { max-width: 920px; margin: 0 auto; padding: 26px 20px; }
+header.top { background: #102a36; color: #f2f8fa; border-bottom: 4px solid #2c8c9e; }
+header.top .wrap { padding-top: 20px; padding-bottom: 20px; }
+.brand { margin: 0; font-size: 18px; font-weight: 700; }
+.brand span { color: #b9d3dc; font-weight: 400; }
+.sub { margin: 6px 0 0; color: #c6d8df; font-size: 13px; }
+h1 { margin: 0 0 4px; font-size: 30px; line-height: 1.15; }
+.lead { margin: 0 0 22px; color: var(--muted); font-size: 16px; }
+.grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0 0 20px; }
+.stat { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.stat .num { display: block; font-size: 28px; font-weight: 700; line-height: 1.1; }
+.stat .label { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+.stat.high .num, .stat.bad .num { color: var(--high); }
+.stat.ok .num { color: var(--ok); }
+h2 { margin: 30px 0 10px; font-size: 20px; }
+.verdict { background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--brand); border-radius: 8px; padding: 14px 16px; margin: 0; }
+.verdict.warn { border-left-color: var(--high); }
+.verdict p { margin: 0; }
+.verdict .hint { margin-top: 8px; color: var(--muted); font-size: 13px; }
+.panel { background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+th, td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+th { background: var(--review-bg); color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+tbody tr:last-child td { border-bottom: 0; }
+code { font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 12.5px; }
+.path { display: block; margin: 9px 0 0; padding: 8px 10px; background: var(--review-bg); border-radius: 6px; overflow-wrap: anywhere; word-break: break-word; }
+.muted { color: var(--muted); font-size: 12.5px; }
+.pill { display: inline-block; border-radius: 999px; padding: 2px 8px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
+.pill.high, .pill.bad { background: var(--high-bg); color: var(--high); }
+.pill.medium { background: var(--medium-bg); color: var(--medium); }
+.pill.low { background: var(--low-bg); color: var(--low); }
+.pill.info, .pill.review { background: var(--info-bg); color: var(--info); }
+.pill.ok { background: var(--ok-bg); color: var(--ok); }
+.finding { background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--line); border-radius: 10px; padding: 14px 16px; margin: 0 0 12px; }
+.finding.high { border-left-color: var(--high); }
+.finding.medium { border-left-color: var(--medium); }
+.finding.low { border-left-color: var(--low); }
+.finding.info { border-left-color: var(--info); }
+.finding-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.finding h3 { margin: 0; font-size: 16px; }
+.finding .meta { margin: 8px 0 0; color: var(--muted); font-size: 12.5px; }
+.finding .detail { margin: 9px 0 0; }
+.finding .evidence { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+.status { margin: 10px 0 0; font-size: 13px; font-weight: 600; }
+.status.ok { color: var(--ok); }
+.status.bad { color: var(--high); }
+.status.review { color: var(--muted); }
+.hash { margin: 8px 0 0; color: var(--muted); overflow-wrap: anywhere; word-break: break-word; }
+.empty { margin: 0; padding: 14px 16px; color: var(--muted); }
+.about { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; color: var(--muted); font-size: 13px; }
+.about p { margin: 0 0 8px; }
+.about p:last-child { margin-bottom: 0; }
+footer { margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+@media (max-width: 640px) {
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  h1 { font-size: 24px; }
+}
+@media print {
+  body { background: #fff; color: #000; }
+  .wrap { max-width: none; padding: 0; }
+  header.top { background: #fff; color: #000; border-bottom: 2px solid #000; }
+  .brand span, .sub { color: #333; }
+  .stat, .verdict, .finding, .panel { break-inside: avoid; }
+}
+'@
+
+    $html = New-Object System.Text.StringBuilder
+    [void]$html.AppendLine('<!DOCTYPE html>')
+    [void]$html.AppendLine('<html lang="en">')
+    [void]$html.AppendLine('<head>')
+    [void]$html.AppendLine('<meta charset="utf-8">')
+    [void]$html.AppendLine('<meta name="viewport" content="width=device-width, initial-scale=1">')
+    [void]$html.AppendLine('<meta name="robots" content="noindex, nofollow">')
+    [void]$html.AppendLine('<meta http-equiv="Content-Security-Policy" content="default-src ''none''; style-src ''unsafe-inline''">')
+    [void]$html.AppendLine('<title>MrBeast Discord Scam Remover report</title>')
+    [void]$html.AppendLine('<style>')
+    [void]$html.AppendLine($css)
+    [void]$html.AppendLine('</style>')
+    [void]$html.AppendLine('</head>')
+    [void]$html.AppendLine('<body>')
+    [void]$html.AppendLine('<header class="top">')
+    [void]$html.AppendLine('  <div class="wrap">')
+    [void]$html.AppendLine('    <p class="brand">MrBeast Discord Scam Remover <span>by Pace1337</span></p>')
+    [void]$html.AppendLine('    <p class="sub">Version ' + (ConvertTo-HtmlText $version) + ' &middot; run ' + (ConvertTo-HtmlText $runId) + '</p>')
+    [void]$html.AppendLine('  </div>')
+    [void]$html.AppendLine('</header>')
+    [void]$html.AppendLine('<main class="wrap">')
+    [void]$html.AppendLine('  <h1>Quarantine report</h1>')
+    [void]$html.AppendLine('  <p class="lead">' + (ConvertTo-HtmlText $timestamp) + ' &middot; ' + (ConvertTo-HtmlText $machine) + ' &middot; ' + $role + '</p>')
+    [void]$html.AppendLine('')
+    [void]$html.AppendLine('  <section class="grid" aria-label="Summary">')
+    [void]$html.AppendLine('    <div class="stat"><span class="num">' + $total + '</span><span class="label">Findings</span></div>')
+    [void]$html.AppendLine('    <div class="stat high"><span class="num">' + $high + '</span><span class="label">High severity</span></div>')
+    [void]$html.AppendLine('    <div class="stat ok"><span class="num">' + $handled + '</span><span class="label">Handled</span></div>')
+    [void]$html.AppendLine('    <div class="' + $statFailedClass + '"><span class="num">' + $failed + '</span><span class="label">Failed</span></div>')
+    [void]$html.AppendLine('  </section>')
+    [void]$html.AppendLine('')
+    [void]$html.AppendLine('  <div class="' + $verdictClass + '">')
+    [void]$html.AppendLine('    <p>' + (ConvertTo-HtmlText $verdict) + '</p>')
+    [void]$html.AppendLine('    <p class="hint">Nothing in this report is deleted automatically. The cleanup prompt decides whether the quarantine folder stays or goes.</p>')
+    [void]$html.AppendLine('  </div>')
+    [void]$html.AppendLine('')
+    [void]$html.AppendLine('  <h2>What was moved or removed</h2>')
+
+    if ($actions.Count -eq 0) {
+        [void]$html.AppendLine('  <div class="panel"><p class="empty">No automatic actions were recorded.</p></div>')
+    } else {
+        [void]$html.AppendLine('  <div class="panel"><div class="scroll">')
+        [void]$html.AppendLine('    <table>')
+        [void]$html.AppendLine('      <thead><tr><th>Result</th><th>Kind</th><th>Original location</th><th>Backup and notes</th></tr></thead>')
+        [void]$html.AppendLine('      <tbody>')
+        foreach ($action in $actions) {
+            $actionResult = [string]$action.result
+            $actionClass = 'review'
+            if ($actionResult -in @('quarantined', 'removed', 'unregistered')) { $actionClass = 'ok' }
+            if ($actionResult -in @('failed', 'skipped')) { $actionClass = 'bad' }
+
+            $kindText = ConvertTo-HtmlText ([string]$action.kind)
+            $ruleText = ConvertTo-HtmlText ([string]$action.rule)
+            $backupPath = [string]$action.backup
+            $noteText = ConvertTo-HtmlText ([string]$action.note)
+            $backupCell = '<span class="muted">No backup file.</span>'
+            if ($backupPath) {
+                $backupCell = '<code>' + (ConvertTo-HtmlText ([IO.Path]::GetFileName($backupPath))) + '</code>'
+            }
+            if ($noteText) { $backupCell = $backupCell + '<br><span class="muted">' + $noteText + '</span>' }
+
+            [void]$html.AppendLine('        <tr>')
+            [void]$html.AppendLine('          <td><span class="pill ' + $actionClass + '">' + (ConvertTo-HtmlText $actionResult) + '</span></td>')
+            [void]$html.AppendLine('          <td>' + $kindText + '<br><span class="muted">' + $ruleText + '</span></td>')
+            [void]$html.AppendLine('          <td><code>' + (ConvertTo-HtmlText ([string]$action.original)) + '</code></td>')
+            [void]$html.AppendLine('          <td>' + $backupCell + '</td>')
+            [void]$html.AppendLine('        </tr>')
+        }
+        [void]$html.AppendLine('      </tbody>')
+        [void]$html.AppendLine('    </table>')
+        [void]$html.AppendLine('  </div></div>')
+    }
+
+    [void]$html.AppendLine('')
+    [void]$html.AppendLine('  <h2>Findings</h2>')
+
+    if ($total -eq 0) {
+        [void]$html.AppendLine('  <div class="panel"><p class="empty">No findings were recorded.</p></div>')
+    } else {
+        foreach ($finding in $findings) {
+            $severity = [string]$finding.severity
+            $category = [string]$finding.category
+            $rule     = [string]$finding.rule
+            $target   = [string]$finding.target
+            $detail   = [string]$finding.detail
+            $evidence = [string]$finding.evidence
+            $sha      = [string]$finding['sha256']
+
+            $sevClass = 'info'
+            if ($severity -eq 'High')   { $sevClass = 'high' }
+            if ($severity -eq 'Medium') { $sevClass = 'medium' }
+            if ($severity -eq 'Low')    { $sevClass = 'low' }
+
+            $statusText  = 'Reported for review, left in place.'
+            $statusClass = 'review'
+            if ($category -eq 'Trace') {
+                $statusText = 'Execution evidence, left in place.'
+            }
+            if ([bool]$finding.removable) {
+                $statusText  = 'No action recorded.'
+                $statusClass = 'bad'
+                foreach ($action in $actions) {
+                    if ([string]$action.rule -eq $rule -and [string]$action.original -eq $target) {
+                        $actionResult = [string]$action.result
+                        $actionNote   = [string]$action.note
+                        switch ($actionResult) {
+                            'quarantined'  { $statusText = 'Moved to quarantine.'; $statusClass = 'ok' }
+                            'removed'      { $statusText = 'Removed, with a backup kept in this folder.'; $statusClass = 'ok' }
+                            'unregistered' { $statusText = 'Unregistered, with an XML backup kept in this folder.'; $statusClass = 'ok' }
+                            'failed'       { $statusText = 'Could not be handled.'; $statusClass = 'bad' }
+                            'skipped'      { $statusText = 'Not automated.'; $statusClass = 'bad' }
+                            default        { $statusText = 'Result: ' + $actionResult; $statusClass = 'review' }
+                        }
+                        if ($actionNote -and ($actionResult -eq 'failed' -or $actionResult -eq 'skipped')) {
+                            $statusText = $statusText + ' ' + $actionNote
+                        }
+                        break
+                    }
+                }
+            }
+
+            $metaHtml = @()
+            if ($rule)     { $metaHtml += (ConvertTo-HtmlText $rule) }
+            if ($category) { $metaHtml += (ConvertTo-HtmlText $category) }
+
+            [void]$html.AppendLine('  <article class="finding ' + $sevClass + '">')
+            [void]$html.AppendLine('    <div class="finding-head">')
+            [void]$html.AppendLine('      <span class="pill ' + $sevClass + '">' + (ConvertTo-HtmlText $severity) + '</span>')
+            [void]$html.AppendLine('      <h3>' + (ConvertTo-HtmlText ([string]$finding.title)) + '</h3>')
+            [void]$html.AppendLine('    </div>')
+            if ($metaHtml.Count -gt 0) {
+                [void]$html.AppendLine('    <p class="meta">' + ($metaHtml -join ' &middot; ') + '</p>')
+            }
+            if ($target) {
+                [void]$html.AppendLine('    <code class="path">' + (ConvertTo-HtmlText $target) + '</code>')
+            }
+            if ($detail) {
+                [void]$html.AppendLine('    <p class="detail">' + (ConvertTo-HtmlText $detail) + '</p>')
+            }
+            if ($evidence) {
+                [void]$html.AppendLine('    <p class="evidence">Evidence: ' + (ConvertTo-HtmlText $evidence) + '</p>')
+            }
+            if ($sha) {
+                [void]$html.AppendLine('    <p class="hash"><strong>SHA-256:</strong> ' + (ConvertTo-HtmlText $sha) + '</p>')
+            }
+            [void]$html.AppendLine('    <p class="status ' + $statusClass + '">' + (ConvertTo-HtmlText $statusText) + '</p>')
+            [void]$html.AppendLine('  </article>')
+        }
+    }
+
+    [void]$html.AppendLine('')
+    [void]$html.AppendLine('  <h2>About this report</h2>')
+    [void]$html.AppendLine('  <div class="about">')
+    [void]$html.AppendLine('    <p>Generated locally by MrBeast Discord Scam Remover ' + (ConvertTo-HtmlText $version) + ' by Pace1337. Nothing was uploaded. This page makes no network requests and runs no scripts.</p>')
+    [void]$html.AppendLine('    <p>It sits next to <code>manifest.csv</code>, <code>README.txt</code> and <code>report.json</code>. <code>report.json</code> carries the same data for scripts.</p>')
+    [void]$html.AppendLine('    <p>To undo the cleanup, run the tool again and answer yes to "Put those files back before scanning?". Files ending in <code>.quarantine</code> cannot run from that folder.</p>')
+    [void]$html.AppendLine('  </div>')
+    [void]$html.AppendLine('')
+    [void]$html.AppendLine('  <footer>MrBeast Discord Scam Remover ' + (ConvertTo-HtmlText $version) + ' &middot; MIT license &middot; Pace1337</footer>')
+    [void]$html.AppendLine('</main>')
+    [void]$html.AppendLine('</body>')
+    [void]$html.AppendLine('</html>')
+
+    return $html.ToString()
+}
+
 function Write-Report {
     if ($script:Actions.Count -eq 0) { return }
 
     Ensure-Quarantine
-    $Path = Join-Path $script:QuarantineDir 'report.json'
+    $jsonPath = Join-Path $script:QuarantineDir 'report.json'
+    $htmlPath = Join-Path $script:QuarantineDir 'report.html'
 
     # Built explicitly: Select-Object on a generic list throws a type error in
     # Windows PowerShell 5.1 once the objects carry a hashtable property.
@@ -2014,13 +2345,23 @@ function Write-Report {
     $report['findings']  = $findingRows
     $report['actions']   = $actionRows
 
+    Write-Host ''
+    $encoding = New-Object Text.UTF8Encoding($false)
+
     try {
         $json = ConvertTo-Json -InputObject $report -Depth 6
-        [IO.File]::WriteAllText($Path, $json, (New-Object Text.UTF8Encoding($false)))
-        Write-Host ''
-        Write-InfoLine ('Report: ' + $Path)
+        [IO.File]::WriteAllText($jsonPath, $json, $encoding)
+        Write-InfoLine ('Data:   ' + $jsonPath)
     } catch {
-        Write-InfoLine ('Could not write the report: ' + $_.Exception.Message) 'Red'
+        Write-InfoLine ('Could not write report.json: ' + $_.Exception.Message) 'Red'
+    }
+
+    try {
+        $markup = New-ReportHtml -Report $report
+        [IO.File]::WriteAllText($htmlPath, $markup, $encoding)
+        Write-InfoLine ('Report: ' + $htmlPath) 'Green'
+    } catch {
+        Write-InfoLine ('Could not write report.html: ' + $_.Exception.Message) 'Red'
     }
 }
 

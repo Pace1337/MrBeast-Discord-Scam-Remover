@@ -72,7 +72,7 @@
   <section>
     <h2>How it works</h2>
     <pre>  +--------------------------------------------------------------------+
-  |  MrBeast Discord Scam Remover 2.1.2                                |
+  |  MrBeast Discord Scam Remover 2.2.0                                |
   |  MrBeast scam malware and AdobeARM implant: find and remove        |
   +--------------------------------------------------------------------+
 
@@ -85,12 +85,13 @@
 
   Move these to quarantine now? [Y/n]
   Quarantine folder: C:\Users\you\MrBeastScam_Quarantine\20261214-153000
+  Report: C:\Users\you\MrBeastScam_Quarantine\20261214-153000\report.html
   Delete this quarantine folder for good? [y/N]</pre>
     <ol class="steps">
       <li>Extract the zip and double-click <code>MrBeast-Discord-Scam-Remover.cmd</code>.</li>
       <li>Read the findings, with the full path of every file.</li>
-      <li>Answer <code>Y</code> to quarantine them. The folder opens so you can read the list.</li>
-      <li>Answer <code>y</code> to delete the folder for good, or press Enter to keep it. If you keep it, the next run offers to put the files back.</li>
+      <li>Answer <code>Y</code> to quarantine them. The folder opens with <code>report.html</code>, <code>README.txt</code> and <code>manifest.csv</code>.</li>
+      <li>Open <code>report.html</code> in a browser for the readable summary. Then answer <code>y</code> to delete the folder for good, or press Enter to keep it. If you keep it, the next run offers to put the files back.</li>
     </ol>
   </section>
 
@@ -98,6 +99,7 @@
     <h2>Safety</h2>
     <p><strong>Scan first.</strong> The scan reads and prints. It writes nothing until you answer the quarantine question.</p>
     <p><strong>Quarantine, not delete.</strong> Files move to <code>%USERPROFILE%\MrBeastScam_Quarantine\&lt;run&gt;</code> with a <code>.quarantine</code> extension. Registry keys are exported to <code>.reg</code>, scheduled tasks to XML, and a manifest records every original path.</p>
+    <p><strong>Readable report.</strong> Every quarantine writes <code>report.html</code>, a self-contained page with the summary, actions, findings and hashes. It opens offline, runs no scripts and loads nothing remote. <code>report.json</code> has the same data for scripts.</p>
     <p><strong>You decide twice.</strong> The folder opens for inspection. Only then does the tool ask whether to delete it. The default is no.</p>
     <p><strong>Undo without flags.</strong> If you keep the quarantine, the next run offers to restore it before scanning. There is no switch to remember.</p>
     <p><strong>No network.</strong> The tool makes no outbound connection and never executes a sample.</p>
@@ -161,7 +163,7 @@
       "name": "MrBeast Discord Scam Remover",
       "operatingSystem": "Windows 10, Windows 11",
       "applicationCategory": "SecurityApplication",
-      "description": "Finds and removes the MrBeast Discord scam malware, the fake AdobeARM implant and its Startup persistence on Windows, with quarantine for inspection and no command-line switches.",
+      "description": "Finds and removes the MrBeast Discord scam malware, the fake AdobeARM implant and its Startup persistence on Windows, with quarantine for inspection, a readable HTML report and no command-line switches.",
       "url": "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/",
       "downloadUrl": "https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/releases/latest",
       "codeRepository": "https://github.com/Pace1337/MrBeast-Discord-Scam-Remover",

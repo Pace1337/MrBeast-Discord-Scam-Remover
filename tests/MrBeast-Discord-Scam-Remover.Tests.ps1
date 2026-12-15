@@ -207,6 +207,122 @@ Describe 'Quarantine and restore' {
 
         Test-Path -LiteralPath $script:QuarantineDir | Should -BeFalse
     }
+
+    It 'writes an HTML report next to the JSON report' {
+        $original = 'C:\Users\Test\AppData\Local\Temp\S836.ps1'
+        $backup   = Join-Path $script:QuarantineDir 'S836.ps1.quarantine'
+
+        $script:Findings.Add([pscustomobject]@{
+            Rule        = 'LOADER-SCRIPT'
+            Severity    = 'High'
+            Category    = 'File'
+            Title       = 'MrBeast scam loader script'
+            Target      = $original
+            Detail      = '568 KB - loader filename pattern'
+            Evidence    = ''
+            Sha256      = 'BF90FD5B423AF3520413B5D6683839D98445535D15045E9C8966C858B8060B12'
+            Removable   = $true
+            Action      = 'Quarantine'
+            ActionLabel = 'move to quarantine'
+            Data        = @{}
+        })
+        $script:Findings.Add([pscustomobject]@{
+            Rule        = 'PREFETCH'
+            Severity    = 'Low'
+            Category    = 'Trace'
+            Title       = 'Prefetch entry shows the payload ran'
+            Target      = 'C:\Windows\Prefetch\S836.ps1-1234.pf'
+            Detail      = 'created 2026-12-14 12:00:00'
+            Evidence    = ''
+            Sha256      = ''
+            Removable   = $false
+            Action      = 'None'
+            ActionLabel = ''
+            Data        = @{}
+        })
+        $script:Actions.Add([pscustomobject]@{
+            Time     = '2026-12-14T12:00:00'
+            Rule     = 'LOADER-SCRIPT'
+            Severity = 'High'
+            Kind     = 'File'
+            Original = $original
+            Backup   = $backup
+            Sha256   = 'BF90FD5B423AF3520413B5D6683839D98445535D15045E9C8966C858B8060B12'
+            Result   = 'quarantined'
+            Note     = 'stopped process: powershell'
+        })
+
+        Write-Report
+
+        $jsonPath = Join-Path $script:QuarantineDir 'report.json'
+        $htmlPath = Join-Path $script:QuarantineDir 'report.html'
+        Test-Path -LiteralPath $jsonPath | Should -BeTrue
+        Test-Path -LiteralPath $htmlPath | Should -BeTrue
+
+        $json = Get-Content -LiteralPath $jsonPath -Raw | ConvertFrom-Json
+        $json.findings.Count | Should -Be 2
+        $json.actions.Count | Should -Be 1
+
+        $html = Get-Content -LiteralPath $htmlPath -Raw
+        $html | Should -Match '<!DOCTYPE html>'
+        $html | Should -Match 'Quarantine report'
+        $html | Should -Match 'MrBeast scam loader script'
+        $html | Should -Match 'S836\.ps1\.quarantine'
+        $html | Should -Match 'Moved to quarantine\.'
+        $html | Should -Match 'Execution evidence, left in place\.'
+        $html | Should -Match 'Content-Security-Policy'
+        $html | Should -Not -Match '<script'
+        $html | Should -Not -Match 'https?://'
+    }
+
+    It 'escapes untrusted text inside the HTML report' {
+        $script:Findings.Add([pscustomobject]@{
+            Rule        = 'RUN-VALUE'
+            Severity    = 'High'
+            Category    = 'Registry'
+            Title       = 'Autorun <script>alert("x")</script>'
+            Target      = 'HKCU:\Run :: <img src=x onerror=alert(1)> & more'
+            Detail      = '<b>not bold</b>'
+            Evidence    = '<svg onload=alert(2)>'
+            Sha256      = ''
+            Removable   = $true
+            Action      = 'RemoveValue'
+            ActionLabel = 'export and remove the value'
+            Data        = @{}
+        })
+        $script:Actions.Add([pscustomobject]@{
+            Time     = '2026-12-14T12:00:00'
+            Rule     = 'RUN-VALUE'
+            Severity = 'High'
+            Kind     = 'RegistryValue'
+            Original = 'HKCU:\Run :: <img src=x onerror=alert(1)> & more'
+            Backup   = ''
+            Sha256   = ''
+            Result   = 'failed'
+            Note     = 'Access denied for <HKCU\Run> & "locked"'
+        })
+
+        Write-Report
+
+        $html = Get-Content -LiteralPath (Join-Path $script:QuarantineDir 'report.html') -Raw
+        $html | Should -Not -Match '<script>alert'
+        $html | Should -Not -Match '<img src=x'
+        $html | Should -Not -Match '<b>not bold</b>'
+        $html | Should -Not -Match '<svg onload'
+        $html | Should -Match '&lt;script&gt;alert\(&quot;x&quot;\)&lt;/script&gt;'
+        $html | Should -Match '&lt;img src=x onerror=alert\(1\)&gt; &amp; more'
+        $html | Should -Match 'Access denied for &lt;HKCU\\Run&gt; &amp; &quot;locked&quot;'
+        $html | Should -Match 'Could not be handled\.'
+    }
+
+    It 'points to the HTML report in the quarantine README' {
+        Ensure-Quarantine
+        Write-QuarantineReadme
+
+        $text = Get-Content -LiteralPath (Join-Path $script:QuarantineDir 'README.txt') -Raw
+        $text | Should -Match 'report\.html'
+        $text | Should -Match 'report\.json'
+    }
 }
 
 Describe 'Launcher' {

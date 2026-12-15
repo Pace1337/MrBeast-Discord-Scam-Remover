@@ -47,7 +47,9 @@ jobs:
 
             The tool scans, shows what it found and where, moves the bad files into
             a quarantine folder, and opens that folder so you can read the list.
-            Then it asks whether to delete the folder. The default is no.
+            Every quarantine includes report.html, a readable offline report, plus
+            report.json and manifest.csv. Then it asks whether to delete the folder.
+            The default is no.
 
             There are no switches. If you keep the quarantine, the next run offers
             to put the files back before scanning.

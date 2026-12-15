@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here. Maintained by [Pace1337](https://github.com/Pace1337).
 
+## 2.2.0 - 2026-12-15
+
+- Every quarantine now writes `report.html` next to `report.json`: a readable browser report with the verdict, summary counts, what was moved or removed, every finding, hashes and backup file names.
+- The HTML report is self-contained. It opens offline, runs no scripts, loads no remote resources, and escapes scanned paths and notes before displaying them.
+- The quarantine `README.txt` now points to `report.html` and `report.json`.
+
 ## 2.1.2 - 2026-12-14
 
 - Removed the README banner image and its social-card metadata. The repository no longer carries a PNG.

@@ -5,7 +5,7 @@
 #
 # CI passes the version from the tag. Locally, the default is fine.
 param(
-    [string]$Version = '2.1.2'
+    [string]$Version = '2.2.0'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -28,7 +28,7 @@ Copy-Item -LiteralPath (Join-Path $root 'src\MrBeast-Discord-Scam-Remover.ps1') 
 Copy-Item -LiteralPath (Join-Path $root 'docs\MRBEAST-DISCORD-SCAM-REMOVAL.md') -Destination (Join-Path $stage 'MRBEAST-DISCORD-SCAM-REMOVAL.md')
 
 $readme = @'
-MrBeast Discord Scam Remover 2.1.2
+MrBeast Discord Scam Remover 2.2.0
 by Pace1337
 
 Double-click MrBeast-Discord-Scam-Remover.cmd.
@@ -38,9 +38,10 @@ what it found, and moves the bad files into:
 
     %USERPROFILE%\MrBeastScam_Quarantine
 
-It opens that folder so you can read the list. Then it asks whether to delete
-the folder for good. The default is no. If you keep it, running the tool again
-will offer to put the files back.
+It opens that folder so you can read report.html in a browser, or the list in
+README.txt and manifest.csv. Then it asks whether to delete the folder for
+good. The default is no. If you keep it, running the tool again will offer to
+put the files back.
 
 There are no switches to remember.
 

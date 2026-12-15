@@ -78,7 +78,7 @@ The check is deliberately simple: it measures the ratio of letters and spaces in
 
 If you have a sample that is not detected:
 
-1. Run the tool normally. The deep sweep is part of every scan now, and the JSON report is written to the quarantine folder as `report.json`.
+1. Run the tool normally. The deep sweep is part of every scan now. The readable report is `report.html` in the quarantine folder, and the JSON report is written next to it as `report.json`.
 2. Open an issue with the SHA-256, the size, the path and the JSON report.
 3. Do not attach the executable.
 

@@ -4,7 +4,7 @@ The short version: check for the fake giveaway malware, quarantine it, look at w
 
 ## 1. Get the tool
 
-Download the latest `MrBeast-Discord-Scam-Remover-2.1.2.zip` from the Releases page and extract it. Inside the folder you get four files; two of them are the tool.
+Download the latest `MrBeast-Discord-Scam-Remover-2.2.0.zip` from the Releases page and extract it. Inside the folder you get four files; two of them are the tool.
 
 ## 2. Unblock it, if Windows asks
 
@@ -36,7 +36,7 @@ Press Enter to accept, or type `n` to stop. If you accept, the files move to:
 %USERPROFILE%\MrBeastScam_Quarantine\<date-time>
 ```
 
-The folder opens. Read `README.txt` and `manifest.csv`. The files keep a `.quarantine` extension, so Windows will not run them even if you double-click. Registry keys and scheduled tasks are exported next to them.
+The folder opens. Open `report.html` in a browser for the readable summary: what was found, what was moved, and the backup name for each item. `README.txt` and `manifest.csv` are there too. The files keep a `.quarantine` extension, so Windows will not run them even if you double-click. Registry keys and scheduled tasks are exported next to them.
 
 Nothing has been deleted yet.
 
@@ -75,7 +75,7 @@ Removing the file does not close the session the attacker already has. Revoking 
 
 - To undo a quarantine you kept, run the tool again and answer `y` to "Put those files back before scanning?"
 - The scan itself never changes anything. You can close the window before answering the first question.
-- The JSON report is `report.json` inside the quarantine folder.
+- The readable report is `report.html` inside the quarantine folder. It opens offline and runs no scripts. `report.json` carries the same data for scripts.
 - The firewall rules are named `MrBeastScamRemover - C2 block <ip>`. Remove them in Windows Firewall if you want.
 - To inspect a `.quarantine` file, right-click it, choose **Open with**, then **Notepad**. Do not rename it back and run it.
 

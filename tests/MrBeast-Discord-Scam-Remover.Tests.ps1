@@ -398,6 +398,7 @@ Describe 'Repository files' {
         $releaseWorkflow = Get-Content -LiteralPath (Join-Path $root '.github\workflows\release.yml') -Raw
         $releaseWorkflow | Should -Match 'CHANGELOG\.md'
         $releaseWorkflow | Should -Match 'body_path: \$\{\{ runner\.temp \}\}/release-notes\.md'
+        $releaseWorkflow | Should -Not -Match 'generate_release_notes'
     }
 }
 

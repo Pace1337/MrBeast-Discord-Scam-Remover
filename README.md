@@ -258,6 +258,8 @@ docs/MRBEAST-DISCORD-SCAM-REMOVAL.md   five-minute guide
 docs/index.html                        project page
 docs/remove-mrbeast-discord-scam.html  removal guide for search engines
 docs/adobearm-s836-removal.html        AdobeARM, S836.ps1, curandle.txt explained
+docs/mrbeast-discord-scam-analysis.html  full chain analysis for search engines
+docs/mrbeast-discord-scam-variants.html  variants and detection limits for search engines
 docs/llms.txt                          short summary for AI crawlers
 iocs/mrbeast-discord-scam-iocs.json    machine-readable indicators
 tests/                                  Pester tests

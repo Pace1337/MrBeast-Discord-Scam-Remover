@@ -19,8 +19,8 @@
 - [Home and download](https://pace1337.github.io/MrBeast-Discord-Scam-Remover/): overview, safety model, FAQ
 - [Removal guide](https://pace1337.github.io/MrBeast-Discord-Scam-Remover/remove-mrbeast-discord-scam.html): step-by-step cleanup and post-infection checklist
 - [AdobeARM.exe, S836.ps1 and curandle.txt](https://pace1337.github.io/MrBeast-Discord-Scam-Remover/adobearm-s836-removal.html): what the three filenames are and which paths are legitimate
-- [Full analysis with hashes](https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/blob/main/docs/MRBEAST-DISCORD-SCAM-ANALYSIS.md)
-- [Variants and detection limits](https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/blob/main/docs/MRBEAST-DISCORD-SCAM-VARIANTS.md)
+- [Full chain analysis](https://pace1337.github.io/MrBeast-Discord-Scam-Remover/mrbeast-discord-scam-analysis.html): timeline, loader, implant, persistence, hashes and indicators of compromise
+- [Variants and detection limits](https://pace1337.github.io/MrBeast-Discord-Scam-Remover/mrbeast-discord-scam-variants.html): what changes between variants, detection layers and what is not detected
 
 ## Download
 

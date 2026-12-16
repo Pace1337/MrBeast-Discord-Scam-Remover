@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MrBeast Discord Scam Variants and Detection Limits | Pace1337</title>
+<meta name="description" content="What changes between MrBeast Discord scam variants, how the remover scores loaders, payloads, metadata and Startup persistence, and what it does not detect.">
+<meta name="robots" content="index, follow">
+<meta name="author" content="Pace1337">
+<link rel="canonical" href="https://pace1337.github.io/MrBeast-Discord-Scam-Remover/mrbeast-discord-scam-variants.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="MrBeast Discord Scam Variants and Detection Limits">
+<meta property="og:description" content="The kit is rebuilt per victim. This page explains what is matched, why, and where the limits are.">
+<meta property="og:url" content="https://pace1337.github.io/MrBeast-Discord-Scam-Remover/mrbeast-discord-scam-variants.html">
+<meta property="og:site_name" content="MrBeast Discord Scam Remover">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="MrBeast Discord Scam Variants and Detection">
+<meta name="twitter:description" content="What changes between variants, the detection layers, and what the remover does not catch.">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+
+<header>
+  <div class="wrap brand">
+    <span class="dot" aria-hidden="true"></span>
+    <span><a href="index.html" style="color:inherit">MrBeast Discord Scam Remover</a></span>
+    <span class="tag">Windows 10/11 · free · by Pace1337</span>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <p class="breadcrumb"><a href="index.html">Home</a> / Variants and detection</p>
+  <p class="eyebrow">MrBeast giveaway malware · detection notes</p>
+  <h1>MrBeast Discord scam variants and what the remover detects</h1>
+
+  <p class="lead">
+    The MrBeast Discord scam kit was rebuilt and recompiled per victim. The next
+    person gets a different filename, a different payload size, a different AES
+    key and different addresses. A removal tool that only checks four hashes
+    would help four people.
+  </p>
+
+  <div class="actions">
+    <a class="btn btn-primary" href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/releases/latest">Download the remover</a>
+    <a class="btn btn-ghost" href="remove-mrbeast-discord-scam.html">Step-by-step removal guide</a>
+  </div>
+  <p class="meta">By <a href="https://github.com/Pace1337">Pace1337</a> · Published <time datetime="2026-12-14">December 14, 2026</time> · Updated <time datetime="2026-12-16">December 16, 2026</time> · Detection notes</p>
+
+  <section>
+    <h2>What changes between variants</h2>
+    <div class="table-scroll">
+      <table class="table">
+        <thead>
+          <tr><th>Element</th><th>Reference sample</th><th>What a variant does</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Loader name</td><td><code>S836.ps1</code></td><td><code>Z696.ps1</code>, <code>K441.ps1</code>, any <code>[A-Z]\d{3}.ps1</code></td></tr>
+          <tr><td>Loader size</td><td>581,335 bytes</td><td>Anything from 200 KB to 1 MB</td></tr>
+          <tr><td>Loader encoding</td><td>20-word dictionary</td><td>Different dictionary, base64, gzip, char codes</td></tr>
+          <tr><td>Payload name</td><td><code>PP3mLuDaPc1Twq0meZs0FZ7RTP.exe</code></td><td>Random</td></tr>
+          <tr><td>Payload size</td><td>5,938,176 bytes</td><td>Recompiled, different size</td></tr>
+          <tr><td>Persistence folder</td><td><code>%APPDATA%\Adobe\ARM</code></td><td>Any folder in the user profile</td></tr>
+          <tr><td>Launcher name</td><td><code>AdobeARM.vbs</code></td><td>Random or themed</td></tr>
+          <tr><td>C2</td><td><code>85.234.100.31</code>, <code>68.164.4.84</code>, <code>81.127.234.248</code></td><td>New addresses</td></tr>
+          <tr><td>Execution policy bypass</td><td><code>-w h -nop -ep bypass</code></td><td>Same flags, different order</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      What does not change is the shape: a script that builds a second stage at
+      runtime, a script host that launches a script, and an executable sitting
+      in a user-writable folder.
+    </p>
+  </section>
+
+  <section>
+    <h2>Detection layers</h2>
+    <p>The scanner does not depend on any single layer.</p>
+    <div class="table-scroll">
+      <table class="table">
+        <thead>
+          <tr><th>Layer</th><th>What it looks for</th><th>Weight</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Known hash</td><td>The four samples from the analysis</td><td>Absolute</td></tr>
+          <tr><td>Exact size</td><td>5,938,176 bytes, 581,335 bytes</td><td>High</td></tr>
+          <tr><td>Filename</td><td><code>[A-Z]\d{3}\.ps1</code> in a temp folder</td><td>Strong</td></tr>
+          <tr><td>Script content</td><td><code>ScriptBlock::Create</code>, <code>VirtualAlloc</code> + <code>CreateThread</code>, <code>DownloadData</code>, <code>AesManaged</code> + <code>FromBase64String</code>, <code>GetConsoleWindow</code> + <code>ShowWindow</code>, <code>TR1991</code></td><td>Strong</td></tr>
+          <tr><td>Obfuscation profile</td><td>A <code>.ps1</code> over 200 KB where more than 90% of the first 64 KB is letters and spaces</td><td>Strong</td></tr>
+          <tr><td>Forged metadata</td><td><code>CompanyName: Google LLC</code> with <code>OriginalFilename: cleanmgr.exe</code> on an unsigned file</td><td>High</td></tr>
+          <tr><td>Location</td><td><code>AdobeARM.*</code> outside <code>Program Files</code></td><td>High</td></tr>
+          <tr><td>Persistence shape</td><td>A Startup shortcut or Run value that starts a script host, or a <code>VBS</code> that starts an executable from its own folder</td><td>High</td></tr>
+          <tr><td>Command line</td><td>Hidden PowerShell, encoded commands, <code>-enc</code>, <code>mshta</code> with a URL, <code>rundll32 javascript:</code>, <code>regsvr32 /i:http</code></td><td>Scored</td></tr>
+          <tr><td>Network</td><td>Live connections to the known addresses, hosts file entries</td><td>Reported</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      Scores are added. A script needs at least one strong indicator and a total
+      of 6 in a temp folder, or 9 in a profile folder, before it is treated as
+      malicious. Desktop and Downloads never auto-remove anything that is not a
+      known hash: those are the folders where people keep their own tools.
+    </p>
+  </section>
+
+  <section>
+    <h2>Persistence forms covered</h2>
+    <ul>
+      <li>Startup folder, per user and per machine</li>
+      <li><code>Run</code>, <code>RunOnce</code>, 32-bit and 64-bit views, <code>Policies\Explorer\Run</code></li>
+      <li>Scheduled tasks, including disabled ones</li>
+      <li>WMI <code>CommandLineEventConsumer</code> and <code>ActiveScriptEventConsumer</code></li>
+      <li>COM hijack in <code>HKCU\Software\Classes\CLSID</code>, <code>InprocServer32</code> and <code>LocalServer32</code></li>
+      <li><code>AppInit_DLLs</code></li>
+      <li><code>Winlogon\Shell</code>, <code>Winlogon\Userinit</code></li>
+      <li><code>Image File Execution Options\*\Debugger</code></li>
+      <li><code>SilentProcessExit\*\MonitorProcess</code></li>
+      <li>A redirected Startup folder in <code>User Shell Folders</code></li>
+      <li>Services, reported for manual review</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>The obfuscation heuristic</h2>
+    <p>
+      The reference loader stores the real script as pairs of English words.
+      The file looks like prose:
+    </p>
+    <pre>alpha beta gamma delta alpha omega ...</pre>
+    <p>
+      Normal PowerShell is full of braces, brackets, semicolons, dollar signs
+      and digits. A file where almost every character is a letter or a space,
+      and which is several hundred kilobytes long, is not a normal script.
+    </p>
+    <p>
+      The check is deliberately simple: it measures the ratio of letters and
+      spaces in the first 64 KB. Above 0.90, with a file over 200 KB, the file
+      is flagged. It does not need to know the dictionary.
+    </p>
+  </section>
+
+  <section>
+    <h2>What is not detected</h2>
+    <ul>
+      <li><strong>A new persistence mechanism</strong> that is not in the list above.</li>
+      <li><strong>A signed binary</strong> planted in a user folder. The signature check would pass; the location check only fires for <code>AdobeARM</code> and for the Startup folder.</li>
+      <li><strong>A payload recompiled with a new size</strong>, no forged metadata and no known hash. The persistence and loader checks still apply, but the executable alone would not be flagged.</li>
+      <li><strong>A service</strong> installed by the variant. It is reported, not removed.</li>
+      <li><strong>Fileless stages.</strong> The <code>.bba</code> shellcode never touches the disk. There is no file to find. It lives in the memory of the PowerShell process and disappears when that process ends.</li>
+      <li><strong>Data theft.</strong> The tool can tell you what ran. It cannot tell you what was sent.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Adding a variant</h2>
+    <p>If you have a sample that is not detected:</p>
+    <ol class="steps">
+      <li>Run the tool normally. The deep sweep is part of every scan. The readable report is <code>report.html</code> in the quarantine folder, and the JSON report is written next to it as <code>report.json</code>.</li>
+      <li>Open an <a href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/issues">issue</a> with the SHA-256, the size, the path and the JSON report.</li>
+      <li>Do not attach the executable.</li>
+    </ol>
+    <p>
+      A new hash is added to <code>$script:KnownHashes</code> in
+      <code>src/MrBeast-Discord-Scam-Remover.ps1</code>. A new persistence
+      location gets its own check function and a test.
+    </p>
+  </section>
+
+  <section>
+    <h2>Reporting a false positive</h2>
+    <p>
+      More useful than a new detection. Open an
+      <a href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/issues">issue</a>
+      with the path, the tool output and why you believe the file is
+      legitimate. The thresholds are tuned to avoid touching development tools,
+      per-user installs under <code>%LOCALAPPDATA%\Programs</code> and signed
+      software, but no heuristic is perfect.
+    </p>
+  </section>
+
+  <section>
+    <h2>Keep reading</h2>
+    <p>
+      <a href="remove-mrbeast-discord-scam.html">How to remove the MrBeast Discord scam malware</a> ·
+      <a href="adobearm-s836-removal.html">AdobeARM.exe, S836.ps1 and curandle.txt explained</a> ·
+      <a href="mrbeast-discord-scam-analysis.html">Full chain analysis with hashes</a> ·
+      <a href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/releases/latest">Download the latest release</a>
+    </p>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>MrBeast Discord Scam Remover · MIT license · 2026 · maintained by <a href="https://github.com/Pace1337">Pace1337</a></p>
+    <p>The tool targets one malware family. It is not an antivirus and it cannot clean other infections or restore stolen credentials.</p>
+  </div>
+</footer>
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Article",
+      "headline": "MrBeast Discord scam variants and what the remover detects",
+      "description": "What changes between MrBeast Discord scam variants, how the remover scores loaders, payloads, metadata and Startup persistence, and what it does not detect.",
+      "datePublished": "2026-12-14",
+      "dateModified": "2026-12-16",
+      "inLanguage": "en",
+      "mainEntityOfPage": "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/mrbeast-discord-scam-variants.html",
+      "author": { "@type": "Person", "name": "Pace1337", "url": "https://github.com/Pace1337" },
+      "publisher": { "@type": "Person", "name": "Pace1337", "url": "https://github.com/Pace1337" },
+      "about": ["MrBeast Discord scam variants", "malware detection", "PowerShell loader", "AdobeARM", "Startup persistence"]
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/" },
+        { "@type": "ListItem", "position": 2, "name": "Variants and detection", "item": "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/mrbeast-discord-scam-variants.html" }
+      ]
+    }
+  ]
+}
+</script>
+
+</body>
+</html>

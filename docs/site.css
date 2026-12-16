@@ -57,6 +57,7 @@ pre {
   background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px;
   padding: 16px; overflow-x: auto; font-size: 13.5px; line-height: 1.6; color: #cdd9e5;
 }
+.table-scroll { overflow-x: auto; }
 .table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14.5px; }
 .table th, .table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .table th { color: var(--accent-2); font-size: 13px; text-transform: uppercase; letter-spacing: .08em; }

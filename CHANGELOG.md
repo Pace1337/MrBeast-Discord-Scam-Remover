@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here. Maintained by [Pace1337](https://github.com/Pace1337).
 
+## 2.2.1 - 2026-12-16
+
+- Restore now verifies every quarantined file against the SHA-256 recorded in `manifest.csv`. A file that changed since quarantine is refused instead of copied back.
+- Restore also refuses a manifest entry whose backup path is outside the quarantine run folder.
+- Every quarantined file is hashed after the move, so the manifest and HTML report show the hash of the bytes actually stored.
+
 ## 2.2.0 - 2026-12-15
 
 - Every quarantine now writes `report.html` next to `report.json`: a readable browser report with the verdict, summary counts, what was moved or removed, every finding, hashes and backup file names.

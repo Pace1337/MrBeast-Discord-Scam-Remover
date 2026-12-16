@@ -83,12 +83,12 @@
   <section>
     <h2>Automatic removal, no command line</h2>
     <ol class="steps">
-      <li>Download <code>MrBeast-Discord-Scam-Remover-2.2.0.zip</code> from the Releases page and extract it. The archive opens as one folder.</li>
+      <li>Download <code>MrBeast-Discord-Scam-Remover-2.2.1.zip</code> from the Releases page and extract it. The archive opens as one folder.</li>
       <li>Double-click <code>MrBeast-Discord-Scam-Remover.cmd</code>. Let Windows ask for administrator rights. If you refuse, it still scans and skips the checks that need elevation.</li>
       <li>Read the findings. <code>HIGH</code> is this family. <code>MEDIUM</code> matches the profile but not a known sample, so check the path. <code>LOW</code> and <code>INFO</code> are traces and context.</li>
       <li>Answer <code>y</code> to <code>Move these to quarantine now? [Y/n]</code>. The files move to <code>%USERPROFILE%\MrBeastScam_Quarantine\&lt;run&gt;</code> and the folder opens.</li>
       <li>Open <code>report.html</code> in a browser for the readable summary: what was found, what was moved, and each backup file. <code>README.txt</code> and <code>manifest.csv</code> are in the same folder. The files keep a <code>.quarantine</code> extension, so they cannot run from there.</li>
-      <li>Answer the second question, <code>Delete this quarantine folder for good? [y/N]</code>. The default is no. If you are not sure, press Enter and keep the folder. The next run offers to restore it.</li>
+      <li>Answer the second question, <code>Delete this quarantine folder for good? [y/N]</code>. The default is no. If you are not sure, press Enter and keep the folder. The next run offers to restore it after checking each file against the manifest.</li>
     </ol>
     <p>
       There are no flags to remember. The deep sweep is part of every scan. If a
@@ -205,7 +205,7 @@
       "headline": "How to remove the MrBeast Discord scam malware",
       "description": "Check the fake AdobeARM folder and Startup shortcut, quarantine the PowerShell loader, inspect the folder, then delete it.",
       "datePublished": "2026-12-14",
-      "dateModified": "2026-12-15",
+      "dateModified": "2026-12-16",
       "inLanguage": "en",
       "mainEntityOfPage": "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/remove-mrbeast-discord-scam.html",
       "author": { "@type": "Person", "name": "Pace1337", "url": "https://github.com/Pace1337" },

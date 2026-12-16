@@ -8,15 +8,15 @@ Double-click MrBeast-Discord-Scam-Remover.cmd. There are no switches to
 remember. It scans the machine, shows what it found, moves the bad files into
 a quarantine folder so you can look at them, and then asks whether to delete
 that folder for good. The folder gets report.html and report.json alongside
-the manifest.
+the manifest, and restore checks each file hash before putting it back.
 
-Version 2.2.0. MIT. Built by Pace1337.
+Version 2.2.1. MIT. Built by Pace1337.
 #>
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference    = 'SilentlyContinue'
 
-$script:Version = '2.2.0'
+$script:Version = '2.2.1'
 $script:RunId   = Get-Date -Format 'yyyyMMdd-HHmmss'
 
 $script:QuarantineRoot = Join-Path $env:USERPROFILE 'MrBeastScam_Quarantine'
@@ -1567,6 +1567,8 @@ function Invoke-Finding {
                 $backup = Move-FileToQuarantine -Path $path
                 $result.Kind = 'File'
                 $result.Backup = $backup
+                $storedHash = Get-FileSha256 $backup
+                if ($storedHash) { $result.Sha256 = $storedHash }
                 $result.Result = 'quarantined'
             }
 
@@ -1680,6 +1682,8 @@ function Write-QuarantineReadme {
     $lines.Add('')
     $lines.Add('To put everything back, run MrBeast-Discord-Scam-Remover.cmd again.')
     $lines.Add('It will see this folder and ask whether it should restore it.')
+    $lines.Add('Restore checks each file against the SHA-256 in manifest.csv and refuses')
+    $lines.Add('anything that changed since it was quarantined.')
     $lines.Add('')
     $lines.Add('If you are sure this is malware, answer yes when the tool asks to delete')
     $lines.Add('this folder. That is permanent.')
@@ -1727,6 +1731,9 @@ function Invoke-Restore {
     $ManifestPath = [IO.Path]::GetFullPath($ManifestPath)
     Write-Section ('Restoring ' + (Split-Path -Path $ManifestPath -Leaf))
 
+    $quarantineFolder = [IO.Path]::GetFullPath((Split-Path -Parent $ManifestPath)).TrimEnd('\')
+    $quarantinePrefix = $quarantineFolder + '\'
+
     $rows = @(Import-Csv -LiteralPath $ManifestPath)
     if ($rows.Count -eq 0) {
         Write-InfoLine 'The manifest is empty. Nothing to restore.' 'Yellow'
@@ -1741,6 +1748,19 @@ function Invoke-Restore {
             switch ($row.Kind) {
                 'File' {
                     if (-not $row.Backup -or -not (Test-Path -LiteralPath $row.Backup)) { throw 'backup missing' }
+
+                    $backupPath = [IO.Path]::GetFullPath($row.Backup)
+                    if (-not $backupPath.StartsWith($quarantinePrefix, [StringComparison]::OrdinalIgnoreCase)) {
+                        throw 'backup is outside this quarantine folder'
+                    }
+
+                    if ($row.Sha256) {
+                        $actualHash = Get-FileSha256 $backupPath
+                        if (-not $actualHash -or $actualHash -ne $row.Sha256) {
+                            throw 'quarantine file changed since it was quarantined'
+                        }
+                    }
+
                     if (Test-Path -LiteralPath $row.Original) { throw 'original path already exists' }
 
                     $parent = Split-Path -Parent $row.Original
@@ -1748,7 +1768,7 @@ function Invoke-Restore {
                         New-Item -ItemType Directory -Path $parent -Force | Out-Null
                     }
 
-                    Move-Item -LiteralPath $row.Backup -Destination $row.Original -Force -ErrorAction Stop
+                    Move-Item -LiteralPath $backupPath -Destination $row.Original -Force -ErrorAction Stop
                     Write-Host ('   [RESTORED] {0}' -f (Format-ShortPath $row.Original)) -ForegroundColor Green
                     $restored++
                 }

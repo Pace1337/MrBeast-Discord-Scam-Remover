@@ -9,6 +9,7 @@
 - Checks Run keys, scheduled tasks, WMI consumers, COM hijacks and other persistence locations
 - Moves findings to `%USERPROFILE%\MrBeastScam_Quarantine\<run>`, opens the folder, and asks y/N before permanently deleting it
 - Writes a readable, self-contained `report.html` (no scripts, no remote resources) plus `report.json` and `manifest.csv` in each quarantine folder
+- Hashes every quarantined file and verifies the hash before restoring it; refuses a changed backup or a path outside the run folder
 - Offers to restore the newest quarantine on the next run
 - Reports execution traces (Prefetch, BAM) without deleting them
 

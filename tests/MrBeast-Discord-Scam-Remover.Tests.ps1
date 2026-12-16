@@ -179,6 +179,7 @@ Describe 'Quarantine and restore' {
 
         New-Item -ItemType Directory -Path $script:QuarantineDir -Force | Out-Null
         Set-Content -LiteralPath $backup -Value 'hello'
+        $hash = (Get-FileHash -LiteralPath $backup -Algorithm SHA256).Hash
 
         [pscustomobject]@{
             Time     = '2026-12-14T12:00:00'
@@ -187,7 +188,7 @@ Describe 'Quarantine and restore' {
             Kind     = 'File'
             Original = $original
             Backup   = $backup
-            Sha256   = ''
+            Sha256   = $hash
             Result   = 'quarantined'
             Note     = ''
         } | Export-Csv -LiteralPath $manifest -NoTypeInformation -Encoding UTF8
@@ -197,6 +198,82 @@ Describe 'Quarantine and restore' {
         Test-Path -LiteralPath $original | Should -BeTrue
         Get-Content -LiteralPath $original -Raw | Should -Match 'hello'
         Test-Path -LiteralPath $script:QuarantineDir | Should -BeFalse
+    }
+
+    It 'refuses to restore a file that changed after quarantine' {
+        $original = Join-Path $TestDrive 'changed-target.txt'
+        $backup   = Join-Path $script:QuarantineDir 'changed-target.txt.quarantine'
+        $manifest = Join-Path $script:QuarantineDir 'manifest.csv'
+
+        New-Item -ItemType Directory -Path $script:QuarantineDir -Force | Out-Null
+        Set-Content -LiteralPath $backup -Value 'original content'
+        $hash = (Get-FileHash -LiteralPath $backup -Algorithm SHA256).Hash
+        Set-Content -LiteralPath $backup -Value 'tampered content'
+
+        [pscustomobject]@{
+            Time     = '2026-12-14T12:00:00'
+            Rule     = 'TEST'
+            Severity = 'High'
+            Kind     = 'File'
+            Original = $original
+            Backup   = $backup
+            Sha256   = $hash
+            Result   = 'quarantined'
+            Note     = ''
+        } | Export-Csv -LiteralPath $manifest -NoTypeInformation -Encoding UTF8
+
+        Invoke-Restore -ManifestPath $manifest
+
+        Test-Path -LiteralPath $original | Should -BeFalse
+        Test-Path -LiteralPath $backup | Should -BeTrue
+        Test-Path -LiteralPath $script:QuarantineDir | Should -BeTrue
+    }
+
+    It 'refuses a manifest backup outside the quarantine folder' {
+        $original = Join-Path $TestDrive 'outside-target.txt'
+        $outside  = Join-Path $TestDrive 'outside.quarantine'
+        $manifest = Join-Path $script:QuarantineDir 'manifest.csv'
+
+        New-Item -ItemType Directory -Path $script:QuarantineDir -Force | Out-Null
+        Set-Content -LiteralPath $outside -Value 'not part of the quarantine'
+
+        [pscustomobject]@{
+            Time     = '2026-12-14T12:00:00'
+            Rule     = 'TEST'
+            Severity = 'High'
+            Kind     = 'File'
+            Original = $original
+            Backup   = $outside
+            Sha256   = ''
+            Result   = 'quarantined'
+            Note     = ''
+        } | Export-Csv -LiteralPath $manifest -NoTypeInformation -Encoding UTF8
+
+        Invoke-Restore -ManifestPath $manifest
+
+        Test-Path -LiteralPath $original | Should -BeFalse
+        Test-Path -LiteralPath $outside | Should -BeTrue
+    }
+
+    It 'records the hash of every quarantined file' {
+        $file = Join-Path $TestDrive 'AdobeARM.lnk'
+        Set-Content -LiteralPath $file -Value 'shortcut stand-in'
+
+        $finding = [pscustomobject]@{
+            Rule     = 'TEST'
+            Severity = 'High'
+            Category = 'File'
+            Target   = $file
+            Sha256   = ''
+            Action   = 'Quarantine'
+            Data     = @{}
+        }
+
+        $result = Invoke-Finding -Finding $finding
+
+        $result.Result | Should -Be 'quarantined'
+        $result.Sha256.Length | Should -Be 64
+        (Get-FileHash -LiteralPath $result.Backup -Algorithm SHA256).Hash | Should -Be $result.Sha256
     }
 
     It 'deletes the run folder when asked' {

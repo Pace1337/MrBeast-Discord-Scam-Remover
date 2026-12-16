@@ -4,7 +4,7 @@ The short version: check for the fake giveaway malware, quarantine it, look at w
 
 ## 1. Get the tool
 
-Download the latest `MrBeast-Discord-Scam-Remover-2.2.0.zip` from the Releases page and extract it. Inside the folder you get four files; two of them are the tool.
+Download the latest `MrBeast-Discord-Scam-Remover-2.2.1.zip` from the Releases page and extract it. Inside the folder you get four files; two of them are the tool.
 
 ## 2. Unblock it, if Windows asks
 
@@ -48,7 +48,7 @@ When you come back to the window, it asks:
 Delete this quarantine folder for good? [y/N]
 ```
 
-The default is no. If you are sure this is the MrBeast scam, type `y`. If you are not sure, press Enter. The folder stays, and the next run offers to put the files back.
+The default is no. If you are sure this is the MrBeast scam, type `y`. If you are not sure, press Enter. The folder stays, and the next run offers to put the files back after checking each one against the SHA-256 in `manifest.csv`.
 
 If you delete it, there is no undo.
 
@@ -73,7 +73,7 @@ Removing the file does not close the session the attacker already has. Revoking 
 
 ## If something looks wrong
 
-- To undo a quarantine you kept, run the tool again and answer `y` to "Put those files back before scanning?"
+- To undo a quarantine you kept, run the tool again and answer `y` to "Put those files back before scanning?" It checks each file against the manifest first and refuses anything that changed.
 - The scan itself never changes anything. You can close the window before answering the first question.
 - The readable report is `report.html` inside the quarantine folder. It opens offline and runs no scripts. `report.json` carries the same data for scripts.
 - The firewall rules are named `MrBeastScamRemover - C2 block <ip>`. Remove them in Windows Firewall if you want.

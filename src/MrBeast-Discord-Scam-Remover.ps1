@@ -9,14 +9,16 @@ remember. It scans the machine, shows what it found, moves the bad files into
 a quarantine folder so you can look at them, and then asks whether to delete
 that folder for good. The folder gets report.html and report.json alongside
 the manifest, and restore checks each file hash before putting it back.
+After a quarantine it runs the removal checks again and records whether
+anything is still there.
 
-Version 2.2.1. MIT. Built by Pace1337.
+Version 2.3.0. MIT. Built by Pace1337.
 #>
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference    = 'SilentlyContinue'
 
-$script:Version = '2.2.1'
+$script:Version = '2.3.0'
 $script:RunId   = Get-Date -Format 'yyyyMMdd-HHmmss'
 
 $script:QuarantineRoot = Join-Path $env:USERPROFILE 'MrBeastScam_Quarantine'
@@ -43,6 +45,25 @@ $script:CheckBuffer = New-Object System.Collections.Generic.List[object]
 $script:SigCache   = @{}
 $script:Actions    = New-Object System.Collections.Generic.List[object]
 $script:Targets    = @{}
+
+# The post-quarantine verification pass runs the removal checks with console
+# output muted and keeps its own finding list, so the report and the original
+# findings are untouched.
+$script:SilentScan  = $false
+$script:Verification = $null
+$script:VerificationChecks = @(
+    'Test-LoaderFiles',
+    'Test-LauncherFiles',
+    'Test-PayloadFiles',
+    'Test-StartupFolders',
+    'Test-RunKeys',
+    'Test-ScheduledTasks',
+    'Test-Services',
+    'Test-WmiPersistence',
+    'Test-ComHijacks',
+    'Test-SystemTampering',
+    'Test-Network'
+)
 
 # Hashes from the sample I took apart. Variants change names, sizes and
 # addresses, so these are a shortcut, not the whole detection.
@@ -107,6 +128,8 @@ function Start-Check {
     $script:CheckBuffer.Clear()
     $script:CheckOpen = $true
 
+    if ($script:SilentScan) { return }
+
     $pad = 54 - $Name.Length
     if ($pad -lt 3) { $pad = 3 }
 
@@ -118,16 +141,18 @@ function Start-Check {
 function Stop-Check {
     if (-not $script:CheckOpen) { return }
 
-    if ($script:CheckCount -eq 0) {
-        Write-Host 'clean' -ForegroundColor DarkGreen
-    } else {
-        $label = 'finding'
-        if ($script:CheckCount -ne 1) { $label = 'findings' }
-        Write-Host ('{0} {1}' -f $script:CheckCount, $label) -ForegroundColor Yellow
-    }
+    if (-not $script:SilentScan) {
+        if ($script:CheckCount -eq 0) {
+            Write-Host 'clean' -ForegroundColor DarkGreen
+        } else {
+            $label = 'finding'
+            if ($script:CheckCount -ne 1) { $label = 'findings' }
+            Write-Host ('{0} {1}' -f $script:CheckCount, $label) -ForegroundColor Yellow
+        }
 
-    foreach ($finding in $script:CheckBuffer) {
-        Write-FindingBlock $finding
+        foreach ($finding in $script:CheckBuffer) {
+            Write-FindingBlock $finding
+        }
     }
 
     $script:CheckOpen = $false
@@ -165,6 +190,8 @@ function Format-Size {
 
 function Write-FindingBlock {
     param($Finding)
+
+    if ($script:SilentScan) { return }
 
     $color = switch ($Finding.Severity) {
         'High'   { 'Red' }
@@ -938,7 +965,7 @@ function Test-ScheduledTasks {
 
     $tasks = @()
     try { $tasks = @(Get-ScheduledTask -ErrorAction Stop) } catch {
-        Write-Host 'not available' -ForegroundColor DarkGray
+        if (-not $script:SilentScan) { Write-Host 'not available' -ForegroundColor DarkGray }
         $script:CheckOpen = $false
         return
     }
@@ -1676,6 +1703,7 @@ function Write-QuarantineReadme {
     $lines.Add('')
     $lines.Add('Open report.html in a browser for a readable summary of the scan and')
     $lines.Add('what was moved. report.json carries the same data for scripts.')
+    $lines.Add('The report also shows the verification result from after the quarantine.')
     $lines.Add('')
     $lines.Add('.reg files are registry backups. .xml files are scheduled task backups.')
     $lines.Add('.txt files hold WMI consumer details.')
@@ -1822,6 +1850,90 @@ function Invoke-Restore {
     }
 }
 
+function Invoke-CleanupVerification {
+    param([string[]]$Checks = @())
+
+    if (-not $Checks -or $Checks.Count -eq 0) {
+        $Checks = @($script:VerificationChecks)
+
+        # The deep sweep is the slow part. Repeat it only when it found
+        # something that was moved; the other checks cover the usual folders.
+        foreach ($finding in $script:Findings) {
+            if ($finding.Rule -eq 'DEEP-SWEEP' -and $finding.Removable) {
+                $Checks += 'Test-DeepSweep'
+                break
+            }
+        }
+    }
+
+    $savedFindings   = $script:Findings
+    $savedTargets    = $script:Targets
+    $savedBuffer     = $script:CheckBuffer
+    $savedCheckOpen  = $script:CheckOpen
+    $savedCheckName  = $script:CheckName
+    $savedCheckCount = $script:CheckCount
+    $savedSilent     = $script:SilentScan
+
+    $remaining = New-Object System.Collections.Generic.List[object]
+    $highCount = 0
+    $ran = 0
+    $errorText = ''
+
+    try {
+        $script:Findings    = New-Object System.Collections.Generic.List[object]
+        $script:Targets     = @{}
+        $script:CheckBuffer = New-Object System.Collections.Generic.List[object]
+        $script:CheckOpen   = $false
+        $script:SilentScan  = $true
+
+        foreach ($name in $Checks) {
+            $command = Get-Command -Name $name -CommandType Function -ErrorAction SilentlyContinue
+            if (-not $command) { continue }
+            try {
+                & $name
+                $ran++
+            } catch {
+                if (-not $errorText) { $errorText = 'check ' + $name + ': ' + $_.Exception.Message }
+            }
+        }
+
+        foreach ($finding in $script:Findings) {
+            if ($finding.Severity -eq 'High') { $highCount++ }
+            if (-not $finding.Removable) { continue }
+            $remaining.Add([pscustomobject]@{
+                Rule        = [string]$finding.Rule
+                Severity    = [string]$finding.Severity
+                Title       = [string]$finding.Title
+                Target      = [string]$finding.Target
+                Detail      = [string]$finding.Detail
+                ActionLabel = [string]$finding.ActionLabel
+            }) | Out-Null
+        }
+    } catch {
+        if (-not $errorText) { $errorText = $_.Exception.Message }
+    } finally {
+        $script:Findings    = $savedFindings
+        $script:Targets     = $savedTargets
+        $script:CheckBuffer = $savedBuffer
+        $script:CheckOpen   = $savedCheckOpen
+        $script:CheckName   = $savedCheckName
+        $script:CheckCount  = $savedCheckCount
+        $script:SilentScan  = $savedSilent
+    }
+
+    $completed = (($errorText -eq '') -and ($ran -gt 0))
+
+    return [pscustomobject]@{
+        Ran       = $completed
+        Checks    = $ran
+        CheckedAt = (Get-Date).ToString('s')
+        Clean     = ($completed -and ($remaining.Count -eq 0))
+        High      = $highCount
+        Remaining = $remaining
+        Error     = $errorText
+    }
+}
+
 function Invoke-Quarantine {
     $targets = @($script:Findings | Where-Object { $_.Removable })
     if ($targets.Count -eq 0) {
@@ -1881,6 +1993,29 @@ function Invoke-Quarantine {
                 Write-Host ('   [REMOVED]  {0}' -f (Format-ShortPath $fakeArm)) -ForegroundColor Green
             } catch { }
         }
+    }
+
+    $verification = Invoke-CleanupVerification
+    $script:Verification = $verification
+
+    Write-Section 'Verifying the cleanup'
+    if (-not $verification.Ran) {
+        Write-InfoLine 'The verification pass could not finish.' 'Yellow'
+        if ($verification.Error) { Write-Host ('   {0}' -f $verification.Error) -ForegroundColor DarkGray }
+        Write-InfoLine 'Reboot, then run the tool again to double-check the machine.' 'Gray'
+    } elseif ($verification.Clean) {
+        if ($verification.High -gt 0) {
+            Write-InfoLine ('Re-ran {0} removal checks: nothing that can be removed is left, but {1} high finding(s) still need manual review.' -f $verification.Checks, $verification.High) 'Yellow'
+        } else {
+            Write-InfoLine ('Re-ran {0} removal checks: nothing from this family remains.' -f $verification.Checks) 'Green'
+        }
+    } else {
+        Write-InfoLine ('Re-ran {0} removal checks: {1} item(s) are still present.' -f $verification.Checks, $verification.Remaining.Count) 'Red'
+        foreach ($item in $verification.Remaining) {
+            Write-Host ('   [STILL PRESENT] {0}' -f $item.Title) -ForegroundColor Red
+            Write-Host ('                    {0}' -f (Format-ShortPath $item.Target)) -ForegroundColor Gray
+        }
+        Write-InfoLine 'If a file was in use, reboot and run the tool again.' 'Gray'
     }
 
     Write-Manifest
@@ -2024,6 +2159,13 @@ function New-ReportHtml {
     $verdictClass = 'verdict'
     if ($failed -gt 0) { $verdictClass = 'verdict warn' }
 
+    $verification = $null
+    if ($Report -is [System.Collections.IDictionary]) {
+        if ($Report.Contains('verification')) { $verification = $Report['verification'] }
+    } elseif ($Report.PSObject.Properties['verification']) {
+        $verification = $Report.verification
+    }
+
     if ($total -eq 0) {
         $verdict = 'No findings were recorded for this run.'
     } elseif ($failed -gt 0) {
@@ -2131,6 +2273,8 @@ code { font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 12.5
 .status.review { color: var(--muted); }
 .hash { margin: 8px 0 0; color: var(--muted); overflow-wrap: anywhere; word-break: break-word; }
 .empty { margin: 0; padding: 14px 16px; color: var(--muted); }
+.verify-box { padding: 14px 16px; }
+.verify-box p { margin: 0; }
 .about { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; color: var(--muted); font-size: 13px; }
 .about p { margin: 0 0 8px; }
 .about p:last-child { margin-bottom: 0; }
@@ -2184,6 +2328,64 @@ footer { margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--line);
     [void]$html.AppendLine('    <p class="hint">Nothing in this report is deleted automatically. The cleanup prompt decides whether the quarantine folder stays or goes.</p>')
     [void]$html.AppendLine('  </div>')
     [void]$html.AppendLine('')
+
+    if ($verification) {
+        $vRan       = [bool]$verification.ran
+        $vClean     = [bool]$verification.clean
+        $vChecks    = [int]$verification.checks
+        $vHigh      = [int]$verification.high_remaining
+        $vError     = [string]$verification.error
+        $vRemaining = [object[]]$verification.remaining
+        $vCount     = 0
+        if ($vRemaining) { $vCount = $vRemaining.Count }
+
+        [void]$html.AppendLine('  <h2>Cleanup verification</h2>')
+        [void]$html.AppendLine('  <div class="panel">')
+        [void]$html.AppendLine('    <div class="verify-box">')
+        if (-not $vRan) {
+            $verifyMessage = 'The verification pass could not finish'
+            if ($vError) { $verifyMessage += ': ' + $vError }
+            $verifyMessage += '. Reboot, then run the tool again to double-check the machine.'
+            [void]$html.AppendLine('      <p><span class="pill bad">Not verified</span> ' + (ConvertTo-HtmlText $verifyMessage) + '</p>')
+        } elseif ($vClean) {
+            if ($vHigh -gt 0) {
+                $verifyMessage = 'Re-checked {0} removal checks after quarantine. Nothing that can be removed is left, but {1} high-severity finding(s) still need manual review.' -f $vChecks, $vHigh
+                [void]$html.AppendLine('      <p><span class="pill ok">Cleanup complete</span> ' + (ConvertTo-HtmlText $verifyMessage) + '</p>')
+            } else {
+                $verifyMessage = 'Re-checked {0} removal checks after quarantine. No high-severity finding remains.' -f $vChecks
+                [void]$html.AppendLine('      <p><span class="pill ok">Verified clean</span> ' + (ConvertTo-HtmlText $verifyMessage) + '</p>')
+            }
+        } else {
+            $verifyMessage = 'Re-checked {0} removal checks. {1} item(s) can still be removed. Reboot, then run the tool again.' -f $vChecks, $vCount
+            [void]$html.AppendLine('      <p><span class="pill bad">Still present</span> ' + (ConvertTo-HtmlText $verifyMessage) + '</p>')
+        }
+        [void]$html.AppendLine('    </div>')
+
+        if ($vRan -and (-not $vClean) -and $vCount -gt 0) {
+            [void]$html.AppendLine('    <div class="scroll">')
+            [void]$html.AppendLine('      <table>')
+            [void]$html.AppendLine('        <thead><tr><th>Finding</th><th>Location</th><th>Rule</th></tr></thead>')
+            [void]$html.AppendLine('        <tbody>')
+            foreach ($item in $vRemaining) {
+                $itemTitle = ConvertTo-HtmlText ([string]$item.title)
+                $itemDetail = [string]$item.detail
+                if ($itemDetail) {
+                    $itemTitle = $itemTitle + '<br><span class="muted">' + (ConvertTo-HtmlText $itemDetail) + '</span>'
+                }
+                [void]$html.AppendLine('          <tr>')
+                [void]$html.AppendLine('            <td>' + $itemTitle + '</td>')
+                [void]$html.AppendLine('            <td><code>' + (ConvertTo-HtmlText ([string]$item.target)) + '</code></td>')
+                [void]$html.AppendLine('            <td>' + (ConvertTo-HtmlText ([string]$item.rule)) + '</td>')
+                [void]$html.AppendLine('          </tr>')
+            }
+            [void]$html.AppendLine('        </tbody>')
+            [void]$html.AppendLine('      </table>')
+            [void]$html.AppendLine('    </div>')
+        }
+        [void]$html.AppendLine('  </div>')
+        [void]$html.AppendLine('')
+    }
+
     [void]$html.AppendLine('  <h2>What was moved or removed</h2>')
 
     if ($actions.Count -eq 0) {
@@ -2362,6 +2564,32 @@ function Write-Report {
     $report['host']      = $env:COMPUTERNAME
     $report['user']      = $env:USERNAME
     $report['admin']     = $script:IsAdmin
+
+    if ($script:Verification) {
+        $verification = $script:Verification
+        $remainingRows = New-Object System.Collections.Generic.List[object]
+        foreach ($item in $verification.Remaining) {
+            $row = [ordered]@{}
+            $row['rule']         = [string]$item.Rule
+            $row['severity']     = [string]$item.Severity
+            $row['title']        = [string]$item.Title
+            $row['target']       = [string]$item.Target
+            $row['detail']       = [string]$item.Detail
+            $row['action_label'] = [string]$item.ActionLabel
+            $remainingRows.Add($row)
+        }
+
+        $verificationRow = [ordered]@{}
+        $verificationRow['ran']            = [bool]$verification.Ran
+        $verificationRow['checks']         = [int]$verification.Checks
+        $verificationRow['clean']          = [bool]$verification.Clean
+        $verificationRow['high_remaining'] = [int]$verification.High
+        $verificationRow['checked_at']     = [string]$verification.CheckedAt
+        $verificationRow['error']          = [string]$verification.Error
+        $verificationRow['remaining']      = $remainingRows
+        $report['verification'] = $verificationRow
+    }
+
     $report['findings']  = $findingRows
     $report['actions']   = $actionRows
 
@@ -2424,6 +2652,7 @@ function Invoke-Main {
     Write-Host '  Scanning. Nothing changes until you answer the question at the end.' -ForegroundColor Gray
     Write-Host ''
 
+    $script:Verification = $null
     Test-LoaderFiles
     Test-LauncherFiles
     Test-PayloadFiles

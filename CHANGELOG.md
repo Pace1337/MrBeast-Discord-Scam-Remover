@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here. Maintained by [Pace1337](https://github.com/Pace1337).
 
+## 2.3.0 - 2026-12-16
+
+- Cleanup verification: after the quarantine step the tool re-runs its removal checks and reports whether anything it can remove is still present.
+- The result appears as a "Verifying the cleanup" section in the console, a "Cleanup verification" section in `report.html`, and a `verification` object in `report.json` with the checks that ran, the remaining items and any high-severity finding left for manual review.
+- If an item could not be moved, the verification names it and the report says so instead of claiming a clean result. The deep sweep is repeated only when it had found something to quarantine, so the ordinary verification pass stays fast.
+
 ## 2.2.1 - 2026-12-16
 
 - Restore now verifies every quarantined file against the SHA-256 recorded in `manifest.csv`. A file that changed since quarantine is refused instead of copied back.

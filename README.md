@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/actions/workflows/ci.yml)
 
-Someone sent you a MrBeast giveaway on Discord. You clicked, the page asked you to "verify you are human", and you pasted a command. This tool checks whether that command installed the **MrBeast Discord scam malware**. It shows you every file, shortcut and registry entry it can find, moves the bad ones to a quarantine folder so you can look at them, and only then asks whether to delete the folder.
+Someone sent you a MrBeast giveaway on Discord. You clicked, the page asked you to "verify you are human", and you pasted a command. This tool checks whether that command installed the **MrBeast Discord scam malware**. It shows you every file, shortcut and registry entry it can find, moves the bad ones to a quarantine folder so you can look at them, re-checks its removal rules, and only then asks whether to delete the folder.
 
 It is one PowerShell file and one `.cmd` you double-click. No installer, no account, no network connection, and no switches to remember. Built by [Pace1337](https://github.com/Pace1337).
 
@@ -10,7 +10,7 @@ It is one PowerShell file and one `.cmd` you double-click. No installer, no acco
 
 ```text
   +--------------------------------------------------------------------+
-  |  MrBeast Discord Scam Remover 2.2.1                                |
+  |  MrBeast Discord Scam Remover 2.3.0                                |
   |  MrBeast scam malware and AdobeARM implant: find and remove        |
   +--------------------------------------------------------------------+
 
@@ -34,6 +34,9 @@ It is one PowerShell file and one `.cmd` you double-click. No installer, no acco
 
   Move these to quarantine now? [Y/n]
   ...
+  Verifying the cleanup
+  ---------------------
+   Re-ran 11 removal checks: nothing from this family remains.
   Quarantine folder: C:\Users\you\MrBeastScam_Quarantine\20261214-153000
   Report: C:\Users\you\MrBeastScam_Quarantine\20261214-153000\report.html
   Delete this quarantine folder for good? [y/N]
@@ -78,11 +81,11 @@ So this is the tool I wanted at the start, plus the notes I took along the way. 
 
 You need Windows 10 or 11. PowerShell 5.1 is already installed on both.
 
-1. Open the [Releases](../../releases) page and download the latest `MrBeast-Discord-Scam-Remover-2.2.1.zip`.
-2. Extract the zip anywhere. Desktop is fine. The archive has one top-level folder, so WinRAR and Explorer both unpack everything inside `MrBeast-Discord-Scam-Remover-2.2.1`.
+1. Open the [Releases](../../releases) page and download the latest `MrBeast-Discord-Scam-Remover-2.3.0.zip`.
+2. Extract the zip anywhere. Desktop is fine. The archive has one top-level folder, so WinRAR and Explorer both unpack everything inside `MrBeast-Discord-Scam-Remover-2.3.0`.
 3. Double-click **`MrBeast-Discord-Scam-Remover.cmd`**.
 4. Let Windows ask for administrator rights. Scheduled tasks, services and WMI cannot be read without them. If you refuse, the tool still runs and skips those checks.
-5. Read the findings. When it asks, say yes to quarantine. The folder opens with `report.html`, a readable summary you can open in a browser, plus `README.txt` and `manifest.csv`. Then answer the delete question. The default is no.
+5. Read the findings. When it asks, say yes to quarantine. The tool moves the files, re-checks its removal rules and records whether anything is left, then opens the folder with `report.html`, a readable summary you can open in a browser, plus `README.txt` and `manifest.csv`. Then answer the delete question. The default is no.
 
 Windows will mark the zip as coming from the internet. If SmartScreen blocks it, click **More info**, then **Run anyway**. Or right-click the zip, **Properties**, tick **Unblock**, then extract.
 
@@ -157,6 +160,7 @@ If you want to know what the tool will do before it does it, read the findings. 
 - **Backups before removal.** Registry keys are exported to `.reg`, scheduled tasks to XML, WMI consumers to text.
 - **Manifest.** Every run writes `manifest.csv` with the original path, hash and result.
 - **Readable report.** Every quarantine also writes `report.html`, a self-contained page you can open offline: summary, actions, findings, hashes and backups. It runs no scripts and makes no network requests. `report.json` carries the same data for scripts.
+- **Verified cleanup.** After moving files and removing persistence entries, the tool re-runs its removal checks and records the result in the report. If something removable is still there, it names the item instead of claiming a clean result. The deep sweep is repeated only when it had found something, so the verification pass adds a few seconds.
 - **Verified restore.** Every quarantined file is hashed after it moves. Restore checks that hash, and refuses a backup that changed or lives outside the run folder.
 - **You decide.** After quarantine, the tool opens the folder and asks whether to delete it. The default answer is no. If you keep it, the next run offers to restore it.
 - **Narrow.** It removes only what it identifies. Your own tools, games and diagnostic scripts are left alone.
@@ -169,7 +173,7 @@ If you want to know what the tool will do before it does it, read the findings. 
 
 Removing the file does not log the attacker out.
 
-1. Reboot, then run the tool again. The high findings must be zero.
+1. Reboot, then run the tool again. The high findings must be zero. If the first run already verified the cleanup, the second run is your confirmation that nothing came back at logon.
 2. Change passwords from a different device. Email first, because it is the reset path for everything else.
 3. Discord: password, then 2FA, then Settings, Devices, Remove all. Check sent messages and warn your contacts.
 4. Steam, banking, exchanges, VPN: password and session revocation.
@@ -186,9 +190,10 @@ A password change does not end an open session. Revoking the sessions is the ste
 - It does not restore stolen credentials.
 - It cannot remove a file that is running. Reboot and run it again.
 - Services are reported, never removed automatically. Deleting a service is how you break a machine.
+- The post-cleanup verification re-runs the same removal checks; it is not a second antivirus.
 - If the infection used a mechanism that is not in the list above, the tool will say clean. The analysis in [docs/MRBEAST-DISCORD-SCAM-ANALYSIS.md](docs/MRBEAST-DISCORD-SCAM-ANALYSIS.md) explains how to check by hand.
 
-The quarantine and restore path was tested end to end on a synthetic infection with a loader-shaped script, a fake payload, a VBS launcher and a Startup shortcut. All four were quarantined, listed in the manifest and restored without errors. A second run tested the permanent-delete answer, and a third confirmed that a changed backup is refused.
+The quarantine, verification and restore path was tested end to end on a synthetic infection with a loader-shaped script, a fake payload, a VBS launcher and a Startup shortcut. All four were quarantined, verified as clean, listed in the manifest and restored without errors. A second run tested the permanent-delete answer, a third confirmed that a changed backup is refused, and a fourth checked that an item left behind is shown as still present in the report.
 
 ---
 
@@ -206,8 +211,11 @@ Yes. The payload is built to run commands, take screenshots, log keystrokes and 
 **I pasted the command. Am I hacked?**
 If the command started with `powershell -w h -nop -ep bypass`, yes, treat the machine as compromised until this tool or a manual cleanup says otherwise. If Windows blocked it or you closed the window before the download finished, you may be fine, but check the four signs above.
 
+**How do I know the removal worked?**
+After you answer yes to quarantine, the tool re-runs its removal checks and shows a "Verifying the cleanup" result. When nothing it can remove is left, the window and `report.html` say so. If a file was in use, the item is listed as still present: reboot and run the tool again. The final confirmation is your own second run after the reboot, with zero high findings.
+
 **Is this tool safe?**
-It is plain PowerShell, readable line by line, with no obfuscation and no network code. It scans first, moves files to a quarantine folder, and only deletes that folder if you answer yes to a second question. The default is no. If you keep it, the next run offers to restore it.
+It is plain PowerShell, readable line by line, with no obfuscation and no network code. It scans first, moves files to a quarantine folder, and only deletes that folder if you answer yes to a second question. The default is no. After a quarantine it re-checks its removal rules and records the result in the report. If you keep the folder, the next run offers to restore it.
 
 **My antivirus says the machine is clean. Can I trust it?**
 Not on its own. On the reference machine, Defender had been turned off months earlier and the payload still ran. The scan here checks persistence locations that a file-only antivirus scan does not read, and it reports Defender's state in the result.

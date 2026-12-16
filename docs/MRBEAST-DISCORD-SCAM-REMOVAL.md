@@ -1,10 +1,10 @@
 # MrBeast Discord Scam Removal: Five-Minute Guide
 
-The short version: check for the fake giveaway malware, quarantine it, look at what was moved, then decide whether to delete the quarantine folder. Reboot. Change passwords.
+The short version: check for the fake giveaway malware, quarantine it, read the cleanup verification result, look at what was moved, then decide whether to delete the quarantine folder. Reboot. Change passwords.
 
 ## 1. Get the tool
 
-Download the latest `MrBeast-Discord-Scam-Remover-2.2.1.zip` from the Releases page and extract it. Inside the folder you get four files; two of them are the tool.
+Download the latest `MrBeast-Discord-Scam-Remover-2.3.0.zip` from the Releases page and extract it. Inside the folder you get four files; two of them are the tool.
 
 ## 2. Unblock it, if Windows asks
 
@@ -36,7 +36,7 @@ Press Enter to accept, or type `n` to stop. If you accept, the files move to:
 %USERPROFILE%\MrBeastScam_Quarantine\<date-time>
 ```
 
-The folder opens. Open `report.html` in a browser for the readable summary: what was found, what was moved, and the backup name for each item. `README.txt` and `manifest.csv` are there too. The files keep a `.quarantine` extension, so Windows will not run them even if you double-click. Registry keys and scheduled tasks are exported next to them.
+After moving the files, the tool re-runs its removal checks and prints `Verifying the cleanup`: `clean` means nothing it can remove is left, while `STILL PRESENT` names an item that survived. Then the folder opens. Open `report.html` in a browser for the readable summary: what was found, what was moved, the verification result, and the backup name for each item. `README.txt` and `manifest.csv` are there too. The files keep a `.quarantine` extension, so Windows will not run them even if you double-click. Registry keys and scheduled tasks are exported next to them.
 
 Nothing has been deleted yet.
 
@@ -58,7 +58,7 @@ If you delete it, there is no undo.
 Restart-Computer
 ```
 
-Then run the tool again. The high findings must be zero. If a file could not be moved because it was in use, the first run says `failed`: the second run after the reboot removes it.
+Then run the tool again. The high findings must be zero. If a file could not be moved because it was in use, the verification result says `STILL PRESENT`: reboot and run the tool again, and it will move the file on the second pass.
 
 ## 7. Change your passwords
 

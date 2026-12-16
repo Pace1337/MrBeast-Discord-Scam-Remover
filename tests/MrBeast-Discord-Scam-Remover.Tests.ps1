@@ -29,6 +29,19 @@ BeforeAll {
     $script:QuarantineRoot = Join-Path $TestDrive 'quarantine'
     $script:QuarantineDir  = Join-Path $script:QuarantineRoot 'run-test'
     $script:RunId          = 'run-test'
+
+    function Test-VerifyNothing { }
+    function Test-VerifyLeftover {
+        Add-Finding -Rule 'LOADER-SCRIPT' -Severity High -Category File `
+            -Title 'Leftover <script> & sample' -Target 'C:\Users\Test\AppData\Local\Temp\S836.ps1' `
+            -Detail 'still there' -Removable -Action 'Quarantine' -ActionLabel 'move to quarantine'
+    }
+    function Test-VerifyManualHigh {
+        Add-Finding -Rule 'WINLOGON-SHELL' -Severity High -Category Registry `
+            -Title 'Winlogon shell was changed' -Target 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon' `
+            -Detail 'explorer.exe, evil.exe'
+    }
+    function Test-VerifyBroken { throw 'boom' }
 }
 
 Describe 'MrBeastScamRemover engine' {
@@ -138,6 +151,7 @@ Describe 'Quarantine and restore' {
         $script:Actions        = New-Object System.Collections.Generic.List[object]
         $script:Findings       = New-Object System.Collections.Generic.List[object]
         $script:Targets        = @{}
+        $script:Verification   = $null
     }
 
     It 'moves a file into quarantine with a safe extension' {
@@ -350,6 +364,7 @@ Describe 'Quarantine and restore' {
         $html | Should -Match 'Content-Security-Policy'
         $html | Should -Not -Match '<script'
         $html | Should -Not -Match 'https?://'
+        $html | Should -Not -Match 'Cleanup verification'
     }
 
     It 'escapes untrusted text inside the HTML report' {
@@ -399,6 +414,184 @@ Describe 'Quarantine and restore' {
         $text = Get-Content -LiteralPath (Join-Path $script:QuarantineDir 'README.txt') -Raw
         $text | Should -Match 'report\.html'
         $text | Should -Match 'report\.json'
+        $text | Should -Match 'verification'
+    }
+}
+
+Describe 'Cleanup verification' {
+
+    BeforeEach {
+        $script:Findings    = New-Object System.Collections.Generic.List[object]
+        $script:Targets     = @{}
+        $script:CheckBuffer = New-Object System.Collections.Generic.List[object]
+        $script:CheckOpen   = $false
+        $script:CheckName   = ''
+        $script:CheckCount  = 0
+        $script:SilentScan  = $false
+        $script:Verification = $null
+
+        $script:Findings.Add([pscustomobject]@{
+            Rule = 'LOADER-SCRIPT'; Severity = 'High'; Category = 'File'; Title = 'Original finding'
+            Target = 'C:\Temp\S836.ps1'; Detail = ''; Evidence = ''; Sha256 = ''; Removable = $true
+            Action = 'Quarantine'; ActionLabel = 'move to quarantine'; Data = @{}
+        })
+        $script:Targets['c:\temp\s836.ps1'] = $true
+    }
+
+    It 'reports a clean result when the checks find nothing' {
+        $result = Invoke-CleanupVerification -Checks @('Test-VerifyNothing')
+
+        $result.Ran | Should -BeTrue
+        $result.Clean | Should -BeTrue
+        $result.Checks | Should -Be 1
+        $result.High | Should -Be 0
+        $result.Remaining.Count | Should -Be 0
+        $result.Error | Should -Be ''
+    }
+
+    It 'restores the original findings, buffers and check state' {
+        $findingsBefore = $script:Findings
+        $targetsBefore  = $script:Targets
+        $bufferBefore   = $script:CheckBuffer
+        $script:CheckOpen  = $true
+        $script:CheckName  = 'Outer check'
+        $script:CheckCount = 3
+
+        $null = Invoke-CleanupVerification -Checks @('Test-VerifyNothing', 'Test-VerifyLeftover')
+
+        [object]::ReferenceEquals($script:Findings, $findingsBefore) | Should -BeTrue
+        [object]::ReferenceEquals($script:Targets, $targetsBefore) | Should -BeTrue
+        [object]::ReferenceEquals($script:CheckBuffer, $bufferBefore) | Should -BeTrue
+        $script:Findings.Count | Should -Be 1
+        $script:Findings[0].Title | Should -Be 'Original finding'
+        $script:Targets.ContainsKey('c:\temp\s836.ps1') | Should -BeTrue
+        $script:CheckOpen | Should -BeTrue
+        $script:CheckName | Should -Be 'Outer check'
+        $script:CheckCount | Should -Be 3
+        $script:SilentScan | Should -BeFalse
+    }
+
+    It 'lists removable findings that are still present' {
+        $result = Invoke-CleanupVerification -Checks @('Test-VerifyLeftover')
+
+        $result.Ran | Should -BeTrue
+        $result.Clean | Should -BeFalse
+        $result.Checks | Should -Be 1
+        $result.High | Should -Be 1
+        $result.Remaining.Count | Should -Be 1
+        $result.Remaining[0].Rule | Should -Be 'LOADER-SCRIPT'
+        $result.Remaining[0].Title | Should -Be 'Leftover <script> & sample'
+        $result.Remaining[0].Target | Should -Be 'C:\Users\Test\AppData\Local\Temp\S836.ps1'
+    }
+
+    It 'stays clean when only a non-removable high finding remains' {
+        $result = Invoke-CleanupVerification -Checks @('Test-VerifyManualHigh')
+
+        $result.Ran | Should -BeTrue
+        $result.Clean | Should -BeTrue
+        $result.High | Should -Be 1
+        $result.Remaining.Count | Should -Be 0
+    }
+
+    It 'marks the pass incomplete when a check throws' {
+        $result = Invoke-CleanupVerification -Checks @('Test-VerifyBroken')
+
+        $result.Ran | Should -BeFalse
+        $result.Clean | Should -BeFalse
+        $result.Error | Should -Match 'boom'
+        $result.Remaining.Count | Should -Be 0
+    }
+
+    It 'does not claim success when no named check ran' {
+        $result = Invoke-CleanupVerification -Checks @('Test-DoesNotExist')
+
+        $result.Ran | Should -BeFalse
+        $result.Clean | Should -BeFalse
+        $result.Checks | Should -Be 0
+    }
+
+    It 'writes a clean verification into the JSON and HTML reports' {
+        $script:QuarantineRoot = Join-Path $TestDrive ('verify-clean-' + [guid]::NewGuid().ToString('N'))
+        $script:QuarantineDir  = Join-Path $script:QuarantineRoot 'run'
+        $script:RunId          = 'run'
+        $script:Actions = New-Object System.Collections.Generic.List[object]
+        $script:Actions.Add([pscustomobject]@{
+            Time = '2026-12-16T12:00:00'; Rule = 'LOADER-SCRIPT'; Severity = 'High'; Kind = 'File'
+            Original = 'C:\Temp\S836.ps1'; Backup = 'C:\Q\S836.ps1.quarantine'; Sha256 = 'ABC'
+            Result = 'quarantined'; Note = ''
+        })
+        $script:Verification = Invoke-CleanupVerification -Checks @('Test-VerifyNothing')
+
+        Write-Report
+
+        $json = Get-Content -LiteralPath (Join-Path $script:QuarantineDir 'report.json') -Raw | ConvertFrom-Json
+        $json.verification.ran | Should -BeTrue
+        $json.verification.clean | Should -BeTrue
+        $json.verification.checks | Should -Be 1
+        $json.verification.high_remaining | Should -Be 0
+        @($json.verification.remaining).Count | Should -Be 0
+
+        $html = Get-Content -LiteralPath (Join-Path $script:QuarantineDir 'report.html') -Raw
+        $html | Should -Match 'Cleanup verification'
+        $html | Should -Match 'Verified clean'
+        $html | Should -Match 'Re-checked 1 removal checks after quarantine\.'
+        $html | Should -Match 'No high-severity finding remains\.'
+        $html | Should -Not -Match 'Still present'
+        $html | Should -Not -Match '<script'
+    }
+
+    It 'lists still-present items in the reports and escapes them' {
+        $script:QuarantineRoot = Join-Path $TestDrive ('verify-left-' + [guid]::NewGuid().ToString('N'))
+        $script:QuarantineDir  = Join-Path $script:QuarantineRoot 'run'
+        $script:RunId          = 'run'
+        $script:Actions = New-Object System.Collections.Generic.List[object]
+        $script:Actions.Add([pscustomobject]@{
+            Time = '2026-12-16T12:00:00'; Rule = 'LOADER-SCRIPT'; Severity = 'High'; Kind = 'File'
+            Original = 'C:\Temp\S836.ps1'; Backup = ''; Sha256 = ''
+            Result = 'failed'; Note = 'file in use'
+        })
+        $script:Verification = Invoke-CleanupVerification -Checks @('Test-VerifyLeftover')
+
+        Write-Report
+
+        $json = Get-Content -LiteralPath (Join-Path $script:QuarantineDir 'report.json') -Raw | ConvertFrom-Json
+        $json.verification.clean | Should -BeFalse
+        $json.verification.high_remaining | Should -Be 1
+        @($json.verification.remaining).Count | Should -Be 1
+        @($json.verification.remaining)[0].rule | Should -Be 'LOADER-SCRIPT'
+        @($json.verification.remaining)[0].target | Should -Be 'C:\Users\Test\AppData\Local\Temp\S836.ps1'
+
+        $html = Get-Content -LiteralPath (Join-Path $script:QuarantineDir 'report.html') -Raw
+        $html | Should -Match 'Cleanup verification'
+        $html | Should -Match 'Still present'
+        $html | Should -Match '1 item\(s\) can still be removed\.'
+        $html | Should -Match 'Leftover &lt;script&gt; &amp; sample'
+        $html | Should -Match 'C:\\Users\\Test\\AppData\\Local\\Temp\\S836\.ps1'
+        $html | Should -Not -Match '<script'
+    }
+
+    It 'shows a manual-review note when only non-removable high findings remain' {
+        $script:QuarantineRoot = Join-Path $TestDrive ('verify-manual-' + [guid]::NewGuid().ToString('N'))
+        $script:QuarantineDir  = Join-Path $script:QuarantineRoot 'run'
+        $script:RunId          = 'run'
+        $script:Actions = New-Object System.Collections.Generic.List[object]
+        $script:Actions.Add([pscustomobject]@{
+            Time = '2026-12-16T12:00:00'; Rule = 'LOADER-SCRIPT'; Severity = 'High'; Kind = 'File'
+            Original = 'C:\Temp\S836.ps1'; Backup = 'C:\Q\S836.ps1.quarantine'; Sha256 = 'ABC'
+            Result = 'quarantined'; Note = ''
+        })
+        $script:Verification = Invoke-CleanupVerification -Checks @('Test-VerifyManualHigh')
+
+        Write-Report
+
+        $json = Get-Content -LiteralPath (Join-Path $script:QuarantineDir 'report.json') -Raw | ConvertFrom-Json
+        $json.verification.clean | Should -BeTrue
+        $json.verification.high_remaining | Should -Be 1
+
+        $html = Get-Content -LiteralPath (Join-Path $script:QuarantineDir 'report.html') -Raw
+        $html | Should -Match 'Cleanup complete'
+        $html | Should -Match 'still need manual review\.'
+        $html | Should -Not -Match 'Still present'
     }
 }
 

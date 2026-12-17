@@ -62,7 +62,7 @@
           <tr><td>Payload size</td><td>5,938,176 bytes</td><td>Recompiled, different size</td></tr>
           <tr><td>Persistence folder</td><td><code>%APPDATA%\Adobe\ARM</code></td><td>Any folder in the user profile</td></tr>
           <tr><td>Launcher name</td><td><code>AdobeARM.vbs</code></td><td>Random or themed</td></tr>
-          <tr><td>C2</td><td><code>85.234.100.31</code>, <code>68.164.4.84</code>, <code>81.127.234.248</code></td><td>New addresses</td></tr>
+          <tr><td>C2</td><td><code>85.234.100.31</code>, <code>68.164.4.84</code>, <code>81.127.234.248</code></td><td>New addresses; the wider family list has five addresses and 27 domains</td></tr>
           <tr><td>Execution policy bypass</td><td><code>-w h -nop -ep bypass</code></td><td>Same flags, different order</td></tr>
         </tbody>
       </table>
@@ -91,8 +91,13 @@
           <tr><td>Forged metadata</td><td><code>CompanyName: Google LLC</code> with <code>OriginalFilename: cleanmgr.exe</code> on an unsigned file</td><td>High</td></tr>
           <tr><td>Location</td><td><code>AdobeARM.*</code> outside <code>Program Files</code></td><td>High</td></tr>
           <tr><td>Persistence shape</td><td>A Startup shortcut or Run value that starts a script host, or a <code>VBS</code> that starts an executable from its own folder</td><td>High</td></tr>
-          <tr><td>Command line</td><td>Hidden PowerShell, encoded commands, <code>-enc</code>, <code>mshta</code> with a URL, <code>rundll32 javascript:</code>, <code>regsvr32 /i:http</code></td><td>Scored</td></tr>
-          <tr><td>Network</td><td>Live connections to the known addresses, hosts file entries</td><td>Reported</td></tr>
+          <tr><td>Command line</td><td>Hidden PowerShell, encoded commands, <code>-enc</code>, a long encoded argument, <code>mshta</code> with a URL, <code>rundll32 javascript:</code>, <code>regsvr32 /i:http</code></td><td>Scored</td></tr>
+          <tr><td>Family indicators</td><td><code>Berok.exe</code>, <code>Retev.exe</code>, <code>PokerFace</code> and <code>Luckyware</code> markers and the 27 C2 domains in temp and profile files</td><td>High in payload folders; review only in Desktop, Downloads and Public, for generic markers and signed files</td></tr>
+          <tr><td>Known processes</td><td>Running <code>Berok.exe</code> or <code>Retev.exe</code></td><td>Reported</td></tr>
+          <tr><td>Scheduled tasks</td><td>Commands from user-writable folders or with a long encoded argument</td><td>Review note; hidden or encoded command lines are scored High</td></tr>
+          <tr><td>Network</td><td>Live connections to the five C2 addresses, hosts file entries, the 27 C2 domains in the hosts file or DNS cache</td><td>Reported; domains and addresses blocked on quarantine</td></tr>
+          <tr><td>Browser artifacts</td><td>Edge profile <code>domain_actions.dll</code> and <code>well_known_domains.dll</code>; recent browser saved-password or Discord token-store writes</td><td>Reported only</td></tr>
+          <tr><td>Source-code infection</td><td>SDK <code>windows.h</code>, <code>.vcxproj</code> <code>PreBuildEvent</code> or <code>imgui_impl_win32.cpp</code> with known markers or a hidden download</td><td>Reported only</td></tr>
         </tbody>
       </table>
     </div>
@@ -149,6 +154,8 @@
       <li><strong>A service</strong> installed by the variant. It is reported, not removed.</li>
       <li><strong>Fileless stages.</strong> The <code>.bba</code> shellcode never touches the disk. There is no file to find. It lives in the memory of the PowerShell process and disappears when that process ends.</li>
       <li><strong>Data theft.</strong> The tool can tell you what ran. It cannot tell you what was sent.</li>
+      <li><strong>New C2 infrastructure.</strong> The hosts-file block and firewall rules cover the known addresses and domains only, and the hosts block is written only in an elevated window when you confirm quarantine.</li>
+      <li><strong>Automatic repair of other software.</strong> Edge profile DLLs, browser and Discord credential-store writes, and SDK or project source infections are reported for review. The tool never edits the browser, Discord client, SDK or project files.</li>
     </ul>
   </section>
 

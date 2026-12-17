@@ -15,7 +15,7 @@ This page explains what is matched, why, and where the limits are.
 | Payload size | 5,938,176 bytes | Recompiled, different size |
 | Persistence folder | `%APPDATA%\Adobe\ARM` | Any folder in the user profile |
 | Launcher name | `AdobeARM.vbs` | Random or themed |
-| C2 | `85.234.100.31`, `68.164.4.84`, `81.127.234.248` | New addresses |
+| C2 | `85.234.100.31`, `68.164.4.84`, `81.127.234.248` | New addresses; the wider family list has five addresses and 27 domains |
 | Execution policy bypass | `-w h -nop -ep bypass` | Same flags, different order |
 
 What does not change is the shape: a script that builds a second stage at runtime, a script host that launches a script, and an executable sitting in a user-writable folder.
@@ -34,8 +34,13 @@ The scanner does not depend on any single layer.
 | Forged metadata | `CompanyName: Google LLC` with `OriginalFilename: cleanmgr.exe` on an unsigned file | High |
 | Location | `AdobeARM.*` outside `Program Files` | High |
 | Persistence shape | A Startup shortcut or Run value that starts a script host, or a `VBS` that starts an executable from its own folder | High |
-| Command line | Hidden PowerShell, encoded commands, `-enc`, `mshta` with a URL, `rundll32 javascript:`, `regsvr32 /i:http` | Scored |
-| Network | Live connections to the known addresses, hosts file entries | Reported |
+| Command line | Hidden PowerShell, encoded commands, `-enc`, a long encoded argument, `mshta` with a URL, `rundll32 javascript:`, `regsvr32 /i:http` | Scored |
+| Family indicators | `Berok.exe`, `Retev.exe`, `PokerFace` and `Luckyware` markers and the 27 C2 domains in temp and profile files | High in payload folders; review only in Desktop, Downloads and Public, for generic markers and signed files |
+| Known processes | Running `Berok.exe` or `Retev.exe` | Reported |
+| Scheduled tasks | Commands from user-writable folders or with a long encoded argument | Review note; hidden or encoded command lines are scored High |
+| Network | Live connections to the five C2 addresses, hosts file entries, the 27 C2 domains in the hosts file or DNS cache | Reported; domains and addresses blocked on quarantine |
+| Browser artifacts | Edge profile `domain_actions.dll` and `well_known_domains.dll`; recent browser saved-password or Discord token-store writes | Reported only |
+| Source-code infection | SDK `windows.h`, `.vcxproj` `PreBuildEvent` or `imgui_impl_win32.cpp` with known markers or a hidden download | Reported only |
 
 Scores are added. A script needs at least one strong indicator and a total of 6 in a temp folder, or 9 in a profile folder, before it is treated as malicious. Desktop and Downloads never auto-remove anything that is not a known hash: those are the folders where people keep their own tools.
 
@@ -73,6 +78,8 @@ The check is deliberately simple: it measures the ratio of letters and spaces in
 - **A service** installed by the variant. It is reported, not removed.
 - **Fileless stages.** The `.bba` shellcode never touches the disk. There is no file to find. It lives in the memory of the PowerShell process and disappears when that process ends.
 - **Data theft.** The tool can tell you what ran. It cannot tell you what was sent.
+- **New C2 infrastructure.** The hosts-file block and firewall rules cover the known addresses and domains only, and the hosts block is written only in an elevated window when you confirm quarantine.
+- **Automatic repair of other software.** Edge profile DLLs, browser and Discord credential-store writes, and SDK or project source infections are reported for review. The tool never edits the browser, Discord client, SDK or project files.
 
 ## Adding a variant
 

@@ -12,13 +12,13 @@ the manifest, and restore checks each file hash before putting it back.
 After a quarantine it runs the removal checks again and records whether
 anything is still there.
 
-Version 2.4.0. MIT. Built by Pace1337.
+Version 2.5.0. MIT. Built by Pace1337.
 #>
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference    = 'SilentlyContinue'
 
-$script:Version = '2.4.0'
+$script:Version = '2.5.0'
 $script:RunId   = Get-Date -Format 'yyyyMMdd-HHmmss'
 
 $script:QuarantineRoot = Join-Path $env:USERPROFILE 'MrBeastScam_Quarantine'
@@ -55,6 +55,9 @@ $script:VerificationChecks = @(
     'Test-LoaderFiles',
     'Test-LauncherFiles',
     'Test-PayloadFiles',
+    'Test-DiscordClient',
+    'Test-FamilySignatures',
+    'Test-MaliciousProcesses',
     'Test-StartupFolders',
     'Test-RunKeys',
     'Test-ScheduledTasks',
@@ -62,8 +65,9 @@ $script:VerificationChecks = @(
     'Test-WmiPersistence',
     'Test-ComHijacks',
     'Test-SystemTampering',
-    'Test-Network',
-    'Test-DiscordClient'
+    'Test-BrowserArtifacts',
+    'Test-SourceInfection',
+    'Test-Network'
 )
 
 # Hashes from the sample I took apart. Variants change names, sizes and
@@ -76,7 +80,75 @@ $script:KnownHashes = @{
 }
 
 $script:KnownSizes = @(5938176, 581335)
-$script:KnownC2    = @('85.234.100.31', '68.164.4.84', '81.127.234.248')
+$script:KnownC2    = @('85.234.100.31', '68.164.4.84', '81.127.234.248', '91.92.243.218', '188.114.96.11')
+
+# Domains and markers shared by the wider family of fake giveaway kits.
+# The tool blocks the domains in the hosts file during quarantine, and uses
+# the same list to recognise payload variants in files, commands and the
+# DNS cache. It never contacts any of these names.
+$script:KnownC2Domains = @(
+    'i-like.boats',
+    'vcc-redistrbutable.help',
+    'bounty-valorant.lol',
+    'textpubshiers.top',
+    'matchashop.icu',
+    'balistat.lol',
+    'contorosa.space',
+    'krispykreme.top',
+    'luckyware.co',
+    'powercat.dog',
+    'devruntime.cy',
+    'zetolacs-cloud.top',
+    'frozi.cc',
+    'exo-api.tf',
+    'nuzzyservices.com',
+    'darkside.cy',
+    'balista.lol',
+    'phobos.top',
+    'phobosransom.com',
+    'pee-files.nl',
+    'vcc-library.uk',
+    'luckyware.cc',
+    'luckyware.pw',
+    'dhszo.darkside.cy',
+    'risesmp.net',
+    'luckystrike.pw',
+    'i-slept-with-ur.mom'
+)
+
+$script:FamilyMarkers = @(
+    'Berok.exe',
+    'Retev.exe',
+    'TulumPeynirliSalad',
+    'DurumcuBabaSeveriz',
+    'BurataSalat',
+    'LoaderFuncs',
+    'MainStub',
+    'LuckywareStub',
+    'Lucky Ware',
+    'Luckyware',
+    'VccLibaries',
+    'PFNMX_',
+    'PFNX_',
+    'PokerFace/init.php',
+    '/Stb/Retev.php',
+    'Stb/PokerFace',
+    'c:\windows\cldapi.dll'
+)
+
+# Generic names that also occur in unrelated code. They are still reported,
+# but only as review notes instead of being quarantined automatically.
+$script:FamilyWeakMarkers = @('LoaderFuncs', 'MainStub', 'Lucky Ware', 'Luckyware')
+
+$script:FamilyNeedles      = @($script:KnownC2Domains) + @($script:FamilyMarkers)
+$script:FamilyNeedlesLower = @($script:FamilyNeedles | ForEach-Object { $_.ToLowerInvariant() })
+$script:FamilyScanExtensions = @('.exe', '.dll', '.bat', '.cmd', '.ps1', '.vbs', '.js', '.hta', '.wsf')
+$script:IndicatorPattern  = ($script:KnownC2 + $script:KnownC2Domains + @(
+    'Berok.exe', 'Retev.exe', 'TulumPeynirliSalad', 'DurumcuBabaSeveriz', 'BurataSalat',
+    'LoaderFuncs', 'MainStub', 'Luckyware', 'VccLibaries', 'PFNMX_', 'PFNX_', 'c:\windows\cldapi.dll'
+) | ForEach-Object { [regex]::Escape($_) }) -join '|'
+$script:HostsBlockStart = '# MrBeastScamRemover C2 block start'
+$script:HostsBlockEnd   = '# MrBeastScamRemover C2 block end'
 
 $script:QuietPaths = @()
 if ($PSCommandPath) {
@@ -350,6 +422,19 @@ function Get-TextHead {
     }
 }
 
+function Get-FamilyTextHit {
+    param([string]$Text)
+
+    if (-not $Text) { return '' }
+    $lower = $Text.ToLowerInvariant()
+    for ($index = 0; $index -lt $script:FamilyNeedlesLower.Count; $index++) {
+        if ($lower.Contains($script:FamilyNeedlesLower[$index])) {
+            return $script:FamilyNeedles[$index]
+        }
+    }
+    return ''
+}
+
 function Get-ObfuscationRatio {
     param([string]$Text)
 
@@ -487,8 +572,26 @@ function Get-CommandRisk {
     if ($c -match '\\windows\\temp\\|\\temp\\') { $score += 1 }
     if ($c -match '\\programdata\\') { $score += 1 }
     if ($c -match '\\users\\public\\') { $score += 2; $reasons.Add('runs from a world-writable folder') }
+    if ($c -match '\\downloads\\') { $score += 2; $reasons.Add('runs from Downloads') }
+    if ($c -match '\\start menu\\') { $score += 2; $reasons.Add('runs from a Start Menu folder') }
 
     if ($c -match 'adobearm') { $score += 4; $reasons.Add('references AdobeARM') }
+
+    if ($script:IndicatorPattern -and $c -match $script:IndicatorPattern) {
+        $score += 5
+        $reasons.Add('matches a known scam indicator')
+    }
+
+    # A task or autorun that ends in one long base64-looking token is a
+    # loader even when the switch name was changed.
+    $tokens = @($c -split '\s+' | Where-Object { $_ })
+    if ($tokens.Count -gt 0) {
+        $last = $tokens[$tokens.Count - 1]
+        if ($last.Length -ge 60 -and $last -match '^[a-z0-9+/=]+$') {
+            $score += 2
+            $reasons.Add('long encoded argument')
+        }
+    }
 
     return [pscustomobject]@{ Score = $score; Reasons = $reasons }
 }
@@ -902,6 +1005,22 @@ function Test-DiscordClient {
 
         $apps = @(Get-ChildItem -LiteralPath $root -Directory -Filter 'app-*' -ErrorAction SilentlyContinue)
         foreach ($app in $apps) {
+            # A stock Discord install has no profapi.dll beside the client
+            # loader; the real one lives in System32. A copy here is a common
+            # DLL-injection drop. Report it and never touch the client files.
+            $profapi = Join-Path $app.FullName 'profapi.dll'
+            if (Test-Path -LiteralPath $profapi) {
+                $dllKey = $profapi.ToLowerInvariant()
+                if (-not $seen.ContainsKey($dllKey)) {
+                    $seen[$dllKey] = $true
+                    $dllHash = Get-FileSha256 $profapi
+                    Add-Finding -Rule 'DISCORD-DLL' -Severity High -Category Discord `
+                        -Title 'System DLL name inside the Discord client folder' -Target $profapi `
+                        -Detail ('profapi.dll is a Windows system DLL, not part of a stock Discord install. Reinstall Discord from discord.com, then change the password and revoke sessions.') `
+                        -Sha256 $dllHash
+                }
+            }
+
             $modules = Join-Path $app.FullName 'modules'
             if (-not (Test-Path -LiteralPath $modules)) { continue }
 
@@ -964,6 +1083,96 @@ function Test-DiscordClient {
                             -Detail ('{0} is not part of a stock Discord install. Check it before deleting anything; reinstalling Discord replaces the folder.' -f $file.Name)
                     }
                 }
+            }
+        }
+    }
+
+    Stop-Check
+}
+
+function Test-FamilySignatures {
+    param([object[]]$Roots = @())
+
+    Start-Check 'Family indicators in files'
+
+    if (-not $Roots -or $Roots.Count -eq 0) {
+        $Roots = @(
+            @{ Path = $env:TEMP;                          Depth = 2; Mode = 'system' },
+            @{ Path = (Join-Path $env:SystemRoot 'Temp'); Depth = 2; Mode = 'system' },
+            @{ Path = $env:APPDATA;                       Depth = 2; Mode = 'system' },
+            @{ Path = $env:LOCALAPPDATA;                  Depth = 2; Mode = 'system' },
+            @{ Path = $env:ProgramData;                   Depth = 2; Mode = 'system' },
+            @{ Path = $env:PUBLIC;                        Depth = 2; Mode = 'user' },
+            @{ Path = (Join-Path $env:USERPROFILE 'Downloads'); Depth = 2; Mode = 'user' },
+            @{ Path = (Join-Path $env:USERPROFILE 'Desktop');   Depth = 2; Mode = 'user' }
+        )
+    }
+
+    $seen  = @{}
+    $names = @('Berok.exe', 'Retev.exe')
+
+    foreach ($root in $Roots) {
+        if ($root -is [string]) {
+            $root = @{ Path = [string]$root; Depth = 3; Mode = 'system' }
+        }
+
+        $path = [string]$root.Path
+        if (-not $path -or -not (Test-Path -LiteralPath $path)) { continue }
+        if (Test-QuietPath $path) { continue }
+
+        $mode = 'system'
+        if ($root.Mode) { $mode = [string]$root.Mode }
+        $depth = 2
+        if ($root.Depth) { $depth = [int]$root.Depth }
+
+        $files = @()
+        try {
+            $files = @(Get-ChildItem -LiteralPath $path -File -Force -Recurse -Depth $depth -ErrorAction SilentlyContinue |
+                Where-Object { $script:FamilyScanExtensions -contains $_.Extension.ToLowerInvariant() -and $_.Length -gt 0 -and $_.Length -le 10MB })
+        } catch {
+            continue
+        }
+
+        foreach ($file in $files) {
+            if (Test-QuietPath $file.FullName) { continue }
+            if ($seen.ContainsKey($file.FullName)) { continue }
+            $seen[$file.FullName] = $true
+
+            $hit  = ''
+            $weak = $false
+            if ($names -contains $file.Name) { $hit = $file.Name }
+
+            if (-not $hit) {
+                $text = Get-TextHead -Path $file.FullName -Bytes 1MB
+                if (-not $text) { continue }
+                if ($text -match 'MrBeastScamRemover-Engine-Marker') { continue }
+
+                $hit = Get-FamilyTextHit -Text $text
+                if ($hit -and ($script:FamilyWeakMarkers -contains $hit)) { $weak = $true }
+            }
+
+            if (-not $hit) { continue }
+
+            $detail = ('contains a known family indicator ({0})' -f $hit)
+            if ($names -contains $file.Name) { $detail = 'file name used by the scam payload' }
+
+            $review = ($mode -eq 'user' -or $weak)
+            if (-not $review -and (Test-IsSigned $file.FullName)) { $review = $true }
+
+            if ($review) {
+                # Desktop, Downloads and Public are where copies live after a
+                # download. Generic markers and signed files get a review note
+                # too. Only strong indicators in the usual payload folders get
+                # an automatic quarantine offer.
+                Add-Finding -Rule 'FAMILY-REVIEW' -Severity Medium -Category File `
+                    -Title 'Family indicator in a file' -Target $file.FullName `
+                    -Detail ('{0}, {1}; {2}' -f (Format-Size $file.Length), $file.LastWriteTime.ToString('yyyy-MM-dd HH:mm'), $detail)
+            } else {
+                Add-Finding -Rule 'FAMILY-INDICATOR' -Severity High -Category File `
+                    -Title 'File matches the scam family' -Target $file.FullName `
+                    -Detail ('{0}, {1}; {2}' -f (Format-Size $file.Length), $file.LastWriteTime.ToString('yyyy-MM-dd HH:mm'), $detail) `
+                    -Sha256 (Get-FileSha256 $file.FullName) `
+                    -Removable -Action 'Quarantine' -ActionLabel 'move to quarantine'
             }
         }
     }
@@ -1128,16 +1337,20 @@ function Test-RunKeys {
 }
 
 function Test-ScheduledTasks {
+    param([object[]]$Tasks = $null)
+
     Start-Check 'Scheduled tasks'
 
-    $tasks = @()
-    try { $tasks = @(Get-ScheduledTask -ErrorAction Stop) } catch {
-        if (-not $script:SilentScan) { Write-Host 'not available' -ForegroundColor DarkGray }
-        $script:CheckOpen = $false
-        return
+    if ($null -eq $Tasks) {
+        $Tasks = @()
+        try { $Tasks = @(Get-ScheduledTask -ErrorAction Stop) } catch {
+            if (-not $script:SilentScan) { Write-Host 'not available' -ForegroundColor DarkGray }
+            $script:CheckOpen = $false
+            return
+        }
     }
 
-    foreach ($task in $tasks) {
+    foreach ($task in $Tasks) {
         if ($task.TaskPath -like '\Microsoft\*') { continue }
 
         $commands = New-Object System.Collections.Generic.List[string]
@@ -1148,10 +1361,33 @@ function Test-ScheduledTasks {
         }
 
         foreach ($command in $commands) {
-            $risk = Get-CommandRisk $command
-            if ($risk.Score -lt 4) { continue }
+            $risk       = Get-CommandRisk $command
+            $encodedArg = ($risk.Reasons -contains 'long encoded argument')
+            $expanded   = $command
+            try { $expanded = [Environment]::ExpandEnvironmentVariables($command) } catch { }
+            $userPath   = ($expanded -match '(?i)\\(temp|appdata|localappdata|startup|start menu|downloads)\\')
 
-            $why = ($risk.Reasons | Select-Object -First 3) -join '; '
+            $signed = $false
+            if ($userPath -and $risk.Score -lt 5) {
+                $exe = $expanded
+                if ($exe -match '^\s*"([^"]+)"') { $exe = $Matches[1] }
+                else { $exe = ($exe -split '\s+')[0] }
+                if ($exe -and (Test-Path -LiteralPath $exe)) { $signed = Test-IsSigned $exe }
+            }
+
+            if ($risk.Score -lt 4) {
+                # A task in a user-writable folder or with a long encoded
+                # argument gets a review note. Only suspicious command
+                # profiles reach the automatic unregister step below.
+                $plainReview = (($userPath -and -not $signed) -or $encodedArg)
+                if (-not $plainReview) { continue }
+            }
+
+            $reasons = New-Object System.Collections.Generic.List[string]
+            foreach ($reason in $risk.Reasons) { $reasons.Add($reason) }
+            if ($userPath -and -not $signed) { $reasons.Add('runs from a user-writable folder') }
+
+            $why = (($reasons | Select-Object -Unique) | Select-Object -First 3) -join '; '
             if (-not $why) { $why = 'command profile' }
 
             $fullName = ('{0}{1}' -f $task.TaskPath, $task.TaskName)
@@ -1292,6 +1528,53 @@ function Test-ComHijacks {
     Stop-Check
 }
 
+function Test-HostsC2File {
+    param([string]$Path)
+
+    if (-not $Path -or -not (Test-Path -LiteralPath $Path)) { return }
+
+    $loopback = @('0.0.0.0', '127.0.0.1', '::', '::1', '0:0:0:0:0:0:0:0')
+    $blocked  = @{}
+
+    foreach ($line in @(Get-Content -LiteralPath $Path -ErrorAction SilentlyContinue)) {
+        $raw = ([string]$line).Trim()
+        if (-not $raw) { continue }
+        if ($raw.StartsWith('#')) { continue }
+
+        $tokens = @($raw -split '\s+' | Where-Object { $_ })
+        if ($tokens.Count -lt 2) { continue }
+        $address = $tokens[0]
+
+        $names = @()
+        foreach ($token in $tokens[1..($tokens.Count - 1)]) {
+            $name = $token
+            $hashIndex = $name.IndexOf('#')
+            if ($hashIndex -ge 0) { $name = $name.Substring(0, $hashIndex) }
+            $name = $name.Trim().TrimEnd('.').ToLowerInvariant()
+            if ($name) { $names += $name }
+        }
+
+        foreach ($domain in $script:KnownC2Domains) {
+            $lower = $domain.ToLowerInvariant()
+            if ($names -notcontains $lower) { continue }
+
+            if ($loopback -contains $address) {
+                $blocked[$lower] = $true
+            } else {
+                Add-Finding -Rule 'HOSTS-C2' -Severity Medium -Category Network `
+                    -Title 'Hosts file points a known C2 domain elsewhere' -Target ('{0} :: {1}' -f $Path, $domain) `
+                    -Detail $raw
+            }
+        }
+    }
+
+    if ($blocked.Count -gt 0) {
+        Add-Finding -Rule 'HOSTS-BLOCK' -Severity Info -Category Network `
+            -Title 'Known C2 domains are blocked in the hosts file' -Target $Path `
+            -Detail ('{0} domain(s) are mapped to 0.0.0.0 or loopback' -f $blocked.Count)
+    }
+}
+
 function Test-SystemTampering {
     Start-Check 'System-wide autostart tampering'
 
@@ -1386,10 +1669,12 @@ function Test-SystemTampering {
             foreach ($ip in $script:KnownC2) {
                 if ($line -match [regex]::Escape($ip)) {
                     Add-Finding -Rule 'HOSTS-ENTRY' -Severity Medium -Category Network `
-                        -Title 'Hosts file entry for a known C2' -Target $hosts -Detail $line.Trim()
+                        -Title 'Hosts file entry for a known C2' -Target ('{0} :: {1}' -f $hosts, $ip) -Detail $line.Trim()
                 }
             }
         }
+
+        Test-HostsC2File -Path $hosts
     }
 
     Stop-Check
@@ -1398,6 +1683,35 @@ function Test-SystemTampering {
 #endregion
 
 #region evidence and network
+
+function Test-MaliciousProcesses {
+    param([object[]]$Processes = $null)
+
+    Start-Check 'Known scam processes'
+
+    if ($null -eq $Processes) {
+        $Processes = @()
+        try { $Processes = @(Get-Process -ErrorAction SilentlyContinue) } catch { $Processes = @() }
+    }
+
+    $names = @('Berok', 'Retev')
+    foreach ($process in $Processes) {
+        $name = [string]$process.ProcessName
+        if ($names -notcontains $name) { continue }
+
+        $path = ''
+        try { if ($process.Path) { $path = [string]$process.Path } } catch { }
+
+        $detail = 'stop it from Task Manager, then run the tool again'
+        if ($path) { $detail = (Format-ShortPath $path) + ' - ' + $detail }
+
+        Add-Finding -Rule 'MALICIOUS-PROCESS' -Severity High -Category Process `
+            -Title 'Known scam process is running' -Target ('{0}.exe (PID {1})' -f $name, $process.Id) `
+            -Detail $detail
+    }
+
+    Stop-Check
+}
 
 function Test-ExecutionTraces {
     Start-Check 'Execution traces'
@@ -1463,21 +1777,45 @@ function Test-ExecutionTraces {
     Stop-Check
 }
 
+function Get-DnsCacheC2Hits {
+    param([string]$Text, [string[]]$Domains = $script:KnownC2Domains)
+
+    $hits = New-Object System.Collections.Generic.List[string]
+    if (-not $Text) { return $hits.ToArray() }
+
+    # Longest first, so dhszo.darkside.cy is reported once instead of also
+    # matching the shorter parent domain darkside.cy.
+    $lower  = $Text.ToLowerInvariant()
+    $sorted = @($Domains | Sort-Object { $_.Length } -Descending)
+    foreach ($domain in $sorted) {
+        $needle = $domain.ToLowerInvariant()
+        if ($lower.Contains($needle)) {
+            $hits.Add($domain)
+            $lower = $lower.Replace($needle, ' ')
+        }
+    }
+    return $hits.ToArray()
+}
+
 function Test-Network {
+    param([object[]]$Connections = $null, [string]$DnsText = $null)
+
     Start-Check 'Network connections'
 
-    $connections = @()
-    try {
-        $previous = $WhatIfPreference
-        $WhatIfPreference = $false
-        $connections = @(Get-NetTCPConnection -ErrorAction Stop)
-    } catch {
-        $connections = @()
-    } finally {
-        $WhatIfPreference = $previous
+    if ($null -eq $Connections) {
+        $Connections = @()
+        try {
+            $previous = $WhatIfPreference
+            $WhatIfPreference = $false
+            $Connections = @(Get-NetTCPConnection -ErrorAction Stop)
+        } catch {
+            $Connections = @()
+        } finally {
+            $WhatIfPreference = $previous
+        }
     }
 
-    foreach ($connection in $connections) {
+    foreach ($connection in $Connections) {
         if ($script:KnownC2 -notcontains [string]$connection.RemoteAddress) { continue }
 
         $processName = ''
@@ -1486,6 +1824,17 @@ function Test-Network {
         Add-Finding -Rule 'C2-CONNECTION' -Severity High -Category Network `
             -Title 'Active connection to a known C2' -Target ('{0}:{1}' -f $connection.RemoteAddress, $connection.RemotePort) `
             -Detail ('state {0}, process {1} ({2})' -f $connection.State, $processName, $connection.OwningProcess)
+    }
+
+    if ($null -eq $DnsText) {
+        $DnsText = ''
+        try { $DnsText = (& ipconfig /displaydns 2>$null | Out-String) } catch { $DnsText = '' }
+    }
+
+    foreach ($domain in @(Get-DnsCacheC2Hits -Text $DnsText)) {
+        Add-Finding -Rule 'C2-DNS' -Severity Low -Category Trace `
+            -Title 'Known C2 domain in the DNS cache' -Target $domain `
+            -Detail 'recent lookup; a cached name alone does not prove a connection, but it is evidence to review'
     }
 
     Stop-Check
@@ -1507,6 +1856,224 @@ function Test-SecurityPosture {
     } catch {
         Add-Finding -Rule 'DEFENDER-UNKNOWN' -Severity Info -Category Posture `
             -Title 'Defender status could not be read' -Target 'Windows Defender'
+    }
+
+    Stop-Check
+}
+
+function Test-BrowserArtifacts {
+    param(
+        [string]$LocalAppData = $env:LOCALAPPDATA,
+        [string]$AppData = $env:APPDATA,
+        [datetime]$Now = (Get-Date)
+    )
+
+    Start-Check 'Browser and token stores'
+
+    if ($LocalAppData) {
+        $edge = Join-Path $LocalAppData 'Microsoft\Edge\User Data'
+        $artifactDirs = @(
+            (Join-Path $edge 'Domain Actions'),
+            (Join-Path $edge 'Well Known Domains')
+        )
+        $artifactNames = @('domain_actions.dll', 'well_known_domains.dll')
+        $seenEdge = @()
+
+        foreach ($dir in $artifactDirs) {
+            if (-not (Test-Path -LiteralPath $dir)) { continue }
+
+            $items = @()
+            try {
+                $items = @(Get-ChildItem -LiteralPath $dir -File -Recurse -Depth 2 -ErrorAction SilentlyContinue |
+                    Where-Object { $artifactNames -contains $_.Name.ToLowerInvariant() })
+            } catch {
+                $items = @()
+            }
+
+            foreach ($item in $items) {
+                if (Test-QuietPath $item.FullName) { continue }
+                $key = $item.FullName.ToLowerInvariant()
+                if ($seenEdge -contains $key) { continue }
+                $seenEdge += $key
+                if ($item.Length -lt 40000 -or $item.Length -gt 60000) { continue }
+
+                if (Test-IsSigned $item.FullName) {
+                    Add-Finding -Rule 'EDGE-DLL-REVIEW' -Severity Medium -Category Browser `
+                        -Title 'Unusual DLL in the Edge profile' -Target $item.FullName `
+                        -Detail ('{0}, signed; check the path before removing anything. Repair Edge from Settings if it does not belong.' -f (Format-Size $item.Length))
+                } else {
+                    Add-Finding -Rule 'EDGE-DLL' -Severity High -Category Browser `
+                        -Title 'Unsigned DLL in the Edge profile' -Target $item.FullName `
+                        -Detail ('{0}, unsigned; repair Edge from Settings and run the tool again' -f (Format-Size $item.Length))
+                }
+            }
+        }
+
+        $credentialFiles = @()
+        foreach ($rel in @(
+            'Google\Chrome\User Data\Default\Login Data',
+            'Microsoft\Edge\User Data\Default\Login Data',
+            'BraveSoftware\Brave-Browser\User Data\Default\Login Data'
+        )) {
+            $credentialFiles += (Join-Path $LocalAppData $rel)
+        }
+
+        if ($AppData) {
+            $firefox = Join-Path $AppData 'Mozilla\Firefox\Profiles'
+            if (Test-Path -LiteralPath $firefox) {
+                foreach ($profile in @(Get-ChildItem -LiteralPath $firefox -Directory -ErrorAction SilentlyContinue)) {
+                    $credentialFiles += (Join-Path $profile.FullName 'logins.json')
+                }
+            }
+        }
+
+        foreach ($path in $credentialFiles) {
+            if (-not (Test-Path -LiteralPath $path)) { continue }
+            if (Test-QuietPath $path) { continue }
+
+            $item = Get-Item -LiteralPath $path -ErrorAction SilentlyContinue
+            if (-not $item) { continue }
+
+            $age = $Now - $item.LastWriteTime
+            if ($age.TotalMinutes -ge 0 -and $age.TotalMinutes -le 10) {
+                Add-Finding -Rule 'BROWSER-CREDENTIALS' -Severity Low -Category Trace `
+                    -Title 'Saved-password database written recently' -Target $path `
+                    -Detail ('last write {0}; browsers write this during normal use too, so it is context only' -f $item.LastWriteTime.ToString('yyyy-MM-dd HH:mm:ss'))
+            }
+        }
+    }
+
+    if ($AppData) {
+        $leveldb = Join-Path $AppData 'discord\Local Storage\leveldb'
+        if (Test-Path -LiteralPath $leveldb) {
+            $recent = @(Get-ChildItem -LiteralPath $leveldb -File -Force -ErrorAction SilentlyContinue |
+                Where-Object {
+                    $age = $Now - $_.LastWriteTime
+                    $age.TotalMinutes -ge 0 -and $age.TotalMinutes -le 10
+                } | Select-Object -First 1)
+
+            if ($recent.Count -gt 0) {
+                Add-Finding -Rule 'DISCORD-TOKEN-STORE' -Severity Low -Category Trace `
+                    -Title 'Discord token store written recently' -Target $recent[0].FullName `
+                    -Detail ('last write {0}; Discord updates this while running, so it is context only' -f $recent[0].LastWriteTime.ToString('yyyy-MM-dd HH:mm:ss'))
+            }
+        }
+    }
+
+    Stop-Check
+}
+
+function Test-SourceInfection {
+    param([string]$SdkRoot = '', [string[]]$ProjectDirs = $null)
+
+    Start-Check 'Source-code infection'
+
+    if (-not $PSBoundParameters.ContainsKey('SdkRoot')) {
+        try {
+            $props = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows Kits\Installed Roots' -ErrorAction Stop
+            $SdkRoot = [string]$props.KitsRoot10
+        } catch {
+            $SdkRoot = ''
+        }
+    }
+
+    if ($SdkRoot) {
+        $include = Join-Path $SdkRoot 'Include'
+        if (Test-Path -LiteralPath $include) {
+            $headers = @()
+            try {
+                $headers = @(Get-ChildItem -LiteralPath $include -File -Recurse -Depth 3 -Filter 'windows.h' -ErrorAction SilentlyContinue)
+            } catch {
+                $headers = @()
+            }
+
+            foreach ($header in $headers) {
+                if (Test-QuietPath $header.FullName) { continue }
+                $text = Get-TextHead -Path $header.FullName -Bytes 131072
+                if ($text -match '(?i)namespace\s+VccLibaries') {
+                    Add-Finding -Rule 'SOURCE-SDK' -Severity High -Category Source `
+                        -Title 'Windows SDK header was infected' -Target $header.FullName `
+                        -Detail 'windows.h carries injected code (VccLibaries). Repair the Windows SDK from the Visual Studio installer before building again.'
+                }
+            }
+        }
+    }
+
+    if ($null -eq $ProjectDirs) {
+        $ProjectDirs = @()
+        if ($env:USERPROFILE) {
+            foreach ($sub in @('source', 'Documents', 'Desktop', 'Downloads', 'projects')) {
+                $candidate = Join-Path $env:USERPROFILE $sub
+                if (Test-Path -LiteralPath $candidate) { $ProjectDirs += $candidate }
+            }
+        }
+        foreach ($candidate in @('C:\Projects', 'C:\Users\Public')) {
+            if (Test-Path -LiteralPath $candidate) { $ProjectDirs += $candidate }
+        }
+        if ($env:LOCALAPPDATA) {
+            $candidate = Join-Path $env:LOCALAPPDATA 'Programs'
+            if (Test-Path -LiteralPath $candidate) { $ProjectDirs += $candidate }
+        }
+    }
+
+    $markerPattern = ('(?i)(' + [regex]::Escape($script:FamilyMarkers[0]) + '|' +
+        [regex]::Escape($script:FamilyMarkers[1]) + '|' +
+        [regex]::Escape($script:KnownC2Domains[0]) + '|VccLibaries|Luckyware|PFNMX_|PFNX_)')
+
+    $seen = @{}
+    foreach ($dir in $ProjectDirs) {
+        if (-not $dir -or -not (Test-Path -LiteralPath $dir)) { continue }
+        if (Test-QuietPath $dir) { continue }
+
+        $projects = @()
+        try {
+            $projects = @(Get-ChildItem -LiteralPath $dir -File -Recurse -Depth 6 -Filter '*.vcxproj' -ErrorAction SilentlyContinue)
+        } catch {
+            $projects = @()
+        }
+
+        foreach ($project in $projects) {
+            if (Test-QuietPath $project.FullName) { continue }
+            $key = $project.FullName.ToLowerInvariant()
+            if ($seen.ContainsKey($key)) { continue }
+            $seen[$key] = $true
+
+            $text = Get-TextHead -Path $project.FullName -Bytes 131072
+            $event = [regex]::Match($text, '(?is)<PreBuildEvent[^>]*>(.*?)</PreBuildEvent>')
+            if (-not $event.Success) { continue }
+            $body = $event.Groups[1].Value
+
+            $bad = $body -match $markerPattern
+            if (-not $bad) {
+                $bad = $body -match '(?i)powershell[^<]{0,120}(-enc(odedcommand)?\b|-w(indowstyle)?\s+h\b|DownloadString|DownloadFile|FromBase64String|Invoke-Expression|\biex\b)'
+            }
+            if (-not $bad) { continue }
+
+            Add-Finding -Rule 'SOURCE-VCXPROJ' -Severity High -Category Source `
+                -Title 'Visual Studio project runs a known scam command' -Target $project.FullName `
+                -Detail 'the PreBuildEvent carries a known indicator or a hidden download. Do not build the project until the event is removed.'
+        }
+
+        $images = @()
+        try {
+            $images = @(Get-ChildItem -LiteralPath $dir -File -Recurse -Depth 6 -Filter 'imgui_impl_win32.cpp' -ErrorAction SilentlyContinue)
+        } catch {
+            $images = @()
+        }
+
+        foreach ($source in $images) {
+            if (Test-QuietPath $source.FullName) { continue }
+            $key = $source.FullName.ToLowerInvariant()
+            if ($seen.ContainsKey($key)) { continue }
+            $seen[$key] = $true
+
+            $text = Get-TextHead -Path $source.FullName -Bytes 131072
+            if ($text -match '(?i)(VccLibaries|i-like\.boats)') {
+                Add-Finding -Rule 'SOURCE-IMGUI' -Severity High -Category Source `
+                    -Title 'ImGui source file was infected' -Target $source.FullName `
+                    -Detail 'imgui_impl_win32.cpp contains injected loader code. Restore the file from a clean copy.'
+            }
+        }
     }
 
     Stop-Check
@@ -2118,7 +2685,7 @@ function Invoke-Quarantine {
         return
     }
 
-    $answer = Get-Answer 'Move these to quarantine now? I will block the known C2 addresses too if Windows lets me.'
+    $answer = Get-Answer 'Move these to quarantine now? I will block the known C2 addresses and domains too if Windows lets me.'
     if ($answer -ne 'Y') {
         Write-Host ''
         Write-InfoLine 'Nothing changed. Run the tool again when you are ready.' 'Yellow'
@@ -2229,9 +2796,64 @@ function Invoke-Quarantine {
 
 #region firewall
 
+function Set-C2HostsBlock {
+    param([string]$HostsPath = '')
+
+    $result = [pscustomobject]@{ Changed = $false; Count = 0; Error = '' }
+
+    if (-not $HostsPath) { $HostsPath = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts' }
+    if (-not (Test-Path -LiteralPath $HostsPath)) {
+        $result.Error = 'hosts file not found'
+        return $result
+    }
+
+    try {
+        $original = [IO.File]::ReadAllText($HostsPath)
+        $kept = New-Object System.Collections.Generic.List[string]
+        $inBlock = $false
+
+        # Keep every line the user or Windows put there. Only the marked
+        # section owned by this tool is replaced, so running it twice is safe.
+        foreach ($line in ($original -split "`r?`n")) {
+            $trim = $line.Trim()
+            if ($trim -eq $script:HostsBlockStart) { $inBlock = $true; continue }
+            if ($trim -eq $script:HostsBlockEnd)   { $inBlock = $false; continue }
+            if (-not $inBlock) { $kept.Add($line) }
+        }
+        while ($kept.Count -gt 0 -and $kept[$kept.Count - 1].Trim() -eq '') {
+            $kept.RemoveAt($kept.Count - 1)
+        }
+
+        $lines = New-Object System.Collections.Generic.List[string]
+        foreach ($line in $kept) { $lines.Add($line) }
+        $lines.Add($script:HostsBlockStart)
+        foreach ($domain in $script:KnownC2Domains) { $lines.Add('0.0.0.0 ' + $domain) }
+        $lines.Add($script:HostsBlockEnd)
+
+        $content = ($lines -join "`r`n") + "`r`n"
+        if ($content -ne $original) {
+            $utf8 = New-Object System.Text.UTF8Encoding($false)
+            $temp  = $HostsPath + '.mbsr.tmp'
+            [IO.File]::WriteAllText($temp, $content, $utf8)
+            try {
+                Move-Item -LiteralPath $temp -Destination $HostsPath -Force -ErrorAction Stop
+            } catch {
+                [IO.File]::Copy($temp, $HostsPath, $true)
+                Remove-Item -LiteralPath $temp -Force -ErrorAction SilentlyContinue
+            }
+            $result.Changed = $true
+        }
+        $result.Count = $script:KnownC2Domains.Count
+    } catch {
+        $result.Error = $_.Exception.Message
+    }
+
+    return $result
+}
+
 function Set-C2Firewall {
     if (-not $script:IsAdmin) {
-        Write-InfoLine 'Firewall changes need an elevated window. Skipped.' 'Yellow'
+        Write-InfoLine 'Firewall and hosts changes need an elevated window. Skipped.' 'Yellow'
         return
     }
 
@@ -2245,6 +2867,13 @@ function Set-C2Firewall {
         } catch {
             Write-InfoLine ('Could not block ' + $ip + ': ' + $_.Exception.Message) 'Red'
         }
+    }
+
+    $hosts = Set-C2HostsBlock
+    if ($hosts.Error) {
+        Write-InfoLine ('Could not update the hosts file: ' + $hosts.Error) 'Red'
+    } else {
+        Write-InfoLine ('Blocked {0} known C2 domains in the hosts file' -f $hosts.Count) 'Green'
     }
 }
 
@@ -2824,6 +3453,8 @@ function Invoke-Main {
     Test-LauncherFiles
     Test-PayloadFiles
     Test-DiscordClient
+    Test-FamilySignatures
+    Test-MaliciousProcesses
     Test-StartupFolders
     Test-RunKeys
     Test-ScheduledTasks
@@ -2831,6 +3462,8 @@ function Invoke-Main {
     Test-WmiPersistence
     Test-ComHijacks
     Test-SystemTampering
+    Test-BrowserArtifacts
+    Test-SourceInfection
     Test-RunMru
     Test-ExecutionTraces
     Test-Network

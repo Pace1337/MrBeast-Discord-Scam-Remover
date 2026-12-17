@@ -10,7 +10,7 @@ It is one PowerShell file and one `.cmd` you double-click. No installer, no acco
 
 ```text
   +--------------------------------------------------------------------+
-  |  MrBeast Discord Scam Remover 2.4.0                                |
+  |  MrBeast Discord Scam Remover 2.5.0                                |
   |  MrBeast scam malware and AdobeARM implant: find and remove        |
   +--------------------------------------------------------------------+
 
@@ -36,7 +36,7 @@ It is one PowerShell file and one `.cmd` you double-click. No installer, no acco
   ...
   Verifying the cleanup
   ---------------------
-   Re-ran 12 removal checks: nothing from this family remains.
+   Re-ran 16 removal checks: nothing from this family remains.
   Quarantine folder: C:\Users\you\MrBeastScam_Quarantine\20261214-153000
   Report: C:\Users\you\MrBeastScam_Quarantine\20261214-153000\report.html
   Delete this quarantine folder for good? [y/N]
@@ -63,7 +63,7 @@ The message promises a share of a $2,500 MrBeast giveaway, or free credits on a 
 powershell.exe -w h -nop -ep bypass -File S836.ps1
 ```
 
-That command downloads a 5.9 MB executable disguised as Adobe ARM, starts it from memory, and adds a shortcut to your Startup folder so it comes back after a reboot. It talks to three command and control addresses. The full chain, with hashes and timestamps, is in [docs/MRBEAST-DISCORD-SCAM-ANALYSIS.md](docs/MRBEAST-DISCORD-SCAM-ANALYSIS.md).
+That command downloads a 5.9 MB executable disguised as Adobe ARM, starts it from memory, and adds a shortcut to your Startup folder so it comes back after a reboot. The reference sample talks to three command and control addresses; the wider family uses a list of 27 domains and five addresses, and the tool checks for all of them and blocks them locally during quarantine. The full chain, with hashes and timestamps, is in [docs/MRBEAST-DISCORD-SCAM-ANALYSIS.md](docs/MRBEAST-DISCORD-SCAM-ANALYSIS.md).
 
 The scam impersonates MrBeast. MrBeast, YouTube and Discord are not involved, and this project is not affiliated with any of them.
 
@@ -81,8 +81,8 @@ So this is the tool I wanted at the start, plus the notes I took along the way. 
 
 You need Windows 10 or 11. PowerShell 5.1 is already installed on both.
 
-1. Open the [Releases](../../releases) page and download the latest `MrBeast-Discord-Scam-Remover-2.4.0.zip`.
-2. Extract the zip anywhere. Desktop is fine. The archive has one top-level folder, so WinRAR and Explorer both unpack everything inside `MrBeast-Discord-Scam-Remover-2.4.0`.
+1. Open the [Releases](../../releases) page and download the latest `MrBeast-Discord-Scam-Remover-2.5.0.zip`.
+2. Extract the zip anywhere. Desktop is fine. The archive has one top-level folder, so WinRAR and Explorer both unpack everything inside `MrBeast-Discord-Scam-Remover-2.5.0`.
 3. Double-click **`MrBeast-Discord-Scam-Remover.cmd`**.
 4. Let Windows ask for administrator rights. Scheduled tasks, services and WMI cannot be read without them. If you refuse, the tool still runs and skips those checks.
 5. Read the findings. When it asks, say yes to quarantine. The tool moves the files, re-checks its removal rules and records whether anything is left, then opens the folder with `report.html`, a readable summary you can open in a browser, plus `README.txt` and `manifest.csv`. Then answer the delete question. The default is no.
@@ -107,10 +107,13 @@ There is no `irm ... | iex` one-liner in this project, on purpose. This tool exi
 | WMI consumers | `root\subscription` | Rare, but a classic add-on for this kit |
 | COM hijacks | `HKCU\Software\Classes\CLSID` | Points a trusted COM object at a file in `%TEMP%` |
 | Execution traces | Prefetch, BAM, RunMRU | Evidence, reported and left alone |
+| Family indicators | `%TEMP%`, profile folders, `ProgramData` | Known payload names (`Berok.exe`, `Retev.exe`), `PokerFace` and `Luckyware` markers and C2 domains. Desktop, Downloads, Public, generic markers and signed files are review notes only |
 
-It also checks `AppInit_DLLs`, `Winlogon` shell and userinit, `Image File Execution Options`, `SilentProcessExit`, a redirected Startup folder, the hosts file and live connections to the known C2 addresses. Those are reported for review, not removed automatically.
+It also checks `AppInit_DLLs`, `Winlogon` shell and userinit, `Image File Execution Options`, `SilentProcessExit`, a redirected Startup folder, the hosts file for C2 addresses and domains, the DNS cache, and live connections to the five known C2 addresses. Those are reported for review, not removed automatically.
 
-It also checks the Discord client itself. Token stealers often replace the `discord_desktop_core\index.js` loader inside Discord. A stock install is one line; a modified file with token, webhook, network or code-evaluation indicators is a High finding. The tool never changes the Discord files: the fix is reinstalling Discord from discord.com, then changing the password and revoking sessions. Known client mods such as BetterDiscord and Vencord are reported as Info, not malware.
+It also checks the Discord client itself. Token stealers often replace the `discord_desktop_core\index.js` loader inside Discord. A stock install is one line; a modified file with token, webhook, network or code-evaluation indicators is a High finding. It also reports `profapi.dll` inside a Discord `app-*` folder, since that system DLL does not belong there. The tool never changes the Discord files: the fix is reinstalling Discord from discord.com, then changing the password and revoking sessions. Known client mods such as BetterDiscord and Vencord are reported as Info, not malware.
+
+The wider family is covered too. The scan reports running `Berok.exe` or `Retev.exe` processes, scheduled tasks that run from a user-writable folder or carry a long encoded argument, `domain_actions.dll` or `well_known_domains.dll` in the Edge profile `Domain Actions` and `Well Known Domains` folders, very recent writes to browser saved-password files and the Discord token store, and an infected Windows SDK `windows.h`, Visual Studio `PreBuildEvent` or `imgui_impl_win32.cpp`. Those are findings to review: the tool never edits the browser, Edge profile, SDK or project files and does not quarantine them automatically.
 
 Every scan includes the deep sweep: the user profile, `ProgramData`, `Windows\Temp`, `Public`, and a shallow look at the other fixed drives. There is no flag to turn it on.
 
@@ -167,7 +170,7 @@ If you want to know what the tool will do before it does it, read the findings. 
 - **You decide.** After quarantine, the tool opens the folder and asks whether to delete it. The default answer is no. If you keep it, the next run offers to restore it.
 - **Narrow.** It removes only what it identifies. Your own tools, games and diagnostic scripts are left alone.
 - **Client files stay read-only.** The Discord check reads the client loader and reports it. It never edits or quarantines files inside the Discord installation; reinstall Discord to replace a modified client.
-- **No network.** The tool makes no outbound connection. It can add local firewall rules for the known C2 addresses as part of the quarantine step. The rules are named `MrBeastScamRemover - C2 block <ip>` and can be removed in Windows Firewall.
+- **No network.** The tool makes no outbound connection. When you confirm quarantine in an elevated window it adds local firewall rules for the five known C2 addresses, named `MrBeastScamRemover - C2 block <ip>`, and a marked `MrBeastScamRemover C2 block` section to the hosts file mapping the 27 known C2 domains to `0.0.0.0`. Existing hosts lines are kept. Remove the firewall rules or the marked hosts section if you want to undo the block.
 - **Never runs a sample.** Files are read, hashed and moved. Nothing else.
 
 ---
@@ -194,6 +197,8 @@ A password change does not end an open session. Revoking the sessions is the ste
 - It cannot remove a file that is running. Reboot and run it again.
 - Services are reported, never removed automatically. Deleting a service is how you break a machine.
 - A modified Discord client is reported, not repaired. Reinstall Discord from discord.com to replace its files.
+- The hosts-file block, firewall rules and DNS-cache lookup only cover the known C2 list. A variant with new infrastructure is not blocked, and the hosts block is written only when the window is elevated.
+- The Edge profile, browser credential-store, DNS-cache and source-code checks are report-only heuristics. A recent write or a single marker can be harmless; read the path before acting.
 - The post-cleanup verification re-runs the same removal checks; it is not a second antivirus.
 - If the infection used a mechanism that is not in the list above, the tool will say clean. The analysis in [docs/MRBEAST-DISCORD-SCAM-ANALYSIS.md](docs/MRBEAST-DISCORD-SCAM-ANALYSIS.md) explains how to check by hand.
 
@@ -231,7 +236,10 @@ It is malware, and calling it a virus is close enough. The loader is a PowerShel
 Yes. Windows PowerShell 5.1 is enough; PowerShell 7 also works. No Python, no .NET SDK, no installation.
 
 **Will it remove my own tools or game files?**
-It removes only what matches the loader, payload, launcher and persistence rules. It skips signed binaries, per-user installs under `%LOCALAPPDATA%\Programs`, and anything on your Desktop or Downloads unless the hash is a known sample.
+No. It removes only what matches the loader, payload, launcher, persistence and strong family-indicator rules in the usual payload folders. It skips signed binaries and per-user installs under `%LOCALAPPDATA%\Programs`. Files on your Desktop, Downloads or Public folder, generic markers such as `MainStub` or `LoaderFuncs`, and the browser, Edge profile and source-code findings are review notes only, never quarantined automatically.
+
+**Does it change my hosts file?**
+Only after you answer yes to quarantine, and only when the window is administrator. It keeps every existing line and adds a marked `MrBeastScamRemover C2 block` section that maps 27 known C2 domains to `0.0.0.0`. Running it again replaces only that section, and an unchanged file is not rewritten. Delete the marked section if you want to undo the block.
 
 **Why do some articles call this ClickFix?**
 ClickFix is the name the industry gave the "paste this command to prove you are human" trick. The MrBeast Discord scam is one campaign that uses it. Same technique, different bait.

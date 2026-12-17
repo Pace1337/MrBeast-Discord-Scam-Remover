@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented here. Maintained by [Pace1337](https://github.com/Pace1337).
 
+## 2.5.0 - 2026-12-17
+
+- Wider family coverage: five C2 addresses and 27 C2 domains from the fake-giveaway kit are now known indicators, used in command lines, files, the hosts file and the DNS cache.
+- Quarantine now blocks the 27 C2 domains in the hosts file, mapping them to `0.0.0.0` inside a marked `MrBeastScamRemover C2 block` section. Existing hosts lines are kept, the block is replaced in place on later runs, and an unchanged file is left untouched. It is written only alongside the firewall rules, when the window is elevated and you confirm quarantine.
+- Family indicators in files: `Berok.exe`, `Retev.exe`, the `PokerFace` and `Luckyware` markers and the known C2 domains are looked for in temp, profile and other user-writable folders. Strong indicators in the usual payload folders are High and can be quarantined; copies in Desktop, Downloads and Public, generic markers and signed files are Medium review notes only. A copy of the tool is never flagged.
+- Running `Berok.exe` or `Retev.exe` processes are reported as High and left for you to stop.
+- The Discord client check now reports `profapi.dll` inside a Discord `app-*` folder as a High finding, without touching the client files.
+- Scheduled tasks that run from a user-writable folder or carry a long encoded argument are reported as Medium review notes; hidden or encoded command lines stay High.
+- New report-only checks: known C2 domains in the hosts file pointed at other addresses or blocked, the DNS cache, the Edge profile folders `Domain Actions` and `Well Known Domains` for `domain_actions.dll` and `well_known_domains.dll`, recent writes to browser saved-password files and the Discord token store, an infected Windows SDK `windows.h`, a Visual Studio `PreBuildEvent` with a known indicator or hidden download, and an infected `imgui_impl_win32.cpp`. None of these are quarantined automatically.
+- The post-quarantine verification pass now re-runs 16 checks, including the new file, process, browser and source checks.
+
 ## 2.4.0 - 2026-12-17
 
 - Discord client check: the scan now reads the `discord_desktop_core\index.js` loader inside Discord, Discord PTB, Discord Canary and Discord Development. A stock install is the one-line `module.exports = require("./core.asar")` loader; anything else is reported.

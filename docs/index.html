@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MrBeast Discord Scam Remover — MrBeast Malware &amp; Hack Removal for Windows</title>
-<meta name="description" content="Finds and removes the MrBeast Discord scam malware on Windows: the fake giveaway loader, the AdobeARM implant, the Startup persistence and a modified Discord client. Quarantine first, verify the cleanup, no command-line switches.">
+<meta name="description" content="Finds and removes the MrBeast Discord scam malware on Windows: the fake giveaway loader, the AdobeARM implant, the Startup persistence, a modified Discord client and wider family indicators. Quarantine first, block the known C2 domains, verify the cleanup, no command-line switches.">
 <meta name="robots" content="index, follow">
 <meta name="author" content="Pace1337">
 <meta name="google-site-verification" content="0MFXaJdMx6Dq0XVj2AwihKd5j5_cU7tNOkybjR92uck">
@@ -66,6 +66,8 @@
       <div class="card"><span class="num">02</span><h3>AdobeARM implant</h3><p>The unsigned 5.9 MB executable, plus its VBS launcher and its forged version information.</p></div>
       <div class="card"><span class="num">03</span><h3>Persistence</h3><p>The Startup shortcut, Run values, scheduled tasks, WMI consumers and COM hijacks used by variants.</p></div>
       <div class="card"><span class="num">04</span><h3>Traces</h3><p>Prefetch, BAM and Run dialog history, reported as evidence and left alone. They are proof the payload ran, not an infection to erase.</p></div>
+      <div class="card"><span class="num">05</span><h3>Family indicators</h3><p>Known payload names such as <code>Berok.exe</code> and <code>Retev.exe</code>, the <code>PokerFace</code> and <code>Luckyware</code> markers and 27 C2 domains. Desktop, Downloads, generic markers and signed files are review notes only.</p></div>
+      <div class="card"><span class="num">06</span><h3>Local C2 block</h3><p>When you confirm quarantine, five firewall rules and a marked hosts-file block for the 27 known C2 domains, mapped to <code>0.0.0.0</code>. Existing hosts lines are kept.</p></div>
     </div>
   </section>
 
@@ -83,14 +85,46 @@
     <p>
       Known client mods such as BetterDiscord and Vencord are reported as
       <strong>Info</strong>, not malware. An unknown modification is
-      <strong>Medium</strong>.
+      <strong>Medium</strong>. A <code>profapi.dll</code> inside a Discord
+      <code>app-*</code> folder is reported as a <strong>High</strong> finding;
+      that system DLL does not belong in the client folder. The tool never
+      edits or quarantines those files.
+    </p>
+  </section>
+
+  <section>
+    <h2>Wider family coverage</h2>
+    <p>
+      Version 2.5.0 adds indicators from the same fake-giveaway kit: five C2
+      addresses and 27 C2 domains, the payload names <code>Berok.exe</code> and
+      <code>Retev.exe</code>, and family markers found in temp and profile
+      folders. Strong indicators in the usual payload folders can be
+      quarantined. Copies in Desktop, Downloads and Public, generic markers and
+      signed files are review notes only.
+    </p>
+    <p>
+      The scan also reports these for review, without removing anything:
+      running <code>Berok.exe</code> or <code>Retev.exe</code> processes,
+      scheduled tasks that run from a user-writable folder or carry a long
+      encoded argument, known C2 domains in the hosts file or the DNS cache,
+      <code>domain_actions.dll</code> or <code>well_known_domains.dll</code> in
+      the Edge profile, very recent writes to browser saved-password files or
+      the Discord token store, and an infected Windows SDK <code>windows.h</code>,
+      Visual Studio <code>PreBuildEvent</code> or <code>imgui_impl_win32.cpp</code>.
+    </p>
+    <p>
+      On quarantine, in an elevated window, the tool blocks the five C2
+      addresses in Windows Firewall and adds a marked
+      <code>MrBeastScamRemover C2 block</code> section to the hosts file. Every
+      existing line is kept, the block is replaced in place on later runs, and
+      an unchanged hosts file is not rewritten.
     </p>
   </section>
 
   <section>
     <h2>How it works</h2>
     <pre>  +--------------------------------------------------------------------+
-  |  MrBeast Discord Scam Remover 2.4.0                                |
+  |  MrBeast Discord Scam Remover 2.5.0                                |
   |  MrBeast scam malware and AdobeARM implant: find and remove        |
   +--------------------------------------------------------------------+
 
@@ -105,7 +139,7 @@
   ...
   Verifying the cleanup
   ---------------------
-   Re-ran 12 removal checks: nothing from this family remains.
+   Re-ran 16 removal checks: nothing from this family remains.
   Quarantine folder: C:\Users\you\MrBeastScam_Quarantine\20261214-153000
   Report: C:\Users\you\MrBeastScam_Quarantine\20261214-153000\report.html
   Delete this quarantine folder for good? [y/N]</pre>
@@ -126,7 +160,7 @@
     <p><strong>Verified restore.</strong> Every quarantined file is hashed after it moves. Restore checks that hash, and refuses a backup that changed or lives outside the run folder.</p>
     <p><strong>You decide twice.</strong> The folder opens for inspection. Only then does the tool ask whether to delete it. The default is no.</p>
     <p><strong>Undo without flags.</strong> If you keep the quarantine, the next run offers to restore it before scanning. There is no switch to remember.</p>
-    <p><strong>No network.</strong> The tool makes no outbound connection and never executes a sample.</p>
+    <p><strong>No network.</strong> The tool makes no outbound connection and never executes a sample. When you confirm quarantine in an elevated window it adds the local firewall rules and the marked hosts-file block; delete them to undo the block.</p>
   </section>
 
   <section>
@@ -154,6 +188,10 @@
     <details>
       <summary>How do I know the removal worked?</summary>
       <p>After you answer yes to quarantine, the tool re-runs its removal checks and shows a “Verifying the cleanup” result in the window and in <code>report.html</code>. If an item is still present, reboot and run the tool again. The final check is your own second run after the reboot, with zero high findings.</p>
+    </details>
+    <details>
+      <summary>Does it change my hosts file?</summary>
+      <p>Only after you answer yes to quarantine, and only when the window is administrator. It keeps every existing line and adds a marked <code>MrBeastScamRemover C2 block</code> section that maps 27 known C2 domains to <code>0.0.0.0</code>. Running the tool again replaces only that section, and an unchanged file is not rewritten. Delete the marked section to undo the block.</p>
     </details>
     <details>
       <summary>Is this tool safe?</summary>
@@ -196,8 +234,8 @@
       "name": "MrBeast Discord Scam Remover",
       "operatingSystem": "Windows 10, Windows 11",
       "applicationCategory": "SecurityApplication",
-      "softwareVersion": "2.4.0",
-      "description": "Finds and removes the MrBeast Discord scam malware, the fake AdobeARM implant and its Startup persistence on Windows, and checks the Discord client for token-stealer modifications, with quarantine for inspection, a readable HTML report, cleanup verification, verified restore and no command-line switches.",
+      "softwareVersion": "2.5.0",
+      "description": "Finds and removes the MrBeast Discord scam malware, the fake AdobeARM implant and its Startup persistence on Windows, checks the Discord client for token-stealer modifications, reports wider family indicators, recent browser or Discord credential-store writes and source-code infection, blocks the known C2 addresses and domains on quarantine, and never uses command-line switches.",
       "dateModified": "2026-12-17",
       "url": "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/",
       "downloadUrl": "https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/releases/latest",
@@ -238,6 +276,11 @@
           "@type": "Question",
           "name": "How do I know the removal worked?",
           "acceptedAnswer": { "@type": "Answer", "text": "After you answer yes to quarantine, the tool re-runs its removal checks and shows a Verifying the cleanup result in the window and in report.html. If an item is still present, reboot and run the tool again. The final check is your own second run after the reboot, with zero high findings." }
+        },
+        {
+          "@type": "Question",
+          "name": "Does it change my hosts file?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Only after you answer yes to quarantine, and only when the window is administrator. It keeps every existing line and adds a marked MrBeastScamRemover C2 block section that maps 27 known C2 domains to 0.0.0.0. Running the tool again replaces only that section, and an unchanged file is not rewritten. Delete the marked section to undo the block." }
         },
         {
           "@type": "Question",

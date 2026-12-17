@@ -5,7 +5,7 @@
 #
 # CI passes the version from the tag. Locally, the default is fine.
 param(
-    [string]$Version = '2.4.0'
+    [string]$Version = '2.5.0'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -28,7 +28,7 @@ Copy-Item -LiteralPath (Join-Path $root 'src\MrBeast-Discord-Scam-Remover.ps1') 
 Copy-Item -LiteralPath (Join-Path $root 'docs\MRBEAST-DISCORD-SCAM-REMOVAL.md') -Destination (Join-Path $stage 'MRBEAST-DISCORD-SCAM-REMOVAL.md')
 
 $readme = @'
-MrBeast Discord Scam Remover 2.4.0
+MrBeast Discord Scam Remover 2.5.0
 by Pace1337
 
 Double-click MrBeast-Discord-Scam-Remover.cmd.
@@ -44,9 +44,10 @@ and writes the result into report.html. Then it asks whether to delete the
 folder for good. The default is no. If you keep it, running the tool again will
 offer to put the files back. Restore checks each file against the manifest hash.
 
-It also reads the Discord client loader (discord_desktop_core\index.js) and
-reports a modified file that looks like a token stealer. It never changes the
-Discord files.
+It also reads the Discord client files and checks for wider family indicators,
+known scam processes, Edge profile DLLs, recent browser or Discord credential
+writes, and infected Windows SDK or project source. Those findings are for
+review and are never quarantined automatically.
 
 There are no switches to remember.
 

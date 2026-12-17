@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How to Remove the MrBeast Discord Scam Malware (Windows) | Pace1337</title>
-<meta name="description" content="Step-by-step removal of the MrBeast Discord scam malware on Windows. Check the fake AdobeARM folder and Startup shortcut, quarantine the loader, verify the cleanup, then delete it.">
+<meta name="description" content="Step-by-step removal of the MrBeast Discord scam malware on Windows. Check the fake AdobeARM folder, Startup shortcut and Discord client loader, quarantine the loader, verify the cleanup, then delete it.">
 <meta name="robots" content="index, follow">
 <meta name="author" content="Pace1337">
 <link rel="canonical" href="https://pace1337.github.io/MrBeast-Discord-Scam-Remover/remove-mrbeast-discord-scam.html">
@@ -44,7 +44,7 @@
     <a class="btn btn-primary" href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/releases/latest">Download the remover</a>
     <a class="btn btn-ghost" href="adobearm-s836-removal.html">AdobeARM and S836.ps1 details</a>
   </div>
-  <p class="meta">By <a href="https://github.com/Pace1337">Pace1337</a> · Last updated <time datetime="2026-12-16">December 16, 2026</time> · No installer · no account · no switches · Windows PowerShell 5.1</p>
+  <p class="meta">By <a href="https://github.com/Pace1337">Pace1337</a> · Last updated <time datetime="2026-12-17">December 17, 2026</time> · No installer · no account · no switches · Windows PowerShell 5.1</p>
 
   <section>
     <h2>Three checks that take a minute</h2>
@@ -81,11 +81,30 @@
   </section>
 
   <section>
+    <h2>Check the Discord client too</h2>
+    <p>
+      Token stealers often replace <code>discord_desktop_core\index.js</code>
+      inside the Discord install. A stock client ships a one-line loader that
+      loads <code>core.asar</code>. The remover reads that file in Discord,
+      Discord PTB, Canary and Development. A modified loader with token,
+      webhook, network or code-evaluation indicators is reported as
+      <code>HIGH</code>, because that is how a stealer injects itself.
+    </p>
+    <p>
+      The tool does not edit or quarantine files inside Discord. The fix is
+      reinstalling Discord from discord.com, then changing the password and
+      revoking sessions. Known client mods such as BetterDiscord and Vencord
+      are reported as <code>INFO</code>, not malware; an unknown modification is
+      <code>MEDIUM</code>.
+    </p>
+  </section>
+
+  <section>
     <h2>Automatic removal, no command line</h2>
     <ol class="steps">
-      <li>Download <code>MrBeast-Discord-Scam-Remover-2.3.0.zip</code> from the Releases page and extract it. The archive opens as one folder.</li>
+      <li>Download <code>MrBeast-Discord-Scam-Remover-2.4.0.zip</code> from the Releases page and extract it. The archive opens as one folder.</li>
       <li>Double-click <code>MrBeast-Discord-Scam-Remover.cmd</code>. Let Windows ask for administrator rights. If you refuse, it still scans and skips the checks that need elevation.</li>
-      <li>Read the findings. <code>HIGH</code> is this family. <code>MEDIUM</code> matches the profile but not a known sample, so check the path. <code>LOW</code> and <code>INFO</code> are traces and context.</li>
+      <li>Read the findings. <code>HIGH</code> is this family or a Discord client loader that looks like a token stealer. <code>MEDIUM</code> matches the profile or an unknown client change, so check the path. <code>LOW</code> and <code>INFO</code> are traces and context.</li>
       <li>Answer <code>y</code> to <code>Move these to quarantine now? [Y/n]</code>. The files move to <code>%USERPROFILE%\MrBeastScam_Quarantine\&lt;run&gt;</code>. The tool then re-runs its removal checks and prints <code>Verifying the cleanup</code>: if anything removable is still present, it names the item. Then the folder opens.</li>
       <li>Open <code>report.html</code> in a browser for the readable summary: what was found, what was moved, the cleanup verification result, and each backup file. <code>README.txt</code> and <code>manifest.csv</code> are in the same folder. The files keep a <code>.quarantine</code> extension, so they cannot run from there.</li>
       <li>Answer the second question, <code>Delete this quarantine folder for good? [y/N]</code>. The default is no. If you are not sure, press Enter and keep the folder. The next run offers to restore it after checking each file against the manifest.</li>
@@ -142,6 +161,7 @@
       <li>It does not detect a fully recompiled payload with a new size and no matching markers. The Startup and launcher checks still apply.</li>
       <li>It cannot restore stolen credentials or tell you what was sent.</li>
       <li>It reports services and traces for review. It does not delete them automatically.</li>
+      <li>It reports a modified Discord client; it does not repair it. Reinstall Discord from discord.com to replace the client files.</li>
     </ul>
     <p>
       The <a href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/blob/main/docs/MRBEAST-DISCORD-SCAM-VARIANTS.md">variants document</a>
@@ -158,6 +178,10 @@
     <details>
       <summary>Can it steal my Discord account?</summary>
       <p>Yes. The payload is built to run commands, take screenshots, log keystrokes and read browser data. If it ran with your user rights, assume any session open at that moment is compromised. Changing the password is not enough; revoke the sessions.</p>
+    </details>
+    <details>
+      <summary>Does the remover check the Discord client itself?</summary>
+      <p>Yes. It reads <code>discord_desktop_core\index.js</code> in Discord, Discord PTB, Canary and Development. A modified loader with token, webhook, network or code-evaluation indicators is a High finding, and the advice is to reinstall Discord from discord.com. Known client mods are reported as Info. The tool never changes the Discord files.</p>
     </details>
     <details>
       <summary>I pasted the command. Am I hacked?</summary>
@@ -205,9 +229,9 @@
     {
       "@type": "Article",
       "headline": "How to remove the MrBeast Discord scam malware",
-      "description": "Check the fake AdobeARM folder and Startup shortcut, quarantine the PowerShell loader, verify the cleanup, then delete it.",
+      "description": "Check the fake AdobeARM folder, Startup shortcut and Discord client loader, quarantine the PowerShell loader, verify the cleanup, then delete it.",
       "datePublished": "2026-12-14",
-      "dateModified": "2026-12-16",
+      "dateModified": "2026-12-17",
       "inLanguage": "en",
       "mainEntityOfPage": "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/remove-mrbeast-discord-scam.html",
       "author": { "@type": "Person", "name": "Pace1337", "url": "https://github.com/Pace1337" },
@@ -226,6 +250,11 @@
           "@type": "Question",
           "name": "Can the MrBeast Discord scam steal my Discord account?",
           "acceptedAnswer": { "@type": "Answer", "text": "Yes. The payload can run commands, take screenshots, log keystrokes and read browser data. If it ran with your user rights, assume any session open at that moment is compromised. Change the password and revoke the sessions." }
+        },
+        {
+          "@type": "Question",
+          "name": "Does the remover check the Discord client itself?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes. It reads discord_desktop_core/index.js in Discord, Discord PTB, Canary and Development. A modified loader with token, webhook, network or code-evaluation indicators is a High finding, and the advice is to reinstall Discord from discord.com. Known client mods are reported as Info. The tool never changes the Discord files." }
         },
         {
           "@type": "Question",

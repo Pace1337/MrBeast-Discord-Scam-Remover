@@ -10,7 +10,7 @@ It is one PowerShell file and one `.cmd` you double-click. No installer, no acco
 
 ```text
   +--------------------------------------------------------------------+
-  |  MrBeast Discord Scam Remover 2.3.0                                |
+  |  MrBeast Discord Scam Remover 2.4.0                                |
   |  MrBeast scam malware and AdobeARM implant: find and remove        |
   +--------------------------------------------------------------------+
 
@@ -36,7 +36,7 @@ It is one PowerShell file and one `.cmd` you double-click. No installer, no acco
   ...
   Verifying the cleanup
   ---------------------
-   Re-ran 11 removal checks: nothing from this family remains.
+   Re-ran 12 removal checks: nothing from this family remains.
   Quarantine folder: C:\Users\you\MrBeastScam_Quarantine\20261214-153000
   Report: C:\Users\you\MrBeastScam_Quarantine\20261214-153000\report.html
   Delete this quarantine folder for good? [y/N]
@@ -81,8 +81,8 @@ So this is the tool I wanted at the start, plus the notes I took along the way. 
 
 You need Windows 10 or 11. PowerShell 5.1 is already installed on both.
 
-1. Open the [Releases](../../releases) page and download the latest `MrBeast-Discord-Scam-Remover-2.3.0.zip`.
-2. Extract the zip anywhere. Desktop is fine. The archive has one top-level folder, so WinRAR and Explorer both unpack everything inside `MrBeast-Discord-Scam-Remover-2.3.0`.
+1. Open the [Releases](../../releases) page and download the latest `MrBeast-Discord-Scam-Remover-2.4.0.zip`.
+2. Extract the zip anywhere. Desktop is fine. The archive has one top-level folder, so WinRAR and Explorer both unpack everything inside `MrBeast-Discord-Scam-Remover-2.4.0`.
 3. Double-click **`MrBeast-Discord-Scam-Remover.cmd`**.
 4. Let Windows ask for administrator rights. Scheduled tasks, services and WMI cannot be read without them. If you refuse, the tool still runs and skips those checks.
 5. Read the findings. When it asks, say yes to quarantine. The tool moves the files, re-checks its removal rules and records whether anything is left, then opens the folder with `report.html`, a readable summary you can open in a browser, plus `README.txt` and `manifest.csv`. Then answer the delete question. The default is no.
@@ -109,6 +109,8 @@ There is no `irm ... | iex` one-liner in this project, on purpose. This tool exi
 | Execution traces | Prefetch, BAM, RunMRU | Evidence, reported and left alone |
 
 It also checks `AppInit_DLLs`, `Winlogon` shell and userinit, `Image File Execution Options`, `SilentProcessExit`, a redirected Startup folder, the hosts file and live connections to the known C2 addresses. Those are reported for review, not removed automatically.
+
+It also checks the Discord client itself. Token stealers often replace the `discord_desktop_core\index.js` loader inside Discord. A stock install is one line; a modified file with token, webhook, network or code-evaluation indicators is a High finding. The tool never changes the Discord files: the fix is reinstalling Discord from discord.com, then changing the password and revoking sessions. Known client mods such as BetterDiscord and Vencord are reported as Info, not malware.
 
 Every scan includes the deep sweep: the user profile, `ProgramData`, `Windows\Temp`, `Public`, and a shallow look at the other fixed drives. There is no flag to turn it on.
 
@@ -164,6 +166,7 @@ If you want to know what the tool will do before it does it, read the findings. 
 - **Verified restore.** Every quarantined file is hashed after it moves. Restore checks that hash, and refuses a backup that changed or lives outside the run folder.
 - **You decide.** After quarantine, the tool opens the folder and asks whether to delete it. The default answer is no. If you keep it, the next run offers to restore it.
 - **Narrow.** It removes only what it identifies. Your own tools, games and diagnostic scripts are left alone.
+- **Client files stay read-only.** The Discord check reads the client loader and reports it. It never edits or quarantines files inside the Discord installation; reinstall Discord to replace a modified client.
 - **No network.** The tool makes no outbound connection. It can add local firewall rules for the known C2 addresses as part of the quarantine step. The rules are named `MrBeastScamRemover - C2 block <ip>` and can be removed in Windows Firewall.
 - **Never runs a sample.** Files are read, hashed and moved. Nothing else.
 
@@ -190,6 +193,7 @@ A password change does not end an open session. Revoking the sessions is the ste
 - It does not restore stolen credentials.
 - It cannot remove a file that is running. Reboot and run it again.
 - Services are reported, never removed automatically. Deleting a service is how you break a machine.
+- A modified Discord client is reported, not repaired. Reinstall Discord from discord.com to replace its files.
 - The post-cleanup verification re-runs the same removal checks; it is not a second antivirus.
 - If the infection used a mechanism that is not in the list above, the tool will say clean. The analysis in [docs/MRBEAST-DISCORD-SCAM-ANALYSIS.md](docs/MRBEAST-DISCORD-SCAM-ANALYSIS.md) explains how to check by hand.
 

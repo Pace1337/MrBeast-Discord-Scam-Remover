@@ -4,7 +4,7 @@ The short version: check for the fake giveaway malware, quarantine it, read the 
 
 ## 1. Get the tool
 
-Download the latest `MrBeast-Discord-Scam-Remover-2.3.0.zip` from the Releases page and extract it. Inside the folder you get four files; two of them are the tool.
+Download the latest `MrBeast-Discord-Scam-Remover-2.4.0.zip` from the Releases page and extract it. Inside the folder you get four files; two of them are the tool.
 
 ## 2. Unblock it, if Windows asks
 
@@ -20,7 +20,9 @@ Double-click **`MrBeast-Discord-Scam-Remover.cmd`**. Accept the administrator pr
 
 The tool prints what it is checking. A line that ends with `clean` means nothing was found in that section. `1 finding` means something was found, and the details are printed underneath with the full path.
 
-Read the findings. `HIGH` is this family. `MEDIUM` matches the profile but not a known sample: look at the path before agreeing. `LOW` and `INFO` are traces and context.
+Read the findings. `HIGH` is this family, or a Discord client loader that looks like a token stealer. `MEDIUM` matches the profile or an unknown client change: look at the path before agreeing. `LOW` and `INFO` are traces and context.
+
+The scan also reads the Discord client loader, `discord_desktop_core\index.js`, in Discord, Discord PTB, Canary and Development. A stock file is one line. A modified loader with token, webhook, network or code-evaluation indicators is reported as `HIGH`; known client mods such as BetterDiscord and Vencord are `INFO`, and an unknown change is `MEDIUM`. The tool never changes those files. If the finding is a stealer indicator, reinstall Discord from discord.com, then change the password and revoke sessions.
 
 ## 4. Quarantine
 
@@ -77,6 +79,7 @@ Removing the file does not close the session the attacker already has. Revoking 
 - The scan itself never changes anything. You can close the window before answering the first question.
 - The readable report is `report.html` inside the quarantine folder. It opens offline and runs no scripts. `report.json` carries the same data for scripts.
 - The firewall rules are named `MrBeastScamRemover - C2 block <ip>`. Remove them in Windows Firewall if you want.
+- A modified Discord client is reported, not repaired. Reinstall Discord from discord.com to replace its files.
 - To inspect a `.quarantine` file, right-click it, choose **Open with**, then **Notepad**. Do not rename it back and run it.
 
 ## What not to do

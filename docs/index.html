@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MrBeast Discord Scam Remover — MrBeast Malware &amp; Hack Removal for Windows</title>
-<meta name="description" content="Finds and removes the MrBeast Discord scam malware on Windows: the fake giveaway loader, the AdobeARM implant and the Startup persistence. Quarantine first, verify the cleanup, no command-line switches.">
+<meta name="description" content="Finds and removes the MrBeast Discord scam malware on Windows: the fake giveaway loader, the AdobeARM implant, the Startup persistence and a modified Discord client. Quarantine first, verify the cleanup, no command-line switches.">
 <meta name="robots" content="index, follow">
 <meta name="author" content="Pace1337">
 <meta name="google-site-verification" content="0MFXaJdMx6Dq0XVj2AwihKd5j5_cU7tNOkybjR92uck">
@@ -47,7 +47,7 @@
     <a class="btn btn-primary" href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/releases/latest">Download for Windows</a>
     <a class="btn btn-ghost" href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover">Read the source</a>
   </div>
-  <p class="meta">By <a href="https://github.com/Pace1337">Pace1337</a> · Last updated <time datetime="2026-12-16">December 16, 2026</time> · Free · no installer · no account · no network connection · no switches</p>
+  <p class="meta">By <a href="https://github.com/Pace1337">Pace1337</a> · Last updated <time datetime="2026-12-17">December 17, 2026</time> · Free · no installer · no account · no network connection · no switches</p>
 
   <section>
     <h2>Am I infected?</h2>
@@ -70,9 +70,27 @@
   </section>
 
   <section>
+    <h2>Discord client check</h2>
+    <p>
+      Token stealers often replace <code>discord_desktop_core\index.js</code>
+      inside the Discord install. A stock client is a one-line loader. The tool
+      reads that file in Discord, Discord PTB, Canary and Development, and
+      reports a modified loader with token, webhook, network or code-evaluation
+      indicators as <strong>High</strong>. It never edits or quarantines the
+      Discord files: the fix is reinstalling Discord from discord.com, then
+      changing the password and revoking sessions.
+    </p>
+    <p>
+      Known client mods such as BetterDiscord and Vencord are reported as
+      <strong>Info</strong>, not malware. An unknown modification is
+      <strong>Medium</strong>.
+    </p>
+  </section>
+
+  <section>
     <h2>How it works</h2>
     <pre>  +--------------------------------------------------------------------+
-  |  MrBeast Discord Scam Remover 2.3.0                                |
+  |  MrBeast Discord Scam Remover 2.4.0                                |
   |  MrBeast scam malware and AdobeARM implant: find and remove        |
   +--------------------------------------------------------------------+
 
@@ -87,7 +105,7 @@
   ...
   Verifying the cleanup
   ---------------------
-   Re-ran 11 removal checks: nothing from this family remains.
+   Re-ran 12 removal checks: nothing from this family remains.
   Quarantine folder: C:\Users\you\MrBeastScam_Quarantine\20261214-153000
   Report: C:\Users\you\MrBeastScam_Quarantine\20261214-153000\report.html
   Delete this quarantine folder for good? [y/N]</pre>
@@ -124,6 +142,10 @@
     <details>
       <summary>Can it steal my Discord account?</summary>
       <p>Yes. The payload can run commands, take screenshots, log keystrokes and read browser data. If it ran with your user rights, assume any session open at that moment is compromised. Changing the password is not enough: revoke the sessions in Discord Settings, Devices.</p>
+    </details>
+    <details>
+      <summary>Does the tool check the Discord client itself?</summary>
+      <p>Yes. It reads <code>discord_desktop_core\index.js</code> in Discord, Discord PTB, Canary and Development. A modified loader with token, webhook, network or code-evaluation indicators is a High finding, and the advice is to reinstall Discord from discord.com. Known client mods such as BetterDiscord and Vencord are reported as Info. The tool never changes the Discord files.</p>
     </details>
     <details>
       <summary>I pasted the command. Am I hacked?</summary>
@@ -174,9 +196,9 @@
       "name": "MrBeast Discord Scam Remover",
       "operatingSystem": "Windows 10, Windows 11",
       "applicationCategory": "SecurityApplication",
-      "softwareVersion": "2.3.0",
-      "description": "Finds and removes the MrBeast Discord scam malware, the fake AdobeARM implant and its Startup persistence on Windows, with quarantine for inspection, a readable HTML report, cleanup verification, verified restore and no command-line switches.",
-      "dateModified": "2026-12-16",
+      "softwareVersion": "2.4.0",
+      "description": "Finds and removes the MrBeast Discord scam malware, the fake AdobeARM implant and its Startup persistence on Windows, and checks the Discord client for token-stealer modifications, with quarantine for inspection, a readable HTML report, cleanup verification, verified restore and no command-line switches.",
+      "dateModified": "2026-12-17",
       "url": "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/",
       "downloadUrl": "https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/releases/latest",
       "codeRepository": "https://github.com/Pace1337/MrBeast-Discord-Scam-Remover",
@@ -201,6 +223,11 @@
           "@type": "Question",
           "name": "Can it steal my Discord account?",
           "acceptedAnswer": { "@type": "Answer", "text": "Yes. The payload can run commands, take screenshots, log keystrokes and read browser data. If it ran with your user rights, assume any session open at that moment is compromised and revoke the sessions in Discord Settings, Devices." }
+        },
+        {
+          "@type": "Question",
+          "name": "Does the tool check the Discord client itself?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes. It reads discord_desktop_core/index.js in Discord, Discord PTB, Canary and Development. A modified loader with token, webhook, network or code-evaluation indicators is a High finding, and the advice is to reinstall Discord from discord.com. Known client mods such as BetterDiscord and Vencord are reported as Info. The tool never changes the Discord files." }
         },
         {
           "@type": "Question",

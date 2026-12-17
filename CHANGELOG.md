@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here. Maintained by [Pace1337](https://github.com/Pace1337).
 
+## 2.4.0 - 2026-12-17
+
+- Discord client check: the scan now reads the `discord_desktop_core\index.js` loader inside Discord, Discord PTB, Discord Canary and Discord Development. A stock install is the one-line `module.exports = require("./core.asar")` loader; anything else is reported.
+- A modified loader with token, webhook, network or code-evaluation indicators is a High finding, because that is how Discord token stealers inject themselves. It is reported for manual review and never quarantined: the fix is reinstalling Discord from discord.com, then changing the password and revoking sessions.
+- A known client mod (BetterDiscord, Vencord, Equicord, Powercord, GooseMod, Replugged) is reported as Info, not as malware. An unknown modification is Medium.
+- Extra `.js` files in the same folder are reported too, at High when they carry the same indicators and Medium otherwise.
+- The check runs on every scan and in the post-quarantine verification pass.
+
 ## 2.3.0 - 2026-12-16
 
 - Cleanup verification: after the quarantine step the tool re-runs its removal checks and reports whether anything it can remove is still present.

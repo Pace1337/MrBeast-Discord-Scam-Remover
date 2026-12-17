@@ -12,13 +12,13 @@ the manifest, and restore checks each file hash before putting it back.
 After a quarantine it runs the removal checks again and records whether
 anything is still there.
 
-Version 2.3.0. MIT. Built by Pace1337.
+Version 2.4.0. MIT. Built by Pace1337.
 #>
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference    = 'SilentlyContinue'
 
-$script:Version = '2.3.0'
+$script:Version = '2.4.0'
 $script:RunId   = Get-Date -Format 'yyyyMMdd-HHmmss'
 
 $script:QuarantineRoot = Join-Path $env:USERPROFILE 'MrBeastScam_Quarantine'
@@ -62,7 +62,8 @@ $script:VerificationChecks = @(
     'Test-WmiPersistence',
     'Test-ComHijacks',
     'Test-SystemTampering',
-    'Test-Network'
+    'Test-Network',
+    'Test-DiscordClient'
 )
 
 # Hashes from the sample I took apart. Variants change names, sizes and
@@ -492,6 +493,81 @@ function Get-CommandRisk {
     return [pscustomobject]@{ Score = $score; Reasons = $reasons }
 }
 
+function Get-DiscordClientVerdict {
+    param([string]$Text)
+
+    $verdict = [pscustomobject]@{
+        Kind    = 'stock'
+        High    = $false
+        Reasons = New-Object System.Collections.Generic.List[string]
+    }
+
+    if (-not $Text) {
+        $verdict.Kind = 'modified'
+        $verdict.Reasons.Add('the file is empty or unreadable')
+        return $verdict
+    }
+
+    # A stock Discord install ships a one-line loader. Everything else is
+    # either a client mod, an update that changed the file, or an injection.
+    if ($Text -match '^\s*module\.exports\s*=\s*require\(\s*[''"]\./core\.asar[''"]\s*\)\s*;?\s*$') {
+        return $verdict
+    }
+
+    if ($Text -match '(?i)(betterdiscord|vencord|equicord|powercord|goosemod|replugged)' -and
+        $Text -match '(?i)(require|asar|inject|patcher)') {
+        $verdict.Kind = 'mod'
+        return $verdict
+    }
+
+    $network     = $false
+    $credentials = $false
+
+    if ($Text -match '(?i)discord(app)?\.com/api/webhooks') {
+        $verdict.Reasons.Add('contains a Discord webhook URL')
+        $verdict.High = $true
+    }
+
+    if ($Text -match '(?i)(getItem\s*\(\s*[''"]token[''"]|localStorage\s*\.\s*token|localStorage\s*\[\s*[''"]token[''"]\s*\])') {
+        $verdict.Reasons.Add('reads the stored Discord token')
+        $verdict.High = $true
+    }
+
+    if ($Text -match '(?i)(child_process|execSync|spawnSync)') {
+        $verdict.Reasons.Add('starts another program')
+        $verdict.High = $true
+    }
+
+    if ($Text -match '(?i)\beval\s*\(' -or $Text -cmatch '\bFunction\s*\(') {
+        $verdict.Reasons.Add('evaluates code built at runtime')
+        $verdict.High = $true
+    }
+
+    if ($Text -match '(?i)(atob|Buffer\.from)\s*\(') {
+        $verdict.Reasons.Add('decodes encoded data')
+    }
+
+    if ($Text -match '(?i)(fetch|XMLHttpRequest|https?\.request)\s*\(') {
+        $verdict.Reasons.Add('sends data over the network')
+        $network = $true
+    }
+
+    if ($Text -match '(?i)(token|password|credit card|wallet|seed phrase)') {
+        $verdict.Reasons.Add('references credentials or wallet data')
+        $credentials = $true
+    }
+
+    if ($network -and $credentials) { $verdict.High = $true }
+
+    if ($verdict.Reasons.Count -gt 0) {
+        $verdict.Kind = 'suspicious'
+    } else {
+        $verdict.Kind = 'modified'
+    }
+
+    return $verdict
+}
+
 function Get-RegPath {
     param([string]$PSPath)
     return ($PSPath -replace '^HKCU:', 'HKEY_CURRENT_USER' -replace '^HKLM:', 'HKEY_LOCAL_MACHINE' -replace '^HKCR:', 'HKEY_CLASSES_ROOT')
@@ -798,6 +874,97 @@ function Test-PayloadFiles {
                 -Detail ('{0}, legitimate Adobe ARM is installed under Program Files' -f (Format-Size $item.Length)) `
                 -Sha256 (Get-FileSha256 $item.FullName) `
                 -Removable -Action 'Quarantine' -ActionLabel 'move to quarantine'
+        }
+    }
+
+    Stop-Check
+}
+
+function Test-DiscordClient {
+    param([string[]]$Roots = @())
+
+    Start-Check 'Discord client files'
+
+    if (-not $Roots -or $Roots.Count -eq 0) {
+        $Roots = @()
+        if ($env:LOCALAPPDATA) {
+            foreach ($name in @('Discord', 'DiscordPTB', 'DiscordCanary', 'DiscordDevelopment')) {
+                $Roots += (Join-Path $env:LOCALAPPDATA $name)
+            }
+        }
+    }
+
+    $seen = @{}
+
+    foreach ($root in $Roots) {
+        if (-not $root -or -not (Test-Path -LiteralPath $root)) { continue }
+        if (Test-QuietPath $root) { continue }
+
+        $apps = @(Get-ChildItem -LiteralPath $root -Directory -Filter 'app-*' -ErrorAction SilentlyContinue)
+        foreach ($app in $apps) {
+            $modules = Join-Path $app.FullName 'modules'
+            if (-not (Test-Path -LiteralPath $modules)) { continue }
+
+            $cores = @(Get-ChildItem -LiteralPath $modules -Directory -Filter 'discord_desktop_core*' -ErrorAction SilentlyContinue)
+            foreach ($core in $cores) {
+                $folder = Join-Path $core.FullName 'discord_desktop_core'
+                if (-not (Test-Path -LiteralPath $folder)) {
+                    if (Test-Path -LiteralPath (Join-Path $core.FullName 'index.js')) { $folder = $core.FullName } else { continue }
+                }
+
+                $index = Join-Path $folder 'index.js'
+                if (Test-Path -LiteralPath $index) {
+                    $key = $index.ToLowerInvariant()
+                    if (-not $seen.ContainsKey($key)) {
+                        $seen[$key] = $true
+                        $text = Get-TextHead -Path $index -Bytes 65536
+                        $verdict = Get-DiscordClientVerdict -Text $text
+
+                        if ($verdict.Kind -eq 'mod') {
+                            Add-Finding -Rule 'DISCORD-MOD' -Severity Info -Category Discord `
+                                -Title 'Discord client mod detected' -Target $index `
+                                -Detail 'index.js loads a known client mod. A mod is not malware, but a stolen token works with or without one.'
+                        } elseif ($verdict.Kind -eq 'suspicious') {
+                            $why = ($verdict.Reasons | Select-Object -First 4) -join '; '
+                            if ($verdict.High) {
+                                Add-Finding -Rule 'DISCORD-INJECTED' -Severity High -Category Discord `
+                                    -Title 'Discord client file looks like a token stealer' -Target $index `
+                                    -Detail ('index.js is not the stock loader: {0}. Reinstall Discord from discord.com, then change the password and revoke sessions.' -f $why)
+                            } else {
+                                Add-Finding -Rule 'DISCORD-MODIFIED' -Severity Medium -Category Discord `
+                                    -Title 'Discord client file was modified' -Target $index `
+                                    -Detail ('index.js is not the stock loader: {0}. Check the file; if you did not install a mod, reinstall Discord.' -f $why)
+                            }
+                        } elseif ($verdict.Kind -eq 'modified') {
+                            Add-Finding -Rule 'DISCORD-MODIFIED' -Severity Medium -Category Discord `
+                                -Title 'Discord client file was modified' -Target $index `
+                                -Detail 'index.js differs from the stock loader. A client mod or an update can do this; a token stealer can too. Reinstall Discord if you did not install a mod.'
+                        }
+                    }
+                }
+
+                $extra = @(Get-ChildItem -LiteralPath $folder -File -Filter '*.js' -ErrorAction SilentlyContinue |
+                    Where-Object { $_.Name -ine 'index.js' })
+                foreach ($file in $extra) {
+                    $key = $file.FullName.ToLowerInvariant()
+                    if ($seen.ContainsKey($key)) { continue }
+                    $seen[$key] = $true
+
+                    $text = Get-TextHead -Path $file.FullName -Bytes 65536
+                    $verdict = Get-DiscordClientVerdict -Text $text
+
+                    if ($verdict.Kind -eq 'suspicious' -and $verdict.High) {
+                        $why = ($verdict.Reasons | Select-Object -First 4) -join '; '
+                        Add-Finding -Rule 'DISCORD-EXTRA' -Severity High -Category Discord `
+                            -Title 'Extra script in the Discord client folder looks like a token stealer' -Target $file.FullName `
+                            -Detail ('{0}: {1}. Reinstall Discord from discord.com, then change the password and revoke sessions.' -f $file.Name, $why)
+                    } else {
+                        Add-Finding -Rule 'DISCORD-EXTRA' -Severity Medium -Category Discord `
+                            -Title 'Extra script in the Discord client folder' -Target $file.FullName `
+                            -Detail ('{0} is not part of a stock Discord install. Check it before deleting anything; reinstalling Discord replaces the folder.' -f $file.Name)
+                    }
+                }
+            }
         }
     }
 
@@ -2656,6 +2823,7 @@ function Invoke-Main {
     Test-LoaderFiles
     Test-LauncherFiles
     Test-PayloadFiles
+    Test-DiscordClient
     Test-StartupFolders
     Test-RunKeys
     Test-ScheduledTasks

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MrBeast Discord Scam Variants and Detection Limits | Pace1337</title>
-<meta name="description" content="What changes between MrBeast Discord scam variants, how the remover scores loaders, payloads, metadata and Startup persistence, plus ClickFix clipboard lures, fake AI editor extensions and fake Java runtime sideloads, and what it does not detect.">
+<meta name="description" content="What changes between MrBeast Discord scam variants, how the remover scores loaders, payloads, metadata and Startup persistence, plus ClickFix clipboard lures, fake AI editor extensions, fake Java runtime sideloads, the report-only browser hijack guard and what it does not detect.">
 <meta name="robots" content="index, follow">
 <meta name="author" content="Pace1337">
 <link rel="canonical" href="https://pace1337.github.io/MrBeast-Discord-Scam-Remover/mrbeast-discord-scam-variants.html">
@@ -101,6 +101,7 @@
           <tr><td>Scheduled tasks</td><td>Commands from user-writable folders or with a long encoded argument</td><td>Review note; hidden or encoded command lines are scored High</td></tr>
           <tr><td>Network</td><td>Live connections to the five C2 addresses, hosts file entries, the 27 C2 domains in the hosts file or DNS cache</td><td>Reported; domains and addresses blocked on quarantine</td></tr>
           <tr><td>Browser artifacts</td><td>Edge profile <code>domain_actions.dll</code> and <code>well_known_domains.dll</code>; recent browser saved-password or Discord token-store writes</td><td>Reported only</td></tr>
+          <tr><td>Browser hijack guard</td><td>Forced extension policies in five Chromium browsers and Firefox, unpacked or temporary add-ons, family markers or brands in installed extension files, and browser launch flags on processes and shortcuts</td><td>Report-only: Medium for policies, unpacked add-ons and launch flags; High for a non-store policy URL, a family match or an extension path in Temp or Downloads. Nothing in a browser profile, policy or shortcut is changed</td></tr>
           <tr><td>Source-code infection</td><td>SDK <code>windows.h</code>, <code>.vcxproj</code> <code>PreBuildEvent</code> or <code>imgui_impl_win32.cpp</code> with known markers or a hidden download</td><td>Reported only</td></tr>
         </tbody>
       </table>
@@ -141,6 +142,22 @@
   </section>
 
   <section>
+    <h2>Browser hijack guard</h2>
+    <p>
+      Version 2.7.0 checks the browser side of the same family. Everything in
+      this section is report-only: the tool never uninstalls an extension, edits
+      a browser profile or policy key, resets browser settings, stops a browser
+      or changes a shortcut.
+    </p>
+    <ul>
+      <li><strong>Forced extension policies.</strong> <code>ExtensionInstallForcelist</code> and <code>ExtensionSettings</code> policy keys for Edge, Chrome, Brave, Chromium and Vivaldi in <code>HKLM</code> and <code>HKCU</code>, plus Firefox <code>distribution\policies.json</code> (<code>Extensions.Install</code> and <code>ExtensionSettings</code> with <code>force_installed</code>). A policy that points at a non-store update URL is High; an official store URL is Medium. The known store hosts are <code>clients2.google.com</code>, <code>chrome.google.com</code>, <code>chromewebstore.google.com</code>, <code>edge.microsoft.com</code>, <code>microsoftedge.microsoft.com</code> and <code>addons.mozilla.org</code>.</li>
+      <li><strong>Unpacked or temporary add-ons.</strong> Chromium <code>Preferences</code> and <code>Secure Preferences</code> entries with location 4 (unpacked or developer mode) or location 8 (loaded from the command line), or with a path in a Temp or Downloads folder outside the browser profile, are Medium. Active Firefox add-ons in <code>extensions.json</code> with location <code>app-temporary</code> or a Temp or Downloads path outside the profile are Medium too.</li>
+      <li><strong>Family-matching extensions.</strong> Installed Chromium extension folders and Firefox add-ons whose name, manifest or JavaScript files (up to 40 <code>.js</code> files, first and last 128 KB) contain a strong family marker, a known C2 domain or a Geaix/Alpme brand, domain or endpoint are High. Generic marker names are left out to avoid flagging ordinary helper extensions.</li>
+      <li><strong>Launch flags.</strong> Running <code>msedge.exe</code>, <code>chrome.exe</code>, <code>brave.exe</code>, <code>vivaldi.exe</code>, <code>chromium.exe</code>, <code>firefox.exe</code> or <code>opera.exe</code> processes, and Start Menu or taskbar shortcuts, with <code>--load-extension</code>, <code>--disable-extensions-except</code> or <code>--remote-debugging-port</code> / <code>--remote-debugging-pipe</code> are reported. An extension path in Temp or Downloads is High; other load or debugging flags are Medium.</li>
+    </ul>
+  </section>
+
+  <section>
     <h2>The obfuscation heuristic</h2>
     <p>
       The reference loader stores the real script as pairs of English words.
@@ -174,6 +191,7 @@
       <li><strong>A repacked editor extension.</strong> New brand names, new endpoint strings or markers outside the first and last 256 KB of <code>extension.js</code> are not matched. Brand folder matches are name-based, and the check is report-only.</li>
       <li><strong>A sideload outside the staging pattern.</strong> A fake Java folder whose name does not match the update-style pattern, or a rogue DLL with another filename, is not quarantined. A digitally signed DLL is a review note, not an automatic removal.</li>
       <li><strong>A fake AI domain that left the DNS cache.</strong> Those domains are reported from the DNS cache only and are never added to the hosts block or firewall rules.</li>
+      <li><strong>A clean repacked browser extension.</strong> Family matching uses names, manifest metadata and the first and last 128 KB of up to 40 JavaScript files per installed extension. New brands, new endpoints or markers outside those edges are not matched. The policy check covers the listed browser keys and Firefox <code>policies.json</code>, not every Chromium fork, and an official store-installed extension is only a review note unless it matches the family. Browser findings are never removed or repaired automatically.</li>
     </ul>
   </section>
 
@@ -230,7 +248,7 @@
     {
       "@type": "Article",
       "headline": "MrBeast Discord scam variants and what the remover detects",
-      "description": "What changes between MrBeast Discord scam variants, how the remover scores loaders, payloads, metadata and Startup persistence, plus ClickFix clipboard lures, fake AI editor extensions and fake Java runtime sideloads, and what it does not detect.",
+      "description": "What changes between MrBeast Discord scam variants, how the remover scores loaders, payloads, metadata and Startup persistence, plus ClickFix clipboard lures, fake AI editor extensions, fake Java runtime sideloads, the report-only browser hijack guard and what it does not detect.",
       "datePublished": "2026-12-14",
       "dateModified": "2026-12-18",
       "inLanguage": "en",

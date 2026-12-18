@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How to Remove the MrBeast Discord Scam Malware (Windows) | Pace1337</title>
-<meta name="description" content="Step-by-step removal of the MrBeast Discord scam malware on Windows. Check the fake AdobeARM folder, Startup shortcut and Discord client loader, clear a ClickFix clipboard lure, check fake AI editor extensions and fake jli.dll sideloads, quarantine the loader, block the known C2 domains, verify the cleanup, then delete it.">
+<meta name="description" content="Step-by-step removal of the MrBeast Discord scam malware on Windows. Check the fake AdobeARM folder, Startup shortcut and Discord client loader, clear a ClickFix clipboard lure, check fake AI editor extensions and fake jli.dll sideloads, review browser extension policies, add-ons and launch flags without changing browser files, quarantine the loader, block the known C2 domains, verify the cleanup, then delete it.">
 <meta name="robots" content="index, follow">
 <meta name="author" content="Pace1337">
 <link rel="canonical" href="https://pace1337.github.io/MrBeast-Discord-Scam-Remover/remove-mrbeast-discord-scam.html">
@@ -177,11 +177,32 @@
   </section>
 
   <section>
+    <h2>Browser hijack guard</h2>
+    <p>
+      Version 2.7.0 adds a report-only browser hijack guard. It checks the
+      browser side of the same family and never changes browser profiles,
+      policy keys, running browsers or shortcuts.
+    </p>
+    <ul>
+      <li><strong>Forced extension policies.</strong> <code>ExtensionInstallForcelist</code> and <code>ExtensionSettings</code> keys for Edge, Chrome, Brave, Chromium and Vivaldi in <code>HKLM</code> and <code>HKCU</code>, plus Firefox <code>distribution\policies.json</code>. A non-store update URL is <code>HIGH</code>; an official store URL is <code>MEDIUM</code>.</li>
+      <li><strong>Unpacked or temporary add-ons.</strong> Chromium <code>Preferences</code> entries marked unpacked (location 4) or loaded from the command line (location 8), or installed from a Temp or Downloads path outside the profile, and active Firefox add-ons from <code>app-temporary</code> or a Temp or Downloads path outside the profile, are <code>MEDIUM</code>.</li>
+      <li><strong>Family-matching extensions.</strong> Installed browser extension folders whose name, <code>manifest.json</code> or JavaScript files match a strong family marker, a known C2 domain or a Geaix/Alpme brand, domain or endpoint are <code>HIGH</code>.</li>
+      <li><strong>Launch flags.</strong> Running browsers and Start Menu or taskbar shortcuts with <code>--load-extension</code>, <code>--disable-extensions-except</code> or <code>--remote-debugging-port</code> / <code>--remote-debugging-pipe</code> are reported: <code>HIGH</code> when an extension path is in Temp or Downloads, <code>MEDIUM</code> otherwise.</li>
+    </ul>
+    <p>
+      If a finding is not yours, remove the extension on the browser
+      Extensions page, remove the matching policy, reset browser settings,
+      check the shortcut command line, then change passwords and revoke
+      sessions from a clean device. The tool does none of those changes itself.
+    </p>
+  </section>
+
+  <section>
     <h2>Automatic removal, no command line</h2>
     <ol class="steps">
-      <li>Download <code>MrBeast-Discord-Scam-Remover-2.6.0.zip</code> from the Releases page and extract it. The archive opens as one folder.</li>
+      <li>Download <code>MrBeast-Discord-Scam-Remover-2.7.0.zip</code> from the Releases page and extract it. The archive opens as one folder.</li>
       <li>Double-click <code>MrBeast-Discord-Scam-Remover.cmd</code>. Let Windows ask for administrator rights. If you refuse, it still scans and skips the checks that need elevation.</li>
-      <li>Read the findings. <code>HIGH</code> is this family, a fake AI editor extension (report-only) or a Discord client loader that looks like a token stealer. <code>MEDIUM</code> matches the profile, an unknown client change or a clipboard lure, so check the path. <code>LOW</code> and <code>INFO</code> are traces and context.</li>
+      <li>Read the findings. <code>HIGH</code> is this family, a fake AI editor extension, a browser hijack-guard High finding (both report-only) or a Discord client loader that looks like a token stealer. <code>MEDIUM</code> matches the profile, an unknown client change, a browser policy, unpacked or temporary add-on, launch flag or clipboard lure, so check the path. <code>LOW</code> and <code>INFO</code> are traces and context.</li>
       <li>Answer <code>y</code> to quarantine. The files move to <code>%USERPROFILE%\MrBeastScam_Quarantine\&lt;run&gt;</code>; a ClickFix clipboard lure is saved there as <code>clipboard_lure.txt</code> and then cleared. In an elevated window the tool also adds local firewall rules for the five known C2 addresses and a marked <code>MrBeastScamRemover C2 block</code> section to the hosts file mapping the 27 known C2 domains to <code>0.0.0.0</code>, keeping every existing hosts line. If the clipboard is the only finding, no hosts or firewall changes are made. The tool then re-runs its removal checks and prints <code>Verifying the cleanup</code>: if anything removable is still present, it names the item. Then the folder opens.</li>
       <li>Open <code>report.html</code> in a browser for the readable summary: what was found, what was moved or cleared, the cleanup verification result, and each backup file. <code>README.txt</code> and <code>manifest.csv</code> are in the same folder. The files keep a <code>.quarantine</code> extension, so they cannot run from there.</li>
       <li>Answer the second question, <code>Delete this quarantine folder for good? [y/N]</code>. The default is no. If you are not sure, press Enter and keep the folder. The next run offers to restore the file backups after checking each file against the manifest. A clipboard copy is kept in the folder and never put back.</li>
@@ -240,8 +261,9 @@
       <li>It reports services and traces for review. It does not delete them automatically.</li>
       <li>It reports a modified Discord client; it does not repair it. Reinstall Discord from discord.com to replace the client files.</li>
       <li>It reports fake AI editor extensions and never uninstalls or edits anything in your editor.</li>
+      <li>It reports browser hijack-guard findings and never uninstalls extensions, edits browser profiles or policy keys, resets browser settings, stops a browser or changes a shortcut. A clean repacked extension with new names and markers is missed, and an official store extension is a review note unless it matches the family.</li>
       <li>It quarantines a fake <code>jli.dll</code> only in <code>%TEMP%</code> folders with an update-style name. A signed DLL and the other files in the folder are review notes only.</li>
-      <li>The browser, Edge profile, DNS-cache, editor-extension, ClickFix-history and source-code checks are heuristics; a recent write or a single marker can be harmless. A plain download-and-run install one-liner without another ClickFix signal is ignored on purpose.</li>
+      <li>The browser, Edge profile, browser hijack guard, DNS-cache, editor-extension, ClickFix-history and source-code checks are heuristics; a recent write or a single marker can be harmless. A plain download-and-run install one-liner without another ClickFix signal is ignored on purpose.</li>
       <li>The hosts-file block and firewall rules cover the known C2 list only. A variant with new infrastructure is not blocked, and the hosts block is written only in an elevated window. The fake AI domains are reported in the DNS cache only and are not added to the block.</li>
     </ul>
     <p>
@@ -279,6 +301,10 @@
     <details>
       <summary>What is the fake jli.dll?</summary>
       <p>It is a rogue Java runtime DLL placed in a <code>%TEMP%</code> update-style folder next to a signed <code>javaw.exe</code>, so the Java launcher loads it instead of the real <code>jli.dll</code>. The tool quarantines the known fake hash or an unsigned copy in those folders and reports the other files for review.</p>
+    </details>
+    <details>
+      <summary>Does the remover remove browser extensions or change browser policies?</summary>
+      <p>No. The browser hijack guard reports forced extension policies, unpacked or temporary add-ons, family-matching extensions and browser launch flags, and leaves browser profiles, policies and shortcuts alone. If you did not set the extension or policy, remove it on the browser Extensions page, remove the matching policy, then reset browser settings and revoke sessions from a clean device.</p>
     </details>
     <details>
       <summary>Does the remover change my hosts file?</summary>
@@ -326,7 +352,7 @@
     {
       "@type": "Article",
       "headline": "How to remove the MrBeast Discord scam malware",
-      "description": "Step-by-step removal of the MrBeast Discord scam malware on Windows. Check the fake AdobeARM folder, Startup shortcut and Discord client loader, clear a ClickFix clipboard lure, check fake AI editor extensions and fake jli.dll sideloads, quarantine the loader, block the known C2 domains, verify the cleanup, then delete it.",
+      "description": "Step-by-step removal of the MrBeast Discord scam malware on Windows. Check the fake AdobeARM folder, Startup shortcut and Discord client loader, clear a ClickFix clipboard lure, check fake AI editor extensions and fake jli.dll sideloads, review browser extension policies, add-ons and launch flags without changing browser files, quarantine the loader, block the known C2 domains, verify the cleanup, then delete it.",
       "datePublished": "2026-12-14",
       "dateModified": "2026-12-18",
       "inLanguage": "en",
@@ -367,6 +393,11 @@
           "@type": "Question",
           "name": "What is the fake jli.dll?",
           "acceptedAnswer": { "@type": "Answer", "text": "It is a rogue Java runtime DLL placed in a %TEMP% update-style folder next to a signed javaw.exe, so the Java launcher loads it instead of the real jli.dll. The tool quarantines the known fake hash or an unsigned copy in those folders and reports the other files for review." }
+        },
+        {
+          "@type": "Question",
+          "name": "Does the remover remove browser extensions or change browser policies?",
+          "acceptedAnswer": { "@type": "Answer", "text": "No. The browser hijack guard reports forced extension policies, unpacked or temporary add-ons, family-matching extensions and browser launch flags, and leaves browser profiles, policies and shortcuts alone. If you did not set the extension or policy, remove it on the browser Extensions page, remove the matching policy, then reset browser settings and revoke sessions from a clean device." }
         },
         {
           "@type": "Question",

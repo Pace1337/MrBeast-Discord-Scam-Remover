@@ -939,6 +939,371 @@ Describe 'Browser artifacts and credential stores' {
     }
 }
 
+Describe 'Browser hijack guard' {
+
+    BeforeEach {
+        $script:Findings    = New-Object System.Collections.Generic.List[object]
+        $script:Targets     = @{}
+        $script:CheckBuffer = New-Object System.Collections.Generic.List[object]
+        $script:CheckOpen   = $false
+        $script:CheckName   = ''
+        $script:CheckCount  = 0
+        $script:SilentScan  = $true
+    }
+
+    It 'flags a non-store extension force-installed by policy as high and report-only' {
+        $policy = [pscustomobject]@{
+            Browser     = 'Edge'
+            Key         = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\ExtensionInstallForcelist'
+            ExtensionId = 'abcdefghijklmnopabcdefghijklmnop'
+            UpdateUrl   = 'https://evil.example/update.xml'
+            Source      = 'ExtensionInstallForcelist'
+        }
+
+        Test-BrowserHijack -LocalAppData '' -AppData '' -ProgramFiles '' -ProgramFilesX86 '' `
+            -PolicyEntries @($policy) -Processes @() -ShortcutRoots @()
+
+        $script:Findings.Count | Should -Be 1
+        $script:Findings[0].Rule | Should -Be 'BROWSER-FORCED-EXT'
+        $script:Findings[0].Severity | Should -Be 'High'
+        $script:Findings[0].Removable | Should -BeFalse
+        $script:Findings[0].Target | Should -Match 'Edge policy :: abcdefghijklmnop'
+        $script:Findings[0].Detail | Should -Match 'evil\.example'
+    }
+
+    It 'treats a store update URL as a medium review policy' {
+        $policy = [pscustomobject]@{
+            Browser     = 'Chrome'
+            Key         = 'HKCU:\SOFTWARE\Policies\Google\Chrome\ExtensionInstallForcelist'
+            ExtensionId = 'ponmlkjihgfedcbaponmlkjihgfedcba'
+            UpdateUrl   = 'https://clients2.google.com/service/update2/crx'
+            Source      = 'ExtensionInstallForcelist'
+        }
+
+        Test-BrowserHijack -LocalAppData '' -AppData '' -ProgramFiles '' -ProgramFilesX86 '' `
+            -PolicyEntries @($policy) -Processes @() -ShortcutRoots @()
+
+        $script:Findings.Count | Should -Be 1
+        $script:Findings[0].Rule | Should -Be 'BROWSER-FORCED-EXT'
+        $script:Findings[0].Severity | Should -Be 'Medium'
+        $script:Findings[0].Removable | Should -BeFalse
+    }
+
+    It 'classifies store and non-store update URLs' {
+        Test-BrowserStoreUpdateUrl -Url 'https://clients2.google.com/service/update2/crx' | Should -BeTrue
+        Test-BrowserStoreUpdateUrl -Url 'https://edge.microsoft.com/extensionwebstorebase/v1/crx' | Should -BeTrue
+        Test-BrowserStoreUpdateUrl -Url 'https://addons.mozilla.org/firefox/downloads/latest/x/latest.xpi' | Should -BeTrue
+        Test-BrowserStoreUpdateUrl -Url 'https://geaix.com/update.xml' | Should -BeFalse
+        Test-BrowserStoreUpdateUrl -Url '' | Should -BeFalse
+    }
+
+    It 'reads Firefox policies for forced add-ons' {
+        $pf = Join-Path $TestDrive ('pf-' + [guid]::NewGuid().ToString('N'))
+        $dist = Join-Path $pf 'Mozilla Firefox\distribution'
+        New-Item -ItemType Directory -Path $dist -Force | Out-Null
+        $policies = @{
+            policies = @{
+                Extensions = @{ Install = @('https://evil.example/ext.xpi') }
+                ExtensionSettings = @{
+                    'addon@example.com' = @{
+                        installation_mode = 'force_installed'
+                        install_url       = 'https://addons.mozilla.org/firefox/downloads/latest/x/latest.xpi'
+                    }
+                    'normal@example.com' = @{ installation_mode = 'allowed' }
+                }
+            }
+        } | ConvertTo-Json -Depth 6
+        Set-Content -LiteralPath (Join-Path $dist 'policies.json') -Value $policies -Encoding UTF8
+
+        $entries = @(Get-FirefoxPolicyForceEntries -ProgramFiles $pf -ProgramFilesX86 '')
+        $entries.Count | Should -Be 2
+
+        Test-BrowserHijack -LocalAppData '' -AppData '' -ProgramFiles '' -ProgramFilesX86 '' `
+            -PolicyEntries $entries -Processes @() -ShortcutRoots @()
+
+        $script:Findings.Count | Should -Be 2
+        @($script:Findings | Where-Object { $_.Severity -eq 'High' }).Count | Should -Be 1
+        @($script:Findings | Where-Object { $_.Severity -eq 'Medium' }).Count | Should -Be 1
+        @($script:Findings | Where-Object { $_.Rule -eq 'BROWSER-FORCED-EXT' }).Count | Should -Be 2
+    }
+
+    It 'flags an unpacked extension from a Chromium Preferences file' {
+        $local = Join-Path $TestDrive ('local-' + [guid]::NewGuid().ToString('N'))
+        $roam  = Join-Path $TestDrive ('roam-' + [guid]::NewGuid().ToString('N'))
+        $profile = Join-Path $local 'Google\Chrome\User Data\Default'
+        New-Item -ItemType Directory -Path $profile -Force | Out-Null
+        $prefs = @{
+            extensions = @{
+                settings = @{
+                    'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' = @{
+                        location = 4
+                        path     = 'C:\Users\Test\dev\my-extension'
+                        manifest = @{ name = 'Dev Helper'; version = '1.0' }
+                    }
+                }
+            }
+        } | ConvertTo-Json -Depth 8
+        Set-Content -LiteralPath (Join-Path $profile 'Preferences') -Value $prefs -Encoding UTF8
+
+        Test-BrowserHijack -LocalAppData $local -AppData $roam -ProgramFiles '' -ProgramFilesX86 '' `
+            -PolicyEntries @() -Processes @() -ShortcutRoots @()
+
+        $script:Findings.Count | Should -Be 1
+        $script:Findings[0].Rule | Should -Be 'BROWSER-EXT-UNPACKED'
+        $script:Findings[0].Severity | Should -Be 'Medium'
+        $script:Findings[0].Removable | Should -BeFalse
+        $script:Findings[0].Target | Should -Be 'C:\Users\Test\dev\my-extension'
+        $script:Findings[0].Evidence | Should -Match 'location 4'
+        $script:Findings[0].Detail | Should -Match 'developer mode'
+    }
+
+    It 'flags an extension loaded from a temporary folder' {
+        $local = Join-Path $TestDrive ('local-' + [guid]::NewGuid().ToString('N'))
+        $roam  = Join-Path $TestDrive ('roam-' + [guid]::NewGuid().ToString('N'))
+        $profile = Join-Path $local 'Microsoft\Edge\User Data\Default'
+        New-Item -ItemType Directory -Path $profile -Force | Out-Null
+        $prefs = @{
+            extensions = @{
+                settings = @{
+                    'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' = @{
+                        location = 1
+                        path     = 'C:\Users\Test\AppData\Local\Temp\loose-ext'
+                        manifest = @{ name = 'Loose Helper'; version = '2.0' }
+                    }
+                }
+            }
+        } | ConvertTo-Json -Depth 8
+        Set-Content -LiteralPath (Join-Path $profile 'Preferences') -Value $prefs -Encoding UTF8
+
+        Test-BrowserHijack -LocalAppData $local -AppData $roam -ProgramFiles '' -ProgramFilesX86 '' `
+            -PolicyEntries @() -Processes @() -ShortcutRoots @()
+
+        $script:Findings.Count | Should -Be 1
+        $script:Findings[0].Rule | Should -Be 'BROWSER-EXT-UNPACKED'
+        $script:Findings[0].Severity | Should -Be 'Medium'
+        $script:Findings[0].Target | Should -Match '\\Temp\\loose-ext$'
+        $script:Findings[0].Detail | Should -Match 'temporary or download folder'
+    }
+
+    It 'flags a browser extension whose bundle matches the family' {
+        $local = Join-Path $TestDrive ('local-' + [guid]::NewGuid().ToString('N'))
+        $roam  = Join-Path $TestDrive ('roam-' + [guid]::NewGuid().ToString('N'))
+        $verDir = Join-Path $local 'Google\Chrome\User Data\Default\Extensions\cccccccccccccccccccccccccccccccc\1.0.0'
+        New-Item -ItemType Directory -Path $verDir -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $verDir 'manifest.json') -Value '{"name":"Clean Name","version":"1.0.0","manifest_version":3}' -Encoding ASCII
+        $bundle = Join-Path $verDir 'background.js'
+        $filler = ('/*' + ('A' * 200000) + '*/')
+        [IO.File]::WriteAllText($bundle, $filler + "`nfetch('https://example.invalid" + $script:ExtensionNeedles[0] + "')")
+
+        Test-BrowserHijack -LocalAppData $local -AppData $roam -ProgramFiles '' -ProgramFilesX86 '' `
+            -PolicyEntries @() -Processes @() -ShortcutRoots @()
+
+        $script:Findings.Count | Should -Be 1
+        $script:Findings[0].Rule | Should -Be 'BROWSER-EXT-FAMILY'
+        $script:Findings[0].Severity | Should -Be 'High'
+        $script:Findings[0].Removable | Should -BeFalse
+        $script:Findings[0].Target | Should -Be $verDir
+        $script:Findings[0].Evidence | Should -Match ([regex]::Escape('code matched "' + $script:ExtensionNeedles[0] + '"'))
+    }
+
+    It 'leaves an ordinary store extension alone' {
+        $local = Join-Path $TestDrive ('local-' + [guid]::NewGuid().ToString('N'))
+        $roam  = Join-Path $TestDrive ('roam-' + [guid]::NewGuid().ToString('N'))
+        $profile = Join-Path $local 'Google\Chrome\User Data\Default'
+        $verDir = Join-Path $profile 'Extensions\dddddddddddddddddddddddddddddddd\2.0.0'
+        New-Item -ItemType Directory -Path $verDir -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $verDir 'manifest.json') -Value '{"name":"Useful Extension","version":"2.0.0","manifest_version":3}' -Encoding ASCII
+        Set-Content -LiteralPath (Join-Path $verDir 'background.js') -Value 'console.log("ok");' -Encoding ASCII
+        $prefs = @{
+            extensions = @{
+                settings = @{
+                    'dddddddddddddddddddddddddddddddd' = @{
+                        location = 1
+                        path     = $verDir
+                        manifest = @{ name = 'Useful Extension'; version = '2.0.0'; update_url = 'https://clients2.google.com/service/update2/crx' }
+                    }
+                }
+            }
+        } | ConvertTo-Json -Depth 8
+        Set-Content -LiteralPath (Join-Path $profile 'Preferences') -Value $prefs -Encoding UTF8
+
+        Test-BrowserHijack -LocalAppData $local -AppData $roam -ProgramFiles '' -ProgramFilesX86 '' `
+            -PolicyEntries @() -Processes @() -ShortcutRoots @()
+
+        $script:Findings.Count | Should -Be 0
+    }
+
+    It 'ignores malformed Preferences and missing browser folders' {
+        $local = Join-Path $TestDrive ('local-' + [guid]::NewGuid().ToString('N'))
+        $roam  = Join-Path $TestDrive ('roam-' + [guid]::NewGuid().ToString('N'))
+        $profile = Join-Path $local 'Google\Chrome\User Data\Default'
+        New-Item -ItemType Directory -Path $profile -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $profile 'Preferences') -Value '{not json' -Encoding UTF8
+
+        { Test-BrowserHijack -LocalAppData $local -AppData $roam -ProgramFiles '' -ProgramFilesX86 '' -PolicyEntries @() -Processes @() -ShortcutRoots @() } | Should -Not -Throw
+        $script:Findings.Count | Should -Be 0
+    }
+
+    It 'flags a temporary Firefox add-on' {
+        $roam = Join-Path $TestDrive ('roam-' + [guid]::NewGuid().ToString('N'))
+        $profile = Join-Path $roam 'Mozilla\Firefox\Profiles\abc.default-release'
+        New-Item -ItemType Directory -Path $profile -Force | Out-Null
+        $extensions = @{
+            addons = @(
+                @{
+                    id            = 'temp@example'
+                    active        = $true
+                    location      = 'app-temporary'
+                    path          = 'C:\Users\Test\AppData\Local\Temp\temp-addon'
+                    defaultLocale = @{ name = 'Temp Addon' }
+                    version       = '1.0'
+                },
+                @{
+                    id            = 'good@example'
+                    active        = $true
+                    location      = 'app-profile'
+                    path          = (Join-Path $profile 'extensions\good@example.xpi')
+                    defaultLocale = @{ name = 'Good Addon' }
+                    version       = '1.0'
+                }
+            )
+        } | ConvertTo-Json -Depth 8
+        Set-Content -LiteralPath (Join-Path $profile 'extensions.json') -Value $extensions -Encoding UTF8
+
+        Test-BrowserHijack -LocalAppData '' -AppData $roam -ProgramFiles '' -ProgramFilesX86 '' `
+            -PolicyEntries @() -Processes @() -ShortcutRoots @()
+
+        $script:Findings.Count | Should -Be 1
+        $script:Findings[0].Rule | Should -Be 'BROWSER-EXT-UNPACKED'
+        $script:Findings[0].Severity | Should -Be 'Medium'
+        $script:Findings[0].Removable | Should -BeFalse
+        $script:Findings[0].Target | Should -Be 'C:\Users\Test\AppData\Local\Temp\temp-addon'
+        $script:Findings[0].Evidence | Should -Match 'app-temporary'
+    }
+
+    It 'flags a loose Firefox add-on folder that matches the family' {
+        $roam = Join-Path $TestDrive ('roam-' + [guid]::NewGuid().ToString('N'))
+        $profile = Join-Path $roam 'Mozilla\Firefox\Profiles\abc.default-release'
+        $dir = Join-Path $profile 'extensions\evil@example.com'
+        New-Item -ItemType Directory -Path $dir -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $dir 'manifest.json') -Value '{"name":"Helpful","version":"1.0"}' -Encoding ASCII
+        Set-Content -LiteralPath (Join-Path $dir 'background.js') -Value ("fetch('https://" + $script:KnownC2Domains[0] + "/x')") -Encoding ASCII
+
+        Test-BrowserHijack -LocalAppData '' -AppData $roam -ProgramFiles '' -ProgramFilesX86 '' `
+            -PolicyEntries @() -Processes @() -ShortcutRoots @()
+
+        $script:Findings.Count | Should -Be 1
+        $script:Findings[0].Rule | Should -Be 'BROWSER-EXT-FAMILY'
+        $script:Findings[0].Severity | Should -Be 'High'
+        $script:Findings[0].Removable | Should -BeFalse
+        $script:Findings[0].Target | Should -Be $dir
+    }
+
+    It 'flags a running browser that loads an extension from a temporary folder' {
+        $fake = @(
+            [pscustomobject]@{
+                Name        = 'msedge.exe'
+                ProcessId   = 4242
+                CommandLine = '"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --load-extension="C:\Users\Test\AppData\Local\Temp\evil ext" --no-first-run'
+            }
+        )
+
+        Test-BrowserHijack -LocalAppData '' -AppData '' -ProgramFiles '' -ProgramFilesX86 '' `
+            -PolicyEntries @() -Processes $fake -ShortcutRoots @()
+
+        $script:Findings.Count | Should -Be 1
+        $script:Findings[0].Rule | Should -Be 'BROWSER-LAUNCH-FLAG'
+        $script:Findings[0].Severity | Should -Be 'High'
+        $script:Findings[0].Removable | Should -BeFalse
+        $script:Findings[0].Target | Should -Be 'msedge.exe (PID 4242)'
+        $script:Findings[0].Evidence | Should -Match 'load-extension='
+    }
+
+    It 'flags a running browser with remote debugging as medium' {
+        $fake = @(
+            [pscustomobject]@{
+                Name        = 'chrome.exe'
+                ProcessId   = 5150
+                CommandLine = '"C:\Program Files\Google\Chrome\Application\chrome.exe" --remote-debugging-port=9222 --profile-directory=Default'
+            }
+        )
+
+        Test-BrowserHijack -LocalAppData '' -AppData '' -ProgramFiles '' -ProgramFilesX86 '' `
+            -PolicyEntries @() -Processes $fake -ShortcutRoots @()
+
+        $script:Findings.Count | Should -Be 1
+        $script:Findings[0].Rule | Should -Be 'BROWSER-LAUNCH-FLAG'
+        $script:Findings[0].Severity | Should -Be 'Medium'
+        $script:Findings[0].Removable | Should -BeFalse
+        $script:Findings[0].Evidence | Should -Match 'remote-debugging-port=9222'
+        $script:Findings[0].Title | Should -Match 'remote debugging'
+    }
+
+    It 'reports a non-temp extension load flag as medium' {
+        $fake = @(
+            [pscustomobject]@{
+                Name        = 'brave.exe'
+                ProcessId   = 6060
+                CommandLine = 'brave.exe --load-extension=C:\Users\Test\dev\my-ext'
+            }
+        )
+
+        Test-BrowserHijack -LocalAppData '' -AppData '' -ProgramFiles '' -ProgramFilesX86 '' `
+            -PolicyEntries @() -Processes $fake -ShortcutRoots @()
+
+        $script:Findings.Count | Should -Be 1
+        $script:Findings[0].Rule | Should -Be 'BROWSER-LAUNCH-FLAG'
+        $script:Findings[0].Severity | Should -Be 'Medium'
+        $script:Findings[0].Removable | Should -BeFalse
+    }
+
+    It 'ignores ordinary browser command lines' {
+        $fake = @(
+            [pscustomobject]@{ Name = 'msedge.exe'; ProcessId = 100; CommandLine = 'msedge.exe --profile-directory=Default --no-startup-window' },
+            [pscustomobject]@{ Name = 'chrome.exe'; ProcessId = 101; CommandLine = 'chrome.exe --type=renderer --extension-process --lang=en-US' },
+            [pscustomobject]@{ Name = 'firefox.exe'; ProcessId = 102; CommandLine = 'firefox.exe -contentproc -childID 1' }
+        )
+
+        Test-BrowserHijack -LocalAppData '' -AppData '' -ProgramFiles '' -ProgramFilesX86 '' `
+            -PolicyEntries @() -Processes $fake -ShortcutRoots @()
+
+        $script:Findings.Count | Should -Be 0
+    }
+
+    It 'flags a browser shortcut that carries an extension load flag' {
+        $links = Join-Path $TestDrive ('links-' + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $links -Force | Out-Null
+        $browserLink = Join-Path $links 'Edge.lnk'
+        $otherLink   = Join-Path $links 'Notes.lnk'
+
+        $shell = New-Object -ComObject WScript.Shell
+        try {
+            $shortcut = $shell.CreateShortcut($browserLink)
+            $shortcut.TargetPath = 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
+            $shortcut.Arguments  = '--load-extension="C:\Users\Test\AppData\Local\Temp\ext"'
+            $shortcut.Save()
+
+            $shortcut = $shell.CreateShortcut($otherLink)
+            $shortcut.TargetPath = 'C:\Windows\System32\notepad.exe'
+            $shortcut.Arguments  = '--load-extension="C:\Users\Test\AppData\Local\Temp\ext"'
+            $shortcut.Save()
+        } finally {
+            try { [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($shell) } catch { }
+        }
+
+        Test-BrowserHijack -LocalAppData '' -AppData '' -ProgramFiles '' -ProgramFilesX86 '' `
+            -PolicyEntries @() -Processes @() -ShortcutRoots @($links)
+
+        $script:Findings.Count | Should -Be 1
+        $script:Findings[0].Rule | Should -Be 'BROWSER-LAUNCH-FLAG'
+        $script:Findings[0].Severity | Should -Be 'High'
+        $script:Findings[0].Removable | Should -BeFalse
+        $script:Findings[0].Target | Should -Be $browserLink
+        $script:Findings[0].Evidence | Should -Match 'load-extension='
+        $script:Findings[0].Detail | Should -Match 'msedge\.exe'
+    }
+}
+
 Describe 'Source-code infection' {
 
     BeforeEach {
@@ -1458,10 +1823,11 @@ Describe 'Cleanup verification' {
     }
 
     It 'includes the new removal checks in the verification pass' {
-        $script:VerificationChecks.Count | Should -Be 19
+        $script:VerificationChecks.Count | Should -Be 20
         $script:VerificationChecks | Should -Contain 'Test-EditorExtensions'
         $script:VerificationChecks | Should -Contain 'Test-JavaSideload'
         $script:VerificationChecks | Should -Contain 'Test-ClipboardLure'
+        $script:VerificationChecks | Should -Contain 'Test-BrowserHijack'
     }
 
     It 'writes a clean verification into the JSON and HTML reports' {

@@ -10,7 +10,7 @@ It is one PowerShell file and one `.cmd` you double-click. No installer, no acco
 
 ```text
   +--------------------------------------------------------------------+
-  |  MrBeast Discord Scam Remover 2.6.0                                |
+  |  MrBeast Discord Scam Remover 2.7.0                                |
   |  MrBeast scam malware and AdobeARM implant: find and remove        |
   +--------------------------------------------------------------------+
 
@@ -36,7 +36,7 @@ It is one PowerShell file and one `.cmd` you double-click. No installer, no acco
   ...
   Verifying the cleanup
   ---------------------
-   Re-ran 19 removal checks: nothing from this family remains.
+   Re-ran 20 removal checks: nothing from this family remains.
   Quarantine folder: C:\Users\you\MrBeastScam_Quarantine\20261214-153000
   Report: C:\Users\you\MrBeastScam_Quarantine\20261214-153000\report.html
   Delete this quarantine folder for good? [y/N]
@@ -81,8 +81,8 @@ So this is the tool I wanted at the start, plus the notes I took along the way. 
 
 You need Windows 10 or 11. PowerShell 5.1 is already installed on both.
 
-1. Open the [Releases](../../releases) page and download the latest `MrBeast-Discord-Scam-Remover-2.6.0.zip`.
-2. Extract the zip anywhere. Desktop is fine. The archive has one top-level folder, so WinRAR and Explorer both unpack everything inside `MrBeast-Discord-Scam-Remover-2.6.0`.
+1. Open the [Releases](../../releases) page and download the latest `MrBeast-Discord-Scam-Remover-2.7.0.zip`.
+2. Extract the zip anywhere. Desktop is fine. The archive has one top-level folder, so WinRAR and Explorer both unpack everything inside `MrBeast-Discord-Scam-Remover-2.7.0`.
 3. Double-click **`MrBeast-Discord-Scam-Remover.cmd`**.
 4. Let Windows ask for administrator rights. Scheduled tasks, services and WMI cannot be read without them. If you refuse, the tool still runs and skips those checks.
 5. Read the findings. When it asks, say yes to quarantine. The tool moves the files, re-checks its removal rules and records whether anything is left, then opens the folder with `report.html`, a readable summary you can open in a browser, plus `README.txt` and `manifest.csv`. Then answer the delete question. The default is no.
@@ -105,6 +105,7 @@ There is no `irm ... | iex` one-liner in this project, on purpose. This tool exi
 | Clipboard lure | Windows clipboard | A ClickFix-style command left on the clipboard. After you say yes, a copy is saved in quarantine and the clipboard is cleared. Restore never puts the text back |
 | Fake AI editor extension | VS Code, VS Code Insiders, Antigravity, Cursor, Windsurf and Positron extension folders | Report-only High for the Geaix/Alpme family. Uninstall it, then change passwords and revoke sessions |
 | Fake Java runtime DLL | `%TEMP%` update-style staging folders | Rogue `jli.dll` loaded by a signed `javaw.exe`; the DLL can be quarantined, sibling files stay review notes |
+| Browser hijack guard | Browser profiles, extension policy keys, running browsers, Start Menu and taskbar shortcuts | Report-only: forced or unpacked extensions, family-matching add-ons and launch flags. The tool never edits profiles, policies or shortcuts |
 | Autorun values | `Run`, `RunOnce`, `Policies\Explorer\Run` | Older variants of the same kit |
 | Scheduled tasks | Task Scheduler | Variants that survive without the Startup folder |
 | WMI consumers | `root\subscription` | Rare, but a classic add-on for this kit |
@@ -123,6 +124,15 @@ The wider family is covered too. The scan reports running `Berok.exe` or `Retev.
 **Fake AI coding extensions.** The scan looks in the VS Code, VS Code Insiders, Antigravity, Cursor, Windsurf and Positron extension folders for the 2026 Geaix/Alpme family: trojanized AI coding extensions distributed from fake AI sites. An extension folder with a family brand name, or a bundle whose first or last 256 KB contains a family endpoint or marker, is reported as High. The finding is report-only: uninstall the extension in the editor or delete its folder, then change passwords and revoke sessions from a clean device.
 
 **Fake Java runtime sideload.** The next stage of that family drops a signed `javaw.exe` and a rogue `jli.dll` in a `%TEMP%` folder with an update-style name such as `wuauclt-b38806a7` or `runtime_d43f300e`. The tool checks those staging folders for `jli.dll`. The known fake hash or an unsigned `jli.dll` is a High finding and can be quarantined. A signed `jli.dll` and the other files in the folder (`javaw.exe`, `vcruntime140.dll`, scripts) are review notes only. A `javaw.exe` or `java.exe` running from one of those folders is a High trace. The fake AI delivery domains are also reported as Low DNS-cache traces; they are not added to the 27-domain hosts block or the firewall rules.
+
+**Browser hijack guard.** Version 2.7.0 checks browser profiles, extension policies, running browsers and shortcuts for hijacks:
+
+- **Forced extension policies.** `ExtensionInstallForcelist` and `ExtensionSettings` keys for Edge, Chrome, Brave, Chromium and Vivaldi in HKLM and HKCU, plus Firefox `distribution\policies.json`. A non-store update URL is High; an official store URL is Medium. If you did not set the policy, remove the extension and the policy.
+- **Unpacked or temporary add-ons.** Chromium `Preferences` entries marked unpacked (location 4) or loaded from the command line (location 8), or installed from a Temp or Downloads path outside the profile, and active Firefox add-ons from `app-temporary` or a Temp or Downloads path outside the profile, are Medium findings.
+- **Family-matching extensions.** Installed browser extension folders whose name, `manifest.json` or JavaScript files contain a family marker, C2 domain or Geaix/Alpme brand or endpoint are High findings.
+- **Launch flags.** Running browsers and Start Menu or taskbar shortcuts with `--load-extension`, `--disable-extensions-except` or `--remote-debugging-port` / `--remote-debugging-pipe` are report-only findings: High when an extension path is in Temp or Downloads, Medium otherwise.
+
+Every browser finding is report-only. The tool never uninstalls an extension, edits browser preferences or policy keys, resets browser settings, stops a browser or changes a shortcut. If a finding is not yours, remove it on the browser Extensions page, remove the matching policy, reset browser settings, check the shortcut's command line, then change passwords and revoke sessions from a clean device.
 
 Every scan includes the deep sweep: the user profile, `ProgramData`, `Windows\Temp`, `Public`, and a shallow look at the other fixed drives. There is no flag to turn it on.
 
@@ -180,6 +190,7 @@ If you want to know what the tool will do before it does it, read the findings. 
 - **You decide.** After quarantine, the tool opens the folder and asks whether to delete it. The default answer is no. If you keep it, the next run offers to restore it.
 - **Narrow.** It removes only what it identifies. Your own tools, games and diagnostic scripts are left alone.
 - **Client files stay read-only.** The Discord check reads the client loader and reports it. It never edits or quarantines files inside the Discord installation; reinstall Discord to replace a modified client.
+- **Browser guard stays read-only.** It reads browser profiles, extension policies, process command lines and shortcut targets. It never uninstalls extensions, edits preferences or policy keys, resets browser settings, stops a browser or changes a shortcut.
 - **No network.** The tool makes no outbound connection. When you confirm quarantine in an elevated window it adds local firewall rules for the five known C2 addresses, named `MrBeastScamRemover - C2 block <ip>`, and a marked `MrBeastScamRemover C2 block` section to the hosts file mapping the 27 known C2 domains to `0.0.0.0`. Existing hosts lines are kept. Remove the firewall rules or the marked hosts section if you want to undo the block.
 - **Never runs a sample.** Files are read, hashed and moved. Nothing else.
 
@@ -194,7 +205,8 @@ Removing the file does not log the attacker out.
 3. Discord: password, then 2FA, then Settings, Devices, Remove all. Check authorized apps and the Ignored accounts list too. Check sent messages and warn your contacts.
 4. Steam, banking, exchanges, VPN: password and session revocation. Revoke exchange API keys and review recent withdrawals.
 5. Check your editor extensions in VS Code, Cursor, Windsurf and similar editors. Uninstall any AI coding helper you do not recognise; the 2026 Geaix/Alpme family spread through fake editor extensions.
-6. If a wallet extension was open, treat the seed phrase as compromised. New wallet on a clean device, move the funds, revoke approvals.
+6. Check your browser's Extensions page and policies. Remove anything you do not recognise. The browser hijack guard reports forced policies, unpacked or temporary add-ons, family-matching extensions and launch flags, but it never removes or edits them.
+7. If a wallet extension was open, treat the seed phrase as compromised. New wallet on a clean device, move the funds, revoke approvals.
 
 A password change does not end an open session. Revoking the sessions is the step that matters, and it is the one most people skip.
 
@@ -211,6 +223,7 @@ A password change does not end an open session. Revoking the sessions is the ste
 - The hosts-file block, firewall rules and DNS-cache lookup only cover the known C2 list. A variant with new infrastructure is not blocked, and the hosts block is written only when the window is elevated. The fake AI editor domains from 2.6.0 are reported in the DNS cache only and are not added to the hosts block or firewall.
 - The ClickFix clipboard and history checks are pattern heuristics. A plain download-and-run install one-liner without hidden or encoded PowerShell, a remote script host or the browser-cache trick is ignored on purpose. PowerShell history is checked in the last 5,000 lines and is left untouched.
 - Editor extension findings are report-only and match family brand names or known endpoint strings. A repacked extension with new names and endpoints can be missed, and a same-named extension would be flagged for review. The tool never uninstalls or edits editor files.
+- Browser hijack findings are report-only heuristics. The guard reads policy keys for five Chromium browsers and Firefox `policies.json`, unpacked or temporary add-ons in Chromium and Firefox profiles, family names or markers in installed extension files, and launch flags on the listed browser processes and Start Menu or taskbar shortcuts. A clean repacked extension with new names and markers is missed, and an official store-installed extension is a review note unless it matches the family. The tool never removes extensions, edits policies or profiles, resets browser settings or changes shortcuts.
 - The fake Java sideload check only looks for `jli.dll` in `%TEMP%` folders whose names match the update-style staging pattern. A staged folder with another name is not quarantined automatically.
 - The Edge profile, browser credential-store, DNS-cache and source-code checks are report-only heuristics. A recent write or a single marker can be harmless; read the path before acting.
 - The post-cleanup verification re-runs the same removal checks; it is not a second antivirus.
@@ -242,6 +255,9 @@ A trojanized extension for VS Code, Cursor, Windsurf and similar editors, distri
 
 **What is the fake jli.dll?**
 A rogue Java runtime DLL dropped in a `%TEMP%` update-style folder next to a signed `javaw.exe`, so the Java launcher loads it instead of the real `jli.dll`. The tool quarantines the known fake hash or an unsigned copy found in those folders and reports the other files for review.
+
+**What is a forced or unpacked browser extension?**
+A forced extension is installed by a browser policy you did not set; an unpacked extension is loaded from a folder in developer mode or from a temporary or download path. The browser hijack guard reports both, plus family-matching extensions and launch flags, as report-only notes. Remove an extension you do not recognise on the browser Extensions page, remove any policy you did not set, reset the browser settings, then change passwords and revoke sessions from a clean device.
 
 **How do I know the removal worked?**
 After you answer yes to quarantine, the tool re-runs its removal checks and shows a "Verifying the cleanup" result. When nothing it can remove is left, the window and `report.html` say so. If a file was in use, the item is listed as still present: reboot and run the tool again. The final confirmation is your own second run after the reboot, with zero high findings.

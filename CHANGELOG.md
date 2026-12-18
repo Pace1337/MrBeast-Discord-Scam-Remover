@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented here. Maintained by [Pace1337](https://github.com/Pace1337).
 
+## 2.7.0 - 2026-12-18
+
+- Browser hijack guard (report-only): the scan now checks browser extension policies, installed extensions, running browsers and Start Menu or taskbar shortcuts for hijacks from the 2026 fake-giveaway family.
+- Forced extension policies: `ExtensionInstallForcelist` and `ExtensionSettings` keys for Edge, Chrome, Brave, Chromium and Vivaldi (HKLM and HKCU), plus Firefox `distribution\policies.json`. A non-store update URL is High; an official store URL is Medium. Rule `BROWSER-FORCED-EXT`.
+- Unpacked or temporary add-ons: Chromium `Preferences` and `Secure Preferences` entries marked unpacked (location 4) or loaded from the command line (location 8), or installed from a Temp or Downloads path outside the profile, and active Firefox add-ons from `app-temporary` or a Temp or Downloads path outside the profile, are Medium findings (`BROWSER-EXT-UNPACKED`).
+- Family-matching browser extensions: installed Chromium extension folders and Firefox add-ons whose name, `manifest.json` or JavaScript files match family markers, C2 domains or Geaix/Alpme brands and endpoints are High report-only findings (`BROWSER-EXT-FAMILY`).
+- Browser launch flags: running `msedge`, `chrome`, `brave`, `vivaldi`, `chromium`, `firefox` or `opera` processes, and Start Menu or taskbar shortcuts, with `--load-extension`, `--disable-extensions-except` or `--remote-debugging-port`/`--remote-debugging-pipe` are reported as `BROWSER-LAUNCH-FLAG`. An extension path in Temp or Downloads is High; other flags are Medium.
+- Nothing in a browser profile, policy key, running process or shortcut is removed, edited or reset. The post-quarantine verification pass now re-runs 20 checks (added browser hijack guard), and 16 new Pester tests cover the new guard and its limits.
+
 ## 2.6.0 - 2026-12-18
 
 - ClickFix 2026 clipboard guard: the clipboard is checked for hidden or encoded PowerShell download-and-run commands, remote `mshta` or `msiexec`, `regsvr32` or `rundll32` remote scriptlets, the browser-cache batch trick (`for /r` scanning a browser cache, then `copy` into a `.bat` or `.cmd`) and fake verification ZIP names. A plain `irm ... | iex` install one-liner is ignored unless another signal is present.

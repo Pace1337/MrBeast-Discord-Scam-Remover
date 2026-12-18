@@ -10,15 +10,16 @@ a quarantine folder so you can look at them, and then asks whether to delete
 that folder for good. The folder gets report.html and report.json alongside
 the manifest, and restore checks each file hash before putting it back.
 After a quarantine it runs the removal checks again and records whether
-anything is still there.
+anything is still there. It also checks browser extensions, policies and
+launch flags for hijacks.
 
-Version 2.6.0. MIT. Built by Pace1337.
+Version 2.7.0. MIT. Built by Pace1337.
 #>
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference    = 'SilentlyContinue'
 
-$script:Version = '2.6.0'
+$script:Version = '2.7.0'
 $script:RunId   = Get-Date -Format 'yyyyMMdd-HHmmss'
 
 $script:QuarantineRoot = Join-Path $env:USERPROFILE 'MrBeastScam_Quarantine'
@@ -68,6 +69,7 @@ $script:VerificationChecks = @(
     'Test-ComHijacks',
     'Test-SystemTampering',
     'Test-BrowserArtifacts',
+    'Test-BrowserHijack',
     'Test-SourceInfection',
     'Test-ClipboardLure',
     'Test-Network'
@@ -178,6 +180,21 @@ $script:JliStagingPattern = '^(setup|update|installer|svchost|wuauclt|msupdate|s
 $script:JliKnownHashes = @{
     'D76E906A18C04826996D1F30DE248E7A0E50C48814C82E9583B36C91FDF66F00' = 'fake jli.dll (Geaix/Alpme loader.dll)'
 }
+
+# Browser hijack guard: extension policies, unpacked or temporary add-ons and
+# launch flags. Weak family markers are left out so a normal extension bundle
+# that happens to define a generic helper name is not called part of the kit.
+$script:BrowserExtensionNeedles = @(
+    (
+        @($script:FamilyMarkers | Where-Object { $script:FamilyWeakMarkers -notcontains $_ }) +
+        @($script:KnownC2Domains) +
+        @($script:ExtensionNeedles) +
+        @($script:ExtensionDomains) +
+        @($script:ExtensionBrands)
+    ) | Select-Object -Unique | Sort-Object { $_.Length } -Descending
+)
+$script:BrowserExtensionNeedlesLower = @($script:BrowserExtensionNeedles | ForEach-Object { $_.ToLowerInvariant() })
+$script:BrowserExecutables = @('msedge.exe', 'chrome.exe', 'brave.exe', 'vivaldi.exe', 'chromium.exe', 'firefox.exe', 'opera.exe')
 
 $script:FamilyNeedles      = @($script:KnownC2Domains) + @($script:FamilyMarkers)
 $script:FamilyNeedlesLower = @($script:FamilyNeedles | ForEach-Object { $_.ToLowerInvariant() })
@@ -2226,6 +2243,629 @@ function Test-EditorExtensions {
     Stop-Check
 }
 
+#region browser hijack guard
+
+function Test-BrowserStoreUpdateUrl {
+    param([string]$Url)
+
+    if (-not $Url) { return $false }
+    $uri = $null
+    if (-not [Uri]::TryCreate($Url.Trim(), [UriKind]::Absolute, [ref]$uri)) { return $false }
+    if ($uri.Scheme -ne 'https' -and $uri.Scheme -ne 'http') { return $false }
+
+    $hostName = $uri.Host.ToLowerInvariant()
+    if ($hostName -eq 'clients2.google.com') { return $true }
+    if ($hostName -eq 'chrome.google.com') { return $true }
+    if ($hostName -eq 'chromewebstore.google.com') { return $true }
+    if ($hostName -eq 'edge.microsoft.com') { return $true }
+    if ($hostName -eq 'microsoftedge.microsoft.com') { return $true }
+    if ($hostName -eq 'addons.mozilla.org') { return $true }
+    return $false
+}
+
+function Get-BrowserPolicyForceEntries {
+    $policyBases = @(
+        @{ Browser = 'Edge';     Base = 'SOFTWARE\Policies\Microsoft\Edge' },
+        @{ Browser = 'Chrome';   Base = 'SOFTWARE\Policies\Google\Chrome' },
+        @{ Browser = 'Brave';    Base = 'SOFTWARE\Policies\BraveSoftware\Brave' },
+        @{ Browser = 'Chromium'; Base = 'SOFTWARE\Policies\Chromium' },
+        @{ Browser = 'Vivaldi';  Base = 'SOFTWARE\Policies\Vivaldi' }
+    )
+
+    $entries = New-Object System.Collections.Generic.List[object]
+
+    foreach ($browser in $policyBases) {
+        foreach ($hive in @('HKEY_LOCAL_MACHINE', 'HKEY_CURRENT_USER')) {
+            $forceKey = 'Registry::{0}\{1}\ExtensionInstallForcelist' -f $hive, $browser.Base
+            $item = $null
+            try { $item = Get-Item -LiteralPath $forceKey -ErrorAction Stop } catch { $item = $null }
+            if ($item) {
+                foreach ($name in @($item.GetValueNames())) {
+                    if (-not $name) { continue }
+                    $raw = [string]$item.GetValue($name)
+                    if (-not $raw) { continue }
+                    $parts = @($raw -split ';', 2)
+                    $id = $parts[0].Trim()
+                    if (-not $id) { continue }
+                    $url = ''
+                    if ($parts.Count -gt 1) { $url = $parts[1].Trim() }
+                    $entries.Add([pscustomobject]@{
+                        Browser     = $browser.Browser
+                        Key         = $forceKey
+                        ExtensionId = $id
+                        UpdateUrl   = $url
+                        Source      = 'ExtensionInstallForcelist'
+                    }) | Out-Null
+                }
+            }
+
+            $settingsKey = 'Registry::{0}\{1}\ExtensionSettings' -f $hive, $browser.Base
+            $item = $null
+            try { $item = Get-Item -LiteralPath $settingsKey -ErrorAction Stop } catch { $item = $null }
+            if ($item) {
+                $raw = [string]$item.GetValue('')
+                if ($raw) {
+                    try {
+                        $json = $raw | ConvertFrom-Json
+                        foreach ($prop in @($json.PSObject.Properties)) {
+                            if (-not $prop.Name -or $prop.Name -eq '*') { continue }
+                            $value = $prop.Value
+                            if (-not $value) { continue }
+                            if ([string]$value.installation_mode -ne 'force_installed') { continue }
+                            $url = [string]$value.update_url
+                            if (-not $url) { $url = [string]$value.install_url }
+                            $entries.Add([pscustomobject]@{
+                                Browser     = $browser.Browser
+                                Key         = $settingsKey
+                                ExtensionId = $prop.Name
+                                UpdateUrl   = $url
+                                Source      = 'ExtensionSettings'
+                            }) | Out-Null
+                        }
+                    } catch { }
+                }
+            }
+        }
+    }
+
+    return $entries.ToArray()
+}
+
+function Get-FirefoxPolicyForceEntries {
+    param([string]$ProgramFiles = $env:ProgramFiles, [string]$ProgramFilesX86 = $null)
+
+    if ($null -eq $ProgramFilesX86) {
+        $ProgramFilesX86 = [Environment]::GetEnvironmentVariable('ProgramFiles(x86)')
+    }
+
+    $entries = New-Object System.Collections.Generic.List[object]
+    $candidates = @()
+    if ($ProgramFiles) { $candidates += (Join-Path $ProgramFiles 'Mozilla Firefox\distribution\policies.json') }
+    if ($ProgramFilesX86) { $candidates += (Join-Path $ProgramFilesX86 'Mozilla Firefox\distribution\policies.json') }
+
+    $seen = @{}
+    foreach ($path in $candidates) {
+        if (-not $path) { continue }
+        $key = $path.ToLowerInvariant()
+        if ($seen.ContainsKey($key)) { continue }
+        $seen[$key] = $true
+        if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { continue }
+
+        $raw = ''
+        try { $raw = Get-Content -LiteralPath $path -Raw -Encoding UTF8 -ErrorAction Stop } catch { continue }
+        if (-not $raw) { continue }
+        $json = $null
+        try { $json = $raw | ConvertFrom-Json } catch { continue }
+        if (-not $json -or -not $json.policies) { continue }
+
+        $extensions = $json.policies.Extensions
+        if ($extensions) {
+            foreach ($url in @($extensions.Install)) {
+                if (-not $url) { continue }
+                $entries.Add([pscustomobject]@{
+                    Browser     = 'Firefox'
+                    Key         = $path
+                    ExtensionId = 'Extensions.Install'
+                    UpdateUrl   = [string]$url
+                    Source      = 'Extensions.Install'
+                }) | Out-Null
+            }
+        }
+
+        $settings = $json.policies.ExtensionSettings
+        if ($settings) {
+            foreach ($prop in @($settings.PSObject.Properties)) {
+                if (-not $prop.Name -or $prop.Name -eq '*') { continue }
+                $value = $prop.Value
+                if (-not $value) { continue }
+                if ([string]$value.installation_mode -ne 'force_installed') { continue }
+                $url = [string]$value.install_url
+                if (-not $url) { $url = [string]$value.update_url }
+                $entries.Add([pscustomobject]@{
+                    Browser     = 'Firefox'
+                    Key         = $path
+                    ExtensionId = $prop.Name
+                    UpdateUrl   = $url
+                    Source      = 'ExtensionSettings'
+                }) | Out-Null
+            }
+        }
+    }
+
+    return $entries.ToArray()
+}
+
+function Get-BrowserLaunchFlags {
+    param([string]$CommandLine)
+
+    $loadFlags = New-Object System.Collections.Generic.List[string]
+    $debugFlags = New-Object System.Collections.Generic.List[string]
+    $tempPath = $false
+    if (-not $CommandLine) {
+        return [pscustomobject]@{ LoadFlags = $loadFlags.ToArray(); DebugFlags = $debugFlags.ToArray(); TempPath = $false }
+    }
+
+    $loadPattern = '(?i)--(load-extension|disable-extensions-except)(?:=|\s+)(?:"([^"]+)"|''([^'']+)''|([^\s"]+))'
+    foreach ($match in [regex]::Matches($CommandLine, $loadPattern)) {
+        $flagName = '--' + $match.Groups[1].Value.ToLowerInvariant()
+        $value = $match.Groups[2].Value
+        if (-not $value) { $value = $match.Groups[3].Value }
+        if (-not $value) { $value = $match.Groups[4].Value }
+        if (-not $value) { continue }
+        $loadFlags.Add(('{0}={1}' -f $flagName, $value)) | Out-Null
+        if ($value -match '(?i)\\(temp|downloads)\\') { $tempPath = $true }
+    }
+
+    $debugPattern = '(?i)--remote-debugging-(?:port(?:=\d+|\s+\d+)?|pipe)'
+    foreach ($match in [regex]::Matches($CommandLine, $debugPattern)) {
+        $debugFlags.Add($match.Value) | Out-Null
+    }
+
+    return [pscustomobject]@{
+        LoadFlags  = $loadFlags.ToArray()
+        DebugFlags = $debugFlags.ToArray()
+        TempPath   = $tempPath
+    }
+}
+
+function Find-BrowserExtensionFamilyHit {
+    param([string]$Directory = '', [string]$NameHint = '')
+
+    $parts = New-Object System.Collections.Generic.List[string]
+    if ($NameHint) { $parts.Add($NameHint) }
+    if ($Directory) {
+        $leaf = Split-Path -Leaf $Directory
+        if ($leaf) { $parts.Add($leaf) }
+        $manifestPath = Join-Path $Directory 'manifest.json'
+        if (Test-Path -LiteralPath $manifestPath -PathType Leaf) {
+            $manifest = Get-TextHead -Path $manifestPath -Bytes 65536
+            if ($manifest) { $parts.Add($manifest) }
+        }
+    }
+
+    $meta = ($parts -join "`n").ToLowerInvariant()
+    if ($meta) {
+        for ($index = 0; $index -lt $script:BrowserExtensionNeedlesLower.Count; $index++) {
+            if ($meta.Contains($script:BrowserExtensionNeedlesLower[$index])) {
+                return ('manifest or name matched "{0}"' -f $script:BrowserExtensionNeedles[$index])
+            }
+        }
+    }
+
+    if ($Directory -and (Test-Path -LiteralPath $Directory -PathType Container)) {
+        $files = @()
+        try {
+            $files = @(Get-ChildItem -LiteralPath $Directory -Filter '*.js' -File -Recurse -Depth 2 -ErrorAction SilentlyContinue | Select-Object -First 40)
+        } catch {
+            $files = @()
+        }
+        foreach ($file in $files) {
+            if ($file.Length -le 0) { continue }
+            $text = Get-TextEdges -Path $file.FullName -Bytes 131072
+            if (-not $text) { continue }
+            $lower = $text.ToLowerInvariant()
+            for ($index = 0; $index -lt $script:BrowserExtensionNeedlesLower.Count; $index++) {
+                if ($lower.Contains($script:BrowserExtensionNeedlesLower[$index])) {
+                    return ('code matched "{0}"' -f $script:BrowserExtensionNeedles[$index])
+                }
+            }
+        }
+    }
+
+    return ''
+}
+
+function Get-BrowserShortcutEntries {
+    param([string[]]$Roots = @())
+
+    $seenRoots = @{}
+    $shell = $null
+    try { $shell = New-Object -ComObject WScript.Shell } catch { return @() }
+    $results = New-Object System.Collections.Generic.List[object]
+
+    try {
+        foreach ($root in $Roots) {
+            if (-not $root) { continue }
+            if (-not (Test-Path -LiteralPath $root -PathType Container)) { continue }
+            $key = $root.TrimEnd('\').ToLowerInvariant()
+            if ($seenRoots.ContainsKey($key)) { continue }
+            $seenRoots[$key] = $true
+
+            $links = @()
+            try {
+                $links = @(Get-ChildItem -LiteralPath $root -Filter '*.lnk' -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 500)
+            } catch {
+                $links = @()
+            }
+
+            foreach ($link in $links) {
+                $targetPath = ''
+                $arguments = ''
+                try {
+                    $shortcut = $shell.CreateShortcut($link.FullName)
+                    $targetPath = [string]$shortcut.TargetPath
+                    $arguments = [string]$shortcut.Arguments
+                } catch {
+                    continue
+                }
+                if (-not $targetPath) { continue }
+                $leaf = (Split-Path -Leaf $targetPath).ToLowerInvariant()
+                if ($script:BrowserExecutables -notcontains $leaf) { continue }
+                $results.Add([pscustomobject]@{
+                    Path       = $link.FullName
+                    TargetPath = $targetPath
+                    Arguments  = $arguments
+                }) | Out-Null
+            }
+        }
+    } finally {
+        if ($shell) {
+            try { [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($shell) } catch { }
+        }
+    }
+
+    return $results.ToArray()
+}
+
+function Test-BrowserHijack {
+    param(
+        [string]$LocalAppData = $env:LOCALAPPDATA,
+        [string]$AppData = $env:APPDATA,
+        [string]$ProgramFiles = $env:ProgramFiles,
+        [string]$ProgramFilesX86 = $null,
+        [object[]]$PolicyEntries = $null,
+        [object[]]$Processes = $null,
+        [string[]]$ShortcutRoots = $null
+    )
+
+    Start-Check 'Browser extensions and launch guard'
+
+    if ($null -eq $PolicyEntries) {
+        $PolicyEntries = @(Get-BrowserPolicyForceEntries) + @(Get-FirefoxPolicyForceEntries -ProgramFiles $ProgramFiles -ProgramFilesX86 $ProgramFilesX86)
+    }
+
+    foreach ($entry in $PolicyEntries) {
+        if (-not $entry) { continue }
+        $url = [string]$entry.UpdateUrl
+        $severity = 'Medium'
+        if ($url -and -not (Test-BrowserStoreUpdateUrl -Url $url)) { $severity = 'High' }
+
+        $target = '{0} policy :: {1}' -f [string]$entry.Browser, [string]$entry.ExtensionId
+        if ($entry.Browser -eq 'Firefox' -and $entry.Source -eq 'Extensions.Install') {
+            $target = 'Firefox policy :: ' + $url
+        }
+        $shownUrl = 'none'
+        if ($url) { $shownUrl = $url }
+
+        Add-Finding -Rule 'BROWSER-FORCED-EXT' -Severity $severity -Category 'Browser' `
+            -Title 'Browser extension force-installed by policy' -Target $target `
+            -Detail ('{0} under {1}; update URL: {2}. Report-only: if you did not set this policy, remove the extension and the policy, then reset browser settings.' -f $entry.Source, (Format-ShortPath ([string]$entry.Key)), $shownUrl) `
+            -Evidence ('{0}: {1} -> {2}' -f $entry.Source, $entry.ExtensionId, $shownUrl)
+    }
+
+    $chromium = @()
+    if ($LocalAppData) {
+        $chromium = @(
+            @{ Name = 'Edge';     Path = (Join-Path $LocalAppData 'Microsoft\Edge\User Data') },
+            @{ Name = 'Chrome';   Path = (Join-Path $LocalAppData 'Google\Chrome\User Data') },
+            @{ Name = 'Brave';    Path = (Join-Path $LocalAppData 'BraveSoftware\Brave-Browser\User Data') },
+            @{ Name = 'Chromium'; Path = (Join-Path $LocalAppData 'Chromium\User Data') },
+            @{ Name = 'Vivaldi';  Path = (Join-Path $LocalAppData 'Vivaldi\User Data') }
+        )
+    }
+
+    foreach ($browser in $chromium) {
+        if (-not (Test-Path -LiteralPath $browser.Path)) { continue }
+        if (Test-QuietPath $browser.Path) { continue }
+
+        $profiles = @()
+        try { $profiles = @(Get-ChildItem -LiteralPath $browser.Path -Directory -Force -ErrorAction SilentlyContinue) } catch { $profiles = @() }
+
+        foreach ($profile in $profiles) {
+            $profilePath = $profile.FullName
+            $settingsSeen = @{}
+            $familySeen = @{}
+
+            foreach ($prefName in @('Secure Preferences', 'Preferences')) {
+                $prefPath = Join-Path $profilePath $prefName
+                if (-not (Test-Path -LiteralPath $prefPath -PathType Leaf)) { continue }
+
+                $raw = ''
+                try { $raw = Get-Content -LiteralPath $prefPath -Raw -Encoding UTF8 -ErrorAction Stop } catch { continue }
+                if (-not $raw) { continue }
+
+                $prefs = $null
+                try { $prefs = $raw | ConvertFrom-Json } catch { continue }
+                if (-not $prefs -or -not $prefs.extensions -or -not $prefs.extensions.settings) { continue }
+
+                foreach ($prop in @($prefs.extensions.settings.PSObject.Properties)) {
+                    $id = [string]$prop.Name
+                    if (-not $id -or $settingsSeen.ContainsKey($id)) { continue }
+                    $settingsSeen[$id] = $true
+                    $setting = $prop.Value
+                    if (-not $setting) { continue }
+
+                    $name = ''
+                    $description = ''
+                    $updateUrl = ''
+                    $homepage = ''
+                    if ($setting.manifest) {
+                        if ($setting.manifest.name) { $name = [string]$setting.manifest.name }
+                        if ($setting.manifest.description) { $description = [string]$setting.manifest.description }
+                        if ($setting.manifest.update_url) { $updateUrl = [string]$setting.manifest.update_url }
+                        if ($setting.manifest.homepage_url) { $homepage = [string]$setting.manifest.homepage_url }
+                    }
+
+                    $location = -1
+                    try { if ($null -ne $setting.location) { $location = [int]$setting.location } } catch { $location = -1 }
+                    $extPath = [string]$setting.path
+                    $profileNorm = $profilePath.TrimEnd('\').ToLowerInvariant()
+                    $extNorm = $extPath.TrimEnd('\').ToLowerInvariant()
+                    $insideProfile = $extNorm.Length -gt 0 -and $extNorm.StartsWith($profileNorm + '\')
+                    $fromTemp = (-not $insideProfile) -and ($extPath -match '(?i)\\(temp|downloads)\\')
+
+                    if ($location -eq 4 -or $location -eq 8 -or $fromTemp) {
+                        $why = @()
+                        if ($location -eq 4) { $why += 'unpacked (developer mode)' }
+                        elseif ($location -eq 8) { $why += 'loaded from the command line' }
+                        if ($fromTemp) { $why += 'path is in a temporary or download folder' }
+
+                        $label = $id
+                        if ($name) { $label = '{0} ({1})' -f $name, $id }
+                        $target = $extPath
+                        if (-not $target) { $target = '{0} extension {1}' -f $browser.Name, $id }
+                        $evidenceText = 'location {0}' -f $location
+                        if ($extPath) { $evidenceText += ', path ' + (Format-ShortPath $extPath) }
+
+                        Add-Finding -Rule 'BROWSER-EXT-UNPACKED' -Severity Medium -Category 'Browser' `
+                            -Title 'Unpacked or loose browser extension' -Target $target `
+                            -Detail ('{0} extension {1}: {2}. Report-only: if you did not load it yourself, remove it on the browser Extensions page and reset the browser settings.' -f $browser.Name, $label, ($why -join '; ')) `
+                            -Evidence $evidenceText
+                    }
+
+                    if (-not $familySeen.ContainsKey($id)) {
+                        $meta = @($id, $name, $description, $updateUrl, $homepage) -join "`n"
+                        $hit = Find-BrowserExtensionFamilyHit -Directory $extPath -NameHint $meta
+                        if ($hit) {
+                            $familySeen[$id] = $true
+                            $label = $id
+                            if ($name) { $label = '{0} ({1})' -f $name, $id }
+                            $target = $extPath
+                            if (-not $target) { $target = '{0} extension {1}' -f $browser.Name, $id }
+                            Add-Finding -Rule 'BROWSER-EXT-FAMILY' -Severity High -Category 'Browser' `
+                                -Title 'Info-stealing browser extension' -Target $target `
+                                -Detail ('{0} extension {1} matches the 2026 malware family. Report-only: remove it on the browser Extensions page, reset browser settings, then change passwords and revoke sessions from a clean device.' -f $browser.Name, $label) `
+                                -Evidence $hit
+                        }
+                    }
+                }
+            }
+
+            $extRoot = Join-Path $profilePath 'Extensions'
+            if (Test-Path -LiteralPath $extRoot -PathType Container) {
+                $idDirs = @()
+                try { $idDirs = @(Get-ChildItem -LiteralPath $extRoot -Directory -Force -ErrorAction SilentlyContinue) } catch { $idDirs = @() }
+                foreach ($idDir in $idDirs) {
+                    $id = $idDir.Name
+                    if ($familySeen.ContainsKey($id)) { continue }
+                    $verDirs = @()
+                    try { $verDirs = @(Get-ChildItem -LiteralPath $idDir.FullName -Directory -Force -ErrorAction SilentlyContinue) } catch { $verDirs = @() }
+                    foreach ($verDir in $verDirs) {
+                        $hit = Find-BrowserExtensionFamilyHit -Directory $verDir.FullName
+                        if (-not $hit) { continue }
+                        $familySeen[$id] = $true
+                        Add-Finding -Rule 'BROWSER-EXT-FAMILY' -Severity High -Category 'Browser' `
+                            -Title 'Info-stealing browser extension' -Target $verDir.FullName `
+                            -Detail ('{0} extension {1} matches the 2026 malware family. Report-only: remove it on the browser Extensions page, reset browser settings, then change passwords and revoke sessions from a clean device.' -f $browser.Name, $id) `
+                            -Evidence $hit
+                        break
+                    }
+                }
+            }
+        }
+    }
+
+    if ($AppData) {
+        $ffRoot = Join-Path $AppData 'Mozilla\Firefox\Profiles'
+        if (Test-Path -LiteralPath $ffRoot -PathType Container) {
+            $ffProfiles = @()
+            try { $ffProfiles = @(Get-ChildItem -LiteralPath $ffRoot -Directory -Force -ErrorAction SilentlyContinue) } catch { $ffProfiles = @() }
+
+            foreach ($profile in $ffProfiles) {
+                $profilePath = $profile.FullName
+                $ffSeen = @{}
+                $addonFile = Join-Path $profilePath 'extensions.json'
+
+                if (Test-Path -LiteralPath $addonFile -PathType Leaf) {
+                    $raw = ''
+                    try { $raw = Get-Content -LiteralPath $addonFile -Raw -Encoding UTF8 -ErrorAction Stop } catch { $raw = '' }
+                    $addonsJson = $null
+                    if ($raw) { try { $addonsJson = $raw | ConvertFrom-Json } catch { $addonsJson = $null } }
+
+                    if ($addonsJson) {
+                        foreach ($addon in @($addonsJson.addons)) {
+                            if (-not $addon) { continue }
+                            $id = [string]$addon.id
+                            $path = [string]$addon.path
+                            $location = [string]$addon.location
+                            $name = ''
+                            if ($addon.defaultLocale -and $addon.defaultLocale.name) { $name = [string]$addon.defaultLocale.name }
+                            if (-not $name -and $addon.name) { $name = [string]$addon.name }
+                            $active = $true
+                            if ($null -ne $addon.active) { $active = [bool]$addon.active }
+
+                            $ffProfileNorm = $profilePath.TrimEnd('\').ToLowerInvariant()
+                            $ffPathNorm = $path.TrimEnd('\').ToLowerInvariant()
+                            $ffInsideProfile = $ffPathNorm.Length -gt 0 -and $ffPathNorm.StartsWith($ffProfileNorm + '\')
+                            $ffOutsideTemp = (-not $ffInsideProfile) -and ($path -match '(?i)\\(temp|downloads)\\')
+                            $loose = $active -and ($location -eq 'app-temporary' -or $ffOutsideTemp)
+                            if ($loose) {
+                                $target = $path
+                                if (-not $target) { $target = 'Firefox add-on ' + $id }
+                                $label = $id
+                                if ($name) { $label = '{0} ({1})' -f $name, $id }
+                                $where = $location
+                                if (-not $where) { $where = 'a temporary path' }
+
+                                Add-Finding -Rule 'BROWSER-EXT-UNPACKED' -Severity Medium -Category 'Browser' `
+                                    -Title 'Temporary or loose Firefox add-on' -Target $target `
+                                    -Detail ('Firefox add-on {0} was loaded from {1}. Report-only: remove it on the Firefox Add-ons page and restart the browser.' -f $label, $where) `
+                                    -Evidence ('location {0}, path {1}' -f $location, (Format-ShortPath $path))
+                            }
+
+                            if ($id -and -not $ffSeen.ContainsKey($id)) {
+                                $meta = @($id, $name, [string]$addon.version, $location) -join "`n"
+                                $hit = Find-BrowserExtensionFamilyHit -NameHint $meta
+                                if ($path -and (Test-Path -LiteralPath $path -PathType Container)) {
+                                    $dirHit = Find-BrowserExtensionFamilyHit -Directory $path
+                                    if ($dirHit) { $hit = $dirHit }
+                                }
+                                if ($hit) {
+                                    $ffSeen[$id] = $true
+                                    $label = $id
+                                    if ($name) { $label = '{0} ({1})' -f $name, $id }
+                                    $target = $path
+                                    if (-not $target) { $target = 'Firefox add-on ' + $id }
+                                    Add-Finding -Rule 'BROWSER-EXT-FAMILY' -Severity High -Category 'Browser' `
+                                        -Title 'Info-stealing browser extension' -Target $target `
+                                        -Detail ('Firefox add-on {0} matches the 2026 malware family. Report-only: remove it on the Firefox Add-ons page, restart the browser, then change passwords and revoke sessions from a clean device.' -f $label) `
+                                        -Evidence $hit
+                                }
+                            }
+                        }
+                    }
+                }
+
+                $ffExtDir = Join-Path $profilePath 'extensions'
+                if (Test-Path -LiteralPath $ffExtDir -PathType Container) {
+                    $ffDirs = @()
+                    try { $ffDirs = @(Get-ChildItem -LiteralPath $ffExtDir -Directory -Force -ErrorAction SilentlyContinue) } catch { $ffDirs = @() }
+                    foreach ($dir in $ffDirs) {
+                        if ($ffSeen.ContainsKey($dir.Name)) { continue }
+                        $hit = Find-BrowserExtensionFamilyHit -Directory $dir.FullName
+                        if (-not $hit) { continue }
+                        $ffSeen[$dir.Name] = $true
+                        Add-Finding -Rule 'BROWSER-EXT-FAMILY' -Severity High -Category 'Browser' `
+                            -Title 'Info-stealing browser extension' -Target $dir.FullName `
+                            -Detail ('Firefox add-on {0} matches the 2026 malware family. Report-only: remove it on the Firefox Add-ons page, restart the browser, then change passwords and revoke sessions from a clean device.' -f $dir.Name) `
+                            -Evidence $hit
+                    }
+                }
+            }
+        }
+    }
+
+    if ($null -eq $Processes) {
+        $Processes = @()
+        try {
+            $Processes = @(Get-CimInstance -ClassName Win32_Process -ErrorAction Stop |
+                Where-Object { $_.Name -and ($script:BrowserExecutables -contains ([string]$_.Name).ToLowerInvariant()) } |
+                ForEach-Object {
+                    [pscustomobject]@{
+                        Name        = [string]$_.Name
+                        ProcessId   = $_.ProcessId
+                        CommandLine = [string]$_.CommandLine
+                    }
+                })
+        } catch {
+            $Processes = @()
+        }
+    }
+
+    foreach ($process in $Processes) {
+        if (-not $process) { continue }
+        $commandLine = [string]$process.CommandLine
+        if (-not $commandLine) { continue }
+        $risks = Get-BrowserLaunchFlags -CommandLine $commandLine
+        if ($risks.LoadFlags.Count -eq 0 -and $risks.DebugFlags.Count -eq 0) { continue }
+
+        $flags = @($risks.LoadFlags + $risks.DebugFlags)
+        $severity = 'Medium'
+        if ($risks.TempPath) { $severity = 'High' }
+
+        $title = 'Running browser has remote debugging enabled'
+        $detail = 'Close the browser and restart it without this flag. Report-only: the tool leaves running browsers alone.'
+        if ($risks.LoadFlags.Count -gt 0) {
+            $title = 'Running browser has an extension load flag'
+            $detail = 'Close the browser, check its shortcut for these flags, and remove the extension if it is not yours. Report-only: the tool leaves running browsers alone.'
+            if ($risks.TempPath) {
+                $detail = 'An extension is loaded from a temporary or download folder. Close the browser, remove the shortcut flags and remove the extension. ' + $detail
+            }
+        }
+
+        Add-Finding -Rule 'BROWSER-LAUNCH-FLAG' -Severity $severity -Category 'Browser' `
+            -Title $title -Target ('{0} (PID {1})' -f [string]$process.Name, $process.ProcessId) `
+            -Detail $detail -Evidence ($flags -join ' ')
+    }
+
+    $roots = @()
+    if ($null -eq $ShortcutRoots) {
+        foreach ($folder in @(
+            [Environment]::GetFolderPath('StartMenu'),
+            [Environment]::GetFolderPath('CommonStartMenu')
+        )) {
+            if ($folder) { $roots += (Join-Path $folder 'Programs') }
+        }
+        if ($AppData) {
+            $roots += (Join-Path $AppData 'Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar')
+        }
+    } else {
+        $roots = @($ShortcutRoots)
+    }
+
+    $links = @()
+    if ($roots.Count -gt 0) {
+        $links = @(Get-BrowserShortcutEntries -Roots $roots)
+    }
+
+    foreach ($link in $links) {
+        if (-not $link) { continue }
+        $arguments = [string]$link.Arguments
+        if (-not $arguments) { continue }
+        $risks = Get-BrowserLaunchFlags -CommandLine $arguments
+        if ($risks.LoadFlags.Count -eq 0 -and $risks.DebugFlags.Count -eq 0) { continue }
+
+        $flags = @($risks.LoadFlags + $risks.DebugFlags)
+        $severity = 'Medium'
+        if ($risks.TempPath) { $severity = 'High' }
+
+        $title = 'Browser shortcut enables remote debugging'
+        if ($risks.LoadFlags.Count -gt 0) {
+            $title = 'Browser shortcut has an extension load flag'
+            if ($risks.TempPath) { $title = 'Browser shortcut loads an extension from a temporary folder' }
+        }
+        $leaf = Split-Path -Leaf ([string]$link.TargetPath)
+        Add-Finding -Rule 'BROWSER-LAUNCH-FLAG' -Severity $severity -Category 'Browser' `
+            -Title $title -Target ([string]$link.Path) `
+            -Detail ('Shortcut starts {0} with {1}. If you did not create it, remove the flag or delete the shortcut. Report-only: the tool leaves shortcuts alone.' -f $leaf, ($flags -join ' ')) `
+            -Evidence ($flags -join ' ')
+    }
+
+    Stop-Check
+}
+
+#endregion
+
 function Test-SourceInfection {
     param([string]$SdkRoot = '', [string[]]$ProjectDirs = $null)
 
@@ -3946,6 +4586,7 @@ function Invoke-Main {
     Test-ComHijacks
     Test-SystemTampering
     Test-BrowserArtifacts
+    Test-BrowserHijack
     Test-SourceInfection
     Test-RunMru
     Test-PowerShellHistory

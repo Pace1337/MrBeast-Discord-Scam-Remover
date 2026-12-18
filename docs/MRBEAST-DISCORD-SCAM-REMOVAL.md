@@ -4,7 +4,7 @@ The short version: check for the fake giveaway malware, quarantine it, read the 
 
 ## 1. Get the tool
 
-Download the latest `MrBeast-Discord-Scam-Remover-2.6.0.zip` from the Releases page and extract it. Inside the folder you get four files; two of them are the tool.
+Download the latest `MrBeast-Discord-Scam-Remover-2.7.0.zip` from the Releases page and extract it. Inside the folder you get four files; two of them are the tool.
 
 ## 2. Unblock it, if Windows asks
 
@@ -20,7 +20,7 @@ Double-click **`MrBeast-Discord-Scam-Remover.cmd`**. Accept the administrator pr
 
 The tool prints what it is checking. A line that ends with `clean` means nothing was found in that section. `1 finding` means something was found, and the details are printed underneath with the full path.
 
-Read the findings. `HIGH` is this family, a fake AI editor extension (report-only) or a Discord client loader that looks like a token stealer. `MEDIUM` matches the profile, an unknown client change or a clipboard lure: look at the path before agreeing. `LOW` and `INFO` are traces and context.
+Read the findings. `HIGH` is this family, a fake AI editor extension or browser hijack-guard finding (both report-only) or a Discord client loader that looks like a token stealer. `MEDIUM` matches the profile, an unknown client change, a browser policy, unpacked or temporary add-on, launch flag or clipboard lure: look at the path before agreeing. `LOW` and `INFO` are traces and context.
 
 The scan also reads the Discord client loader, `discord_desktop_core\index.js`, in Discord, Discord PTB, Canary and Development. A stock file is one line. A modified loader with token, webhook, network or code-evaluation indicators is reported as `HIGH`; known client mods such as BetterDiscord and Vencord are `INFO`, and an unknown change is `MEDIUM`. A `profapi.dll` inside a Discord `app-*` folder is `HIGH` too: that system DLL does not belong there. The tool never changes those files. If the finding is a stealer indicator, reinstall Discord from discord.com, then change the password and revoke sessions.
 
@@ -31,6 +31,15 @@ Version 2.6.0 also checks three things from the 2026 wave:
 - **Clipboard lure.** A ClickFix-style command on the clipboard (hidden or encoded PowerShell download-and-run, remote `mshta` or `msiexec`, remote `regsvr32`/`rundll32`, the browser-cache batch trick or fake verification ZIP names) is a `MEDIUM` finding with a clear action. A plain `irm ... | iex` install one-liner is ignored unless another signal is present. The same patterns in Run dialog history and the last 5,000 lines of PowerShell history (`ConsoleHost_history.txt`) are `LOW` traces and are left in place.
 - **Fake AI editor extension.** The Geaix/Alpme family spreads as trojanized extensions in VS Code, VS Code Insiders, Antigravity, Cursor, Windsurf and Positron. Brand folders or family endpoint markers in `extension.js` are a `HIGH` finding, report-only. Uninstall the extension in the editor or delete its folder, then change passwords and revoke sessions from a clean device.
 - **Fake Java runtime sideload.** A rogue `jli.dll` dropped in a `%TEMP%` update-style folder such as `wuauclt-b38806a7` or `runtime_d43f300e` next to a signed `javaw.exe`. The known fake hash or an unsigned `jli.dll` is `HIGH` and can be quarantined; a signed DLL and the other files in the folder are review notes only. A `javaw.exe` or `java.exe` running from that folder is a `HIGH` trace. Fake AI domains in the DNS cache are `LOW` traces only and are not added to hosts or firewall rules.
+
+Version 2.7.0 adds a report-only browser hijack guard:
+
+- **Forced extension policies.** `ExtensionInstallForcelist` and `ExtensionSettings` keys for Edge, Chrome, Brave, Chromium and Vivaldi (HKLM and HKCU), plus Firefox `distribution\policies.json`. A non-store update URL is `HIGH`; an official store URL is `MEDIUM`.
+- **Unpacked or temporary add-ons.** Chromium `Preferences` entries marked unpacked (location 4) or loaded from the command line (location 8), or installed from a Temp or Downloads path outside the profile, and active Firefox add-ons from `app-temporary` or a Temp or Downloads path outside the profile, are `MEDIUM`.
+- **Family-matching extensions.** Installed browser extension folders whose name, `manifest.json` or JavaScript files match a family marker, C2 domain or Geaix/Alpme brand or endpoint are `HIGH`.
+- **Launch flags.** Running browsers and Start Menu or taskbar shortcuts with `--load-extension`, `--disable-extensions-except` or `--remote-debugging-port` / `--remote-debugging-pipe` are reported: `HIGH` when an extension path is in Temp or Downloads, `MEDIUM` otherwise.
+
+Nothing in a browser profile, policy key, running browser or shortcut is removed, edited or reset. If a finding is not yours, remove the extension on the browser Extensions page, remove the matching policy, reset browser settings, check the shortcut command line, then change passwords and revoke sessions from a clean device.
 
 ## 4. Quarantine
 
@@ -87,6 +96,7 @@ Removing the file does not close the session the attacker already has. Revoking 
 - If the clipboard holds a ClickFix command, do not paste it. Answer yes when the tool asks to clear it: the copy is saved first, then the clipboard is emptied.
 - The scan itself never changes anything. You can close the window before answering the first question.
 - The fake AI domains from 2.6.0 are reported in the DNS cache only; the hosts-file block still lists the 27 known C2 domains and the firewall rules cover the five known C2 addresses.
+- Browser hijack-guard findings (forced extension policies, unpacked or temporary add-ons, family-matching extensions and launch flags) are report-only. The tool never removes extensions, edits profiles or policy keys, resets browser settings or changes shortcuts.
 - The readable report is `report.html` inside the quarantine folder. It opens offline and runs no scripts. `report.json` carries the same data for scripts.
 - The firewall rules are named `MrBeastScamRemover - C2 block <ip>`. Remove them in Windows Firewall if you want. The hosts block sits between the lines `# MrBeastScamRemover C2 block start` and `# MrBeastScamRemover C2 block end`; delete those lines and the domain lines between them to undo it.
 - A modified Discord client is reported, not repaired. Reinstall Discord from discord.com to replace its files.

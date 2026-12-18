@@ -4,7 +4,7 @@ The short version: check for the fake giveaway malware, quarantine it, read the 
 
 ## 1. Get the tool
 
-Download the latest `MrBeast-Discord-Scam-Remover-2.5.0.zip` from the Releases page and extract it. Inside the folder you get four files; two of them are the tool.
+Download the latest `MrBeast-Discord-Scam-Remover-2.6.0.zip` from the Releases page and extract it. Inside the folder you get four files; two of them are the tool.
 
 ## 2. Unblock it, if Windows asks
 
@@ -20,11 +20,17 @@ Double-click **`MrBeast-Discord-Scam-Remover.cmd`**. Accept the administrator pr
 
 The tool prints what it is checking. A line that ends with `clean` means nothing was found in that section. `1 finding` means something was found, and the details are printed underneath with the full path.
 
-Read the findings. `HIGH` is this family, or a Discord client loader that looks like a token stealer. `MEDIUM` matches the profile or an unknown client change: look at the path before agreeing. `LOW` and `INFO` are traces and context.
+Read the findings. `HIGH` is this family, a fake AI editor extension (report-only) or a Discord client loader that looks like a token stealer. `MEDIUM` matches the profile, an unknown client change or a clipboard lure: look at the path before agreeing. `LOW` and `INFO` are traces and context.
 
 The scan also reads the Discord client loader, `discord_desktop_core\index.js`, in Discord, Discord PTB, Canary and Development. A stock file is one line. A modified loader with token, webhook, network or code-evaluation indicators is reported as `HIGH`; known client mods such as BetterDiscord and Vencord are `INFO`, and an unknown change is `MEDIUM`. A `profapi.dll` inside a Discord `app-*` folder is `HIGH` too: that system DLL does not belong there. The tool never changes those files. If the finding is a stealer indicator, reinstall Discord from discord.com, then change the password and revoke sessions.
 
 It also looks for indicators from the wider family. Strong markers and C2 domains in temp and profile folders are `HIGH` and can be quarantined; copies in Desktop, Downloads and Public, generic markers and signed files are `MEDIUM` review notes only. Running `Berok.exe` or `Retev.exe` processes, scheduled tasks from user-writable folders or with a long encoded argument, Edge profile DLLs (`domain_actions.dll`, `well_known_domains.dll`), recent writes to browser saved-password files or the Discord token store, known C2 domains in the hosts file or DNS cache, and an infected Windows SDK `windows.h`, Visual Studio `PreBuildEvent` or `imgui_impl_win32.cpp` are reported for review and never quarantined automatically.
+
+Version 2.6.0 also checks three things from the 2026 wave:
+
+- **Clipboard lure.** A ClickFix-style command on the clipboard (hidden or encoded PowerShell download-and-run, remote `mshta` or `msiexec`, remote `regsvr32`/`rundll32`, the browser-cache batch trick or fake verification ZIP names) is a `MEDIUM` finding with a clear action. A plain `irm ... | iex` install one-liner is ignored unless another signal is present. The same patterns in Run dialog history and the last 5,000 lines of PowerShell history (`ConsoleHost_history.txt`) are `LOW` traces and are left in place.
+- **Fake AI editor extension.** The Geaix/Alpme family spreads as trojanized extensions in VS Code, VS Code Insiders, Antigravity, Cursor, Windsurf and Positron. Brand folders or family endpoint markers in `extension.js` are a `HIGH` finding, report-only. Uninstall the extension in the editor or delete its folder, then change passwords and revoke sessions from a clean device.
+- **Fake Java runtime sideload.** A rogue `jli.dll` dropped in a `%TEMP%` update-style folder such as `wuauclt-b38806a7` or `runtime_d43f300e` next to a signed `javaw.exe`. The known fake hash or an unsigned `jli.dll` is `HIGH` and can be quarantined; a signed DLL and the other files in the folder are review notes only. A `javaw.exe` or `java.exe` running from that folder is a `HIGH` trace. Fake AI domains in the DNS cache are `LOW` traces only and are not added to hosts or firewall rules.
 
 ## 4. Quarantine
 
@@ -40,7 +46,7 @@ Press Enter to accept, or type `n` to stop. If you accept, the files move to:
 %USERPROFILE%\MrBeastScam_Quarantine\<date-time>
 ```
 
-After moving the files, the tool re-runs its removal checks and prints `Verifying the cleanup`: `clean` means nothing it can remove is left, while `STILL PRESENT` names an item that survived. In an elevated window it also adds local firewall rules for the five known C2 addresses and a marked `MrBeastScamRemover C2 block` section to the hosts file mapping the 27 known C2 domains to `0.0.0.0`; existing hosts lines are kept. Then the folder opens. Open `report.html` in a browser for the readable summary: what was found, what was moved, the verification result, and the backup name for each item. `README.txt` and `manifest.csv` are there too. The files keep a `.quarantine` extension, so Windows will not run them even if you double-click. Registry keys and scheduled tasks are exported next to them.
+After moving the files, the tool re-runs its removal checks and prints `Verifying the cleanup`: `clean` means nothing it can remove is left, while `STILL PRESENT` names an item that survived. If the clipboard holds a ClickFix lure, it is saved as `clipboard_lure.txt` in the quarantine folder and then cleared; the report shows it as `cleared`. In an elevated window with at least one file finding it also adds local firewall rules for the five known C2 addresses and a marked `MrBeastScamRemover C2 block` section to the hosts file mapping the 27 known C2 domains to `0.0.0.0`; existing hosts lines are kept. If the clipboard is the only finding, the hosts file and firewall are not touched. Then the folder opens. Open `report.html` in a browser for the readable summary: what was found, what was moved or cleared, the verification result, and the backup name for each item. `README.txt` and `manifest.csv` are there too. The files keep a `.quarantine` extension, so Windows will not run them even if you double-click. Registry keys and scheduled tasks are exported next to them.
 
 Nothing has been deleted yet.
 
@@ -52,7 +58,7 @@ When you come back to the window, it asks:
 Delete this quarantine folder for good? [y/N]
 ```
 
-The default is no. If you are sure this is the MrBeast scam, type `y`. If you are not sure, press Enter. The folder stays, and the next run offers to put the files back after checking each one against the SHA-256 in `manifest.csv`.
+The default is no. If you are sure this is the MrBeast scam, type `y`. If you are not sure, press Enter. The folder stays, and the next run offers to put the file backups back after checking each one against the SHA-256 in `manifest.csv`. A clipboard copy is the exception: it is never put back, and its backup keeps the folder in place during a restore.
 
 If you delete it, there is no undo.
 
@@ -77,8 +83,10 @@ Removing the file does not close the session the attacker already has. Revoking 
 
 ## If something looks wrong
 
-- To undo a quarantine you kept, run the tool again and answer `y` to "Put those files back before scanning?" It checks each file against the manifest first and refuses anything that changed.
+- To undo a quarantine you kept, run the tool again and answer `y` to "Put those files back before scanning?" It checks each file against the manifest first and refuses anything that changed. A saved clipboard lure is kept in the folder and is never put back on the clipboard.
+- If the clipboard holds a ClickFix command, do not paste it. Answer yes when the tool asks to clear it: the copy is saved first, then the clipboard is emptied.
 - The scan itself never changes anything. You can close the window before answering the first question.
+- The fake AI domains from 2.6.0 are reported in the DNS cache only; the hosts-file block still lists the 27 known C2 domains and the firewall rules cover the five known C2 addresses.
 - The readable report is `report.html` inside the quarantine folder. It opens offline and runs no scripts. `report.json` carries the same data for scripts.
 - The firewall rules are named `MrBeastScamRemover - C2 block <ip>`. Remove them in Windows Firewall if you want. The hosts block sits between the lines `# MrBeastScamRemover C2 block start` and `# MrBeastScamRemover C2 block end`; delete those lines and the domain lines between them to undo it.
 - A modified Discord client is reported, not repaired. Reinstall Discord from discord.com to replace its files.

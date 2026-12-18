@@ -10,7 +10,7 @@ It is one PowerShell file and one `.cmd` you double-click. No installer, no acco
 
 ```text
   +--------------------------------------------------------------------+
-  |  MrBeast Discord Scam Remover 2.5.0                                |
+  |  MrBeast Discord Scam Remover 2.6.0                                |
   |  MrBeast scam malware and AdobeARM implant: find and remove        |
   +--------------------------------------------------------------------+
 
@@ -36,7 +36,7 @@ It is one PowerShell file and one `.cmd` you double-click. No installer, no acco
   ...
   Verifying the cleanup
   ---------------------
-   Re-ran 16 removal checks: nothing from this family remains.
+   Re-ran 19 removal checks: nothing from this family remains.
   Quarantine folder: C:\Users\you\MrBeastScam_Quarantine\20261214-153000
   Report: C:\Users\you\MrBeastScam_Quarantine\20261214-153000\report.html
   Delete this quarantine folder for good? [y/N]
@@ -81,8 +81,8 @@ So this is the tool I wanted at the start, plus the notes I took along the way. 
 
 You need Windows 10 or 11. PowerShell 5.1 is already installed on both.
 
-1. Open the [Releases](../../releases) page and download the latest `MrBeast-Discord-Scam-Remover-2.5.0.zip`.
-2. Extract the zip anywhere. Desktop is fine. The archive has one top-level folder, so WinRAR and Explorer both unpack everything inside `MrBeast-Discord-Scam-Remover-2.5.0`.
+1. Open the [Releases](../../releases) page and download the latest `MrBeast-Discord-Scam-Remover-2.6.0.zip`.
+2. Extract the zip anywhere. Desktop is fine. The archive has one top-level folder, so WinRAR and Explorer both unpack everything inside `MrBeast-Discord-Scam-Remover-2.6.0`.
 3. Double-click **`MrBeast-Discord-Scam-Remover.cmd`**.
 4. Let Windows ask for administrator rights. Scheduled tasks, services and WMI cannot be read without them. If you refuse, the tool still runs and skips those checks.
 5. Read the findings. When it asks, say yes to quarantine. The tool moves the files, re-checks its removal rules and records whether anything is left, then opens the folder with `report.html`, a readable summary you can open in a browser, plus `README.txt` and `manifest.csv`. Then answer the delete question. The default is no.
@@ -102,6 +102,9 @@ There is no `irm ... | iex` one-liner in this project, on purpose. This tool exi
 | Stage 2 payload | `%TEMP%`, `%APPDATA%`, `%LOCALAPPDATA%`, `%ProgramData%`, Desktop, Downloads | 5.9 MB unsigned executable, fakes Adobe ARM |
 | VBS launcher | `%APPDATA%\Adobe\ARM\AdobeARM.vbs` and renamed copies | Starts the payload with C2 arguments |
 | Startup shortcut | User and common Startup folder | The persistence. No Run key is used. |
+| Clipboard lure | Windows clipboard | A ClickFix-style command left on the clipboard. After you say yes, a copy is saved in quarantine and the clipboard is cleared. Restore never puts the text back |
+| Fake AI editor extension | VS Code, VS Code Insiders, Antigravity, Cursor, Windsurf and Positron extension folders | Report-only High for the Geaix/Alpme family. Uninstall it, then change passwords and revoke sessions |
+| Fake Java runtime DLL | `%TEMP%` update-style staging folders | Rogue `jli.dll` loaded by a signed `javaw.exe`; the DLL can be quarantined, sibling files stay review notes |
 | Autorun values | `Run`, `RunOnce`, `Policies\Explorer\Run` | Older variants of the same kit |
 | Scheduled tasks | Task Scheduler | Variants that survive without the Startup folder |
 | WMI consumers | `root\subscription` | Rare, but a classic add-on for this kit |
@@ -114,6 +117,12 @@ It also checks `AppInit_DLLs`, `Winlogon` shell and userinit, `Image File Execut
 It also checks the Discord client itself. Token stealers often replace the `discord_desktop_core\index.js` loader inside Discord. A stock install is one line; a modified file with token, webhook, network or code-evaluation indicators is a High finding. It also reports `profapi.dll` inside a Discord `app-*` folder, since that system DLL does not belong there. The tool never changes the Discord files: the fix is reinstalling Discord from discord.com, then changing the password and revoking sessions. Known client mods such as BetterDiscord and Vencord are reported as Info, not malware.
 
 The wider family is covered too. The scan reports running `Berok.exe` or `Retev.exe` processes, scheduled tasks that run from a user-writable folder or carry a long encoded argument, `domain_actions.dll` or `well_known_domains.dll` in the Edge profile `Domain Actions` and `Well Known Domains` folders, very recent writes to browser saved-password files and the Discord token store, and an infected Windows SDK `windows.h`, Visual Studio `PreBuildEvent` or `imgui_impl_win32.cpp`. Those are findings to review: the tool never edits the browser, Edge profile, SDK or project files and does not quarantine them automatically.
+
+**ClickFix 2026 guard.** The clipboard is checked for ClickFix-style lures: download-and-run one-liners that also use hidden or encoded PowerShell, remote `mshta` or `msiexec`, `regsvr32` or `rundll32` remote scriptlets, the browser-cache batch trick (`for /r` with `copy` into a `.bat` or `.cmd`) and fake verification ZIP names. A plain `irm ... | iex` install one-liner is ignored unless another signal is present, so ordinary developer instructions do not trigger it. A clipboard lure is a Medium finding. When you say yes, the tool saves the text as `clipboard_lure.txt` in the quarantine folder and clears the clipboard. Restore never puts clipboard text back and keeps the folder with the copy. The same patterns in Run dialog history and in the last 5,000 lines of PowerShell history (`ConsoleHost_history.txt`) are reported as Low traces and left in place. If the clipboard is the only finding, the hosts file and firewall are not touched.
+
+**Fake AI coding extensions.** The scan looks in the VS Code, VS Code Insiders, Antigravity, Cursor, Windsurf and Positron extension folders for the 2026 Geaix/Alpme family: trojanized AI coding extensions distributed from fake AI sites. An extension folder with a family brand name, or a bundle whose first or last 256 KB contains a family endpoint or marker, is reported as High. The finding is report-only: uninstall the extension in the editor or delete its folder, then change passwords and revoke sessions from a clean device.
+
+**Fake Java runtime sideload.** The next stage of that family drops a signed `javaw.exe` and a rogue `jli.dll` in a `%TEMP%` folder with an update-style name such as `wuauclt-b38806a7` or `runtime_d43f300e`. The tool checks those staging folders for `jli.dll`. The known fake hash or an unsigned `jli.dll` is a High finding and can be quarantined. A signed `jli.dll` and the other files in the folder (`javaw.exe`, `vcruntime140.dll`, scripts) are review notes only. A `javaw.exe` or `java.exe` running from one of those folders is a High trace. The fake AI delivery domains are also reported as Low DNS-cache traces; they are not added to the 27-domain hosts block or the firewall rules.
 
 Every scan includes the deep sweep: the user profile, `ProgramData`, `Windows\Temp`, `Public`, and a shallow look at the other fixed drives. There is no flag to turn it on.
 
@@ -152,7 +161,8 @@ There is nothing to type after the `.cmd`, and no flags to learn. I removed them
 - The deep sweep runs every time.
 - The quarantine folder is `%USERPROFILE%\MrBeastScam_Quarantine`, one subfolder per run.
 - The only choices are the two `y/n` questions: quarantine now, then delete the folder or keep it.
-- If you keep the folder, the next run offers to put the files back before scanning. That is the restore path. No command needed, and it checks each file against the manifest first.
+- If you keep the folder, the next run offers to put the files back before scanning. That is the restore path. No command needed, and it checks each file against the manifest first. A cleared clipboard copy stays in the folder and is never put back.
+- A clipboard lure is saved in the quarantine folder and then cleared; the tool only does that after you answer yes. If the clipboard is the only finding, no hosts or firewall changes are made.
 
 If you want to know what the tool will do before it does it, read the findings. The scan is already read-only. There is no dry-run switch because the first half of the run is the dry run.
 
@@ -162,7 +172,7 @@ If you want to know what the tool will do before it does it, read the findings. 
 
 - **Scan first.** The scan reads files, registry keys and scheduled tasks. It does not write, delete or block anything.
 - **Quarantine, not delete.** Files move to `%USERPROFILE%\MrBeastScam_Quarantine\<run>` with a `.quarantine` extension. They cannot run from there.
-- **Backups before removal.** Registry keys are exported to `.reg`, scheduled tasks to XML, WMI consumers to text.
+- **Backups before removal.** Registry keys are exported to `.reg`, scheduled tasks to XML, WMI consumers to text, and a ClickFix clipboard lure to `clipboard_lure.txt` before the clipboard is cleared. That copy is never restored automatically; the folder is kept while it holds one.
 - **Manifest.** Every run writes `manifest.csv` with the original path, hash and result.
 - **Readable report.** Every quarantine also writes `report.html`, a self-contained page you can open offline: summary, actions, findings, hashes and backups. It runs no scripts and makes no network requests. `report.json` carries the same data for scripts.
 - **Verified cleanup.** After moving files and removing persistence entries, the tool re-runs its removal checks and records the result in the report. If something removable is still there, it names the item instead of claiming a clean result. The deep sweep is repeated only when it had found something, so the verification pass adds a few seconds.
@@ -181,9 +191,10 @@ Removing the file does not log the attacker out.
 
 1. Reboot, then run the tool again. The high findings must be zero. If the first run already verified the cleanup, the second run is your confirmation that nothing came back at logon.
 2. Change passwords from a different device. Email first, because it is the reset path for everything else.
-3. Discord: password, then 2FA, then Settings, Devices, Remove all. Check sent messages and warn your contacts.
-4. Steam, banking, exchanges, VPN: password and session revocation.
-5. If a wallet extension was open, treat the seed phrase as compromised. New wallet on a clean device, move the funds, revoke approvals.
+3. Discord: password, then 2FA, then Settings, Devices, Remove all. Check authorized apps and the Ignored accounts list too. Check sent messages and warn your contacts.
+4. Steam, banking, exchanges, VPN: password and session revocation. Revoke exchange API keys and review recent withdrawals.
+5. Check your editor extensions in VS Code, Cursor, Windsurf and similar editors. Uninstall any AI coding helper you do not recognise; the 2026 Geaix/Alpme family spread through fake editor extensions.
+6. If a wallet extension was open, treat the seed phrase as compromised. New wallet on a clean device, move the funds, revoke approvals.
 
 A password change does not end an open session. Revoking the sessions is the step that matters, and it is the one most people skip.
 
@@ -197,12 +208,15 @@ A password change does not end an open session. Revoking the sessions is the ste
 - It cannot remove a file that is running. Reboot and run it again.
 - Services are reported, never removed automatically. Deleting a service is how you break a machine.
 - A modified Discord client is reported, not repaired. Reinstall Discord from discord.com to replace its files.
-- The hosts-file block, firewall rules and DNS-cache lookup only cover the known C2 list. A variant with new infrastructure is not blocked, and the hosts block is written only when the window is elevated.
+- The hosts-file block, firewall rules and DNS-cache lookup only cover the known C2 list. A variant with new infrastructure is not blocked, and the hosts block is written only when the window is elevated. The fake AI editor domains from 2.6.0 are reported in the DNS cache only and are not added to the hosts block or firewall.
+- The ClickFix clipboard and history checks are pattern heuristics. A plain download-and-run install one-liner without hidden or encoded PowerShell, a remote script host or the browser-cache trick is ignored on purpose. PowerShell history is checked in the last 5,000 lines and is left untouched.
+- Editor extension findings are report-only and match family brand names or known endpoint strings. A repacked extension with new names and endpoints can be missed, and a same-named extension would be flagged for review. The tool never uninstalls or edits editor files.
+- The fake Java sideload check only looks for `jli.dll` in `%TEMP%` folders whose names match the update-style staging pattern. A staged folder with another name is not quarantined automatically.
 - The Edge profile, browser credential-store, DNS-cache and source-code checks are report-only heuristics. A recent write or a single marker can be harmless; read the path before acting.
 - The post-cleanup verification re-runs the same removal checks; it is not a second antivirus.
 - If the infection used a mechanism that is not in the list above, the tool will say clean. The analysis in [docs/MRBEAST-DISCORD-SCAM-ANALYSIS.md](docs/MRBEAST-DISCORD-SCAM-ANALYSIS.md) explains how to check by hand.
 
-The quarantine, verification and restore path was tested end to end on a synthetic infection with a loader-shaped script, a fake payload, a VBS launcher and a Startup shortcut. All four were quarantined, verified as clean, listed in the manifest and restored without errors. A second run tested the permanent-delete answer, a third confirmed that a changed backup is refused, and a fourth checked that an item left behind is shown as still present in the report.
+The quarantine, verification and restore path was tested end to end on a synthetic infection with a loader-shaped script, a fake payload, a VBS launcher and a Startup shortcut. All four were quarantined, verified as clean, listed in the manifest and restored without errors. A second run tested the permanent-delete answer, a third confirmed that a changed backup is refused, and a fourth checked that an item left behind is shown as still present in the report. The clipboard clear is covered by tests with a mocked clipboard, including a restore that keeps the saved lure and never puts it back.
 
 ---
 
@@ -219,6 +233,15 @@ Yes. The payload is built to run commands, take screenshots, log keystrokes and 
 
 **I pasted the command. Am I hacked?**
 If the command started with `powershell -w h -nop -ep bypass`, yes, treat the machine as compromised until this tool or a manual cleanup says otherwise. If Windows blocked it or you closed the window before the download finished, you may be fine, but check the four signs above.
+
+**I copied the fake "verify you are human" command but did not paste it. What now?**
+Do not paste it into Run or PowerShell. If the tool finds it on the clipboard, answer yes and it saves a copy in the quarantine folder, clears the clipboard, and makes no hosts or firewall changes when the clipboard is the only finding. Restore never puts that text back.
+
+**What is the Geaix or Alpme extension?**
+A trojanized extension for VS Code, Cursor, Windsurf and similar editors, distributed from fake AI coding sites. It runs a Java launcher from a `%TEMP%` staging folder and steals saved sessions. Version 2.6.0 reports it as High and leaves it for you to uninstall; then change passwords and revoke sessions from a clean device.
+
+**What is the fake jli.dll?**
+A rogue Java runtime DLL dropped in a `%TEMP%` update-style folder next to a signed `javaw.exe`, so the Java launcher loads it instead of the real `jli.dll`. The tool quarantines the known fake hash or an unsigned copy found in those folders and reports the other files for review.
 
 **How do I know the removal worked?**
 After you answer yes to quarantine, the tool re-runs its removal checks and shows a "Verifying the cleanup" result. When nothing it can remove is left, the window and `report.html` say so. If a file was in use, the item is listed as still present: reboot and run the tool again. The final confirmation is your own second run after the reboot, with zero high findings.
@@ -239,7 +262,7 @@ Yes. Windows PowerShell 5.1 is enough; PowerShell 7 also works. No Python, no .N
 No. It removes only what matches the loader, payload, launcher, persistence and strong family-indicator rules in the usual payload folders. It skips signed binaries and per-user installs under `%LOCALAPPDATA%\Programs`. Files on your Desktop, Downloads or Public folder, generic markers such as `MainStub` or `LoaderFuncs`, and the browser, Edge profile and source-code findings are review notes only, never quarantined automatically.
 
 **Does it change my hosts file?**
-Only after you answer yes to quarantine, and only when the window is administrator. It keeps every existing line and adds a marked `MrBeastScamRemover C2 block` section that maps 27 known C2 domains to `0.0.0.0`. Running it again replaces only that section, and an unchanged file is not rewritten. Delete the marked section if you want to undo the block.
+Only after you answer yes to quarantine, and only when the window is administrator. It keeps every existing line and adds a marked `MrBeastScamRemover C2 block` section that maps 27 known C2 domains to `0.0.0.0`. Running it again replaces only that section, and an unchanged file is not rewritten. Delete the marked section if you want to undo the block. The 2026 fake AI domain names are reported in the DNS cache only and are not added to the hosts file.
 
 **Why do some articles call this ClickFix?**
 ClickFix is the name the industry gave the "paste this command to prove you are human" trick. The MrBeast Discord scam is one campaign that uses it. Same technique, different bait.

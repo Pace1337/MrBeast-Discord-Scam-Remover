@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MrBeast Discord Scam Variants and Detection Limits | Pace1337</title>
-<meta name="description" content="What changes between MrBeast Discord scam variants, how the remover scores loaders, payloads, metadata and Startup persistence, and what it does not detect.">
+<meta name="description" content="What changes between MrBeast Discord scam variants, how the remover scores loaders, payloads, metadata and Startup persistence, plus ClickFix clipboard lures, fake AI editor extensions and fake Java runtime sideloads, and what it does not detect.">
 <meta name="robots" content="index, follow">
 <meta name="author" content="Pace1337">
 <link rel="canonical" href="https://pace1337.github.io/MrBeast-Discord-Scam-Remover/mrbeast-discord-scam-variants.html">
@@ -45,7 +45,7 @@
     <a class="btn btn-primary" href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/releases/latest">Download the remover</a>
     <a class="btn btn-ghost" href="remove-mrbeast-discord-scam.html">Step-by-step removal guide</a>
   </div>
-  <p class="meta">By <a href="https://github.com/Pace1337">Pace1337</a> · Published <time datetime="2026-12-14">December 14, 2026</time> · Updated <time datetime="2026-12-17">December 17, 2026</time> · Detection notes</p>
+  <p class="meta">By <a href="https://github.com/Pace1337">Pace1337</a> · Published <time datetime="2026-12-14">December 14, 2026</time> · Updated <time datetime="2026-12-18">December 18, 2026</time> · Detection notes</p>
 
   <section>
     <h2>What changes between variants</h2>
@@ -93,6 +93,10 @@
           <tr><td>Persistence shape</td><td>A Startup shortcut or Run value that starts a script host, or a <code>VBS</code> that starts an executable from its own folder</td><td>High</td></tr>
           <tr><td>Command line</td><td>Hidden PowerShell, encoded commands, <code>-enc</code>, a long encoded argument, <code>mshta</code> with a URL, <code>rundll32 javascript:</code>, <code>regsvr32 /i:http</code></td><td>Scored</td></tr>
           <tr><td>Family indicators</td><td><code>Berok.exe</code>, <code>Retev.exe</code>, <code>PokerFace</code> and <code>Luckyware</code> markers and the 27 C2 domains in temp and profile files</td><td>High in payload folders; review only in Desktop, Downloads and Public, for generic markers and signed files</td></tr>
+          <tr><td>ClickFix 2026 lure</td><td>Hidden or encoded PowerShell download-and-run, remote <code>mshta</code> or <code>msiexec</code>, remote <code>regsvr32</code> or <code>rundll32</code>, browser-cache batch trick, fake verification ZIP names. A plain <code>irm ... | iex</code> without another signal is ignored</td><td>Clipboard: Medium, saved to quarantine then cleared. Run dialog and PowerShell history: Low trace</td></tr>
+          <tr><td>Geaix/Alpme editor extension</td><td>Brand folder names or family endpoints and markers in the first or last 256 KB of <code>extension.js</code>, in VS Code, VS Code Insiders, Antigravity, Cursor, Windsurf and Positron extension folders</td><td>High, report-only</td></tr>
+          <tr><td>Fake Java runtime sideload</td><td><code>jli.dll</code> in <code>%TEMP%</code> folders named <code>&lt;prefix&gt;_&lt;hex&gt;</code> or <code>&lt;prefix&gt;-&lt;hex&gt;</code>: known fake hash or unsigned</td><td>Known hash or unsigned: High, DLL can be quarantined. Signed DLL and sibling files: review note. <code>javaw</code> or <code>java</code> running from that folder: High trace</td></tr>
+          <tr><td>Fake AI domains</td><td>Geaix/Alpme delivery and C2 domains in the DNS cache</td><td>Low trace; not added to hosts or firewall</td></tr>
           <tr><td>Known processes</td><td>Running <code>Berok.exe</code> or <code>Retev.exe</code></td><td>Reported</td></tr>
           <tr><td>Scheduled tasks</td><td>Commands from user-writable folders or with a long encoded argument</td><td>Review note; hidden or encoded command lines are scored High</td></tr>
           <tr><td>Network</td><td>Live connections to the five C2 addresses, hosts file entries, the 27 C2 domains in the hosts file or DNS cache</td><td>Reported; domains and addresses blocked on quarantine</td></tr>
@@ -127,6 +131,16 @@
   </section>
 
   <section>
+    <h2>2026 additions: ClickFix lures, fake AI extensions and Java sideloads</h2>
+    <p>The “verify you are human” trick kept evolving. Version 2.6.0 covers three shapes:</p>
+    <ul>
+      <li><strong>Clipboard lure.</strong> A fake verification page often leaves a command on the clipboard. The tool scores it with the same ClickFix rules: hidden or encoded PowerShell, a download-and-run cradle combined with another strong signal, remote <code>mshta</code> or <code>msiexec</code>, remote <code>regsvr32</code> or <code>rundll32</code>, the browser-cache batch trick and fake verification ZIP names. A bare <code>irm ... | iex</code> install command stays below the threshold on purpose. When you confirm quarantine, the text is saved as <code>clipboard_lure.txt</code> and the clipboard is cleared. Restore never puts clipboard text back and keeps the folder while it holds the copy. PowerShell history (last 5,000 lines) and Run dialog history report the same patterns as Low traces and leave them in place.</li>
+      <li><strong>Fake AI editor extension.</strong> The Geaix/Alpme family spreads as trojanized AI coding extensions for VS Code, VS Code Insiders, Antigravity, Cursor, Windsurf and Positron. The scan checks extension folder names for the family brands and scans the first and last 256 KB of <code>extension.js</code> for family endpoints and markers. It is report-only: uninstall the extension or delete its folder, then change passwords and revoke sessions from a clean device.</li>
+      <li><strong>Fake Java runtime sideload.</strong> A signed <code>javaw.exe</code> runs next to a rogue <code>jli.dll</code> inside a <code>%TEMP%</code> folder with an update-style name such as <code>wuauclt-b38806a7</code> or <code>runtime_d43f300e</code>. The known fake hash or an unsigned <code>jli.dll</code> in such a folder is High and can be quarantined; a signed DLL and the other files in the folder are review notes. A Java launcher running from such a folder is a High trace. Fake AI domains in the DNS cache are Low traces only. The hosts-file block and firewall rules are unchanged: 27 domains and five addresses.</li>
+    </ul>
+  </section>
+
+  <section>
     <h2>The obfuscation heuristic</h2>
     <p>
       The reference loader stores the real script as pairs of English words.
@@ -155,7 +169,11 @@
       <li><strong>Fileless stages.</strong> The <code>.bba</code> shellcode never touches the disk. There is no file to find. It lives in the memory of the PowerShell process and disappears when that process ends.</li>
       <li><strong>Data theft.</strong> The tool can tell you what ran. It cannot tell you what was sent.</li>
       <li><strong>New C2 infrastructure.</strong> The hosts-file block and firewall rules cover the known addresses and domains only, and the hosts block is written only in an elevated window when you confirm quarantine.</li>
-      <li><strong>Automatic repair of other software.</strong> Edge profile DLLs, browser and Discord credential-store writes, and SDK or project source infections are reported for review. The tool never edits the browser, Discord client, SDK or project files.</li>
+      <li><strong>Automatic repair of other software.</strong> Edge profile DLLs, browser and Discord credential-store writes, editor extensions and SDK or project source infections are reported for review. The tool never edits the browser, Discord client, editor extensions, SDK or project files.</li>
+      <li><strong>An ordinary install one-liner.</strong> A plain <code>irm ... | iex</code> command without hidden or encoded PowerShell, a remote script host or the browser-cache trick is not treated as a ClickFix lure. PowerShell history is checked only in the last 5,000 lines.</li>
+      <li><strong>A repacked editor extension.</strong> New brand names, new endpoint strings or markers outside the first and last 256 KB of <code>extension.js</code> are not matched. Brand folder matches are name-based, and the check is report-only.</li>
+      <li><strong>A sideload outside the staging pattern.</strong> A fake Java folder whose name does not match the update-style pattern, or a rogue DLL with another filename, is not quarantined. A digitally signed DLL is a review note, not an automatic removal.</li>
+      <li><strong>A fake AI domain that left the DNS cache.</strong> Those domains are reported from the DNS cache only and are never added to the hosts block or firewall rules.</li>
     </ul>
   </section>
 
@@ -212,9 +230,9 @@
     {
       "@type": "Article",
       "headline": "MrBeast Discord scam variants and what the remover detects",
-      "description": "What changes between MrBeast Discord scam variants, how the remover scores loaders, payloads, metadata and Startup persistence, and what it does not detect.",
+      "description": "What changes between MrBeast Discord scam variants, how the remover scores loaders, payloads, metadata and Startup persistence, plus ClickFix clipboard lures, fake AI editor extensions and fake Java runtime sideloads, and what it does not detect.",
       "datePublished": "2026-12-14",
-      "dateModified": "2026-12-17",
+      "dateModified": "2026-12-18",
       "inLanguage": "en",
       "mainEntityOfPage": "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/mrbeast-discord-scam-variants.html",
       "author": { "@type": "Person", "name": "Pace1337", "url": "https://github.com/Pace1337" },

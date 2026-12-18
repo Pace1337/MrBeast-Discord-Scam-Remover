@@ -36,6 +36,10 @@ The scanner does not depend on any single layer.
 | Persistence shape | A Startup shortcut or Run value that starts a script host, or a `VBS` that starts an executable from its own folder | High |
 | Command line | Hidden PowerShell, encoded commands, `-enc`, a long encoded argument, `mshta` with a URL, `rundll32 javascript:`, `regsvr32 /i:http` | Scored |
 | Family indicators | `Berok.exe`, `Retev.exe`, `PokerFace` and `Luckyware` markers and the 27 C2 domains in temp and profile files | High in payload folders; review only in Desktop, Downloads and Public, for generic markers and signed files |
+| ClickFix 2026 lure | Hidden or encoded PowerShell download-and-run, remote `mshta` or `msiexec`, remote `regsvr32` or `rundll32`, browser-cache batch trick, fake verification ZIP names. A plain `irm ... \| iex` without another signal is ignored | Clipboard: Medium, saved to quarantine then cleared. Run dialog and PowerShell history: Low trace |
+| Geaix/Alpme editor extension | Brand folder names or family endpoints and markers in the first or last 256 KB of `extension.js`, in VS Code, VS Code Insiders, Antigravity, Cursor, Windsurf and Positron extension folders | High, report-only |
+| Fake Java runtime sideload | `jli.dll` in `%TEMP%` folders named `<prefix>_<hex>` or `<prefix>-<hex>`: known fake hash or unsigned | Known hash or unsigned: High, DLL can be quarantined. Signed DLL and sibling files: review note. `javaw` or `java` running from that folder: High trace |
+| Fake AI domains | Geaix/Alpme delivery and C2 domains in the DNS cache | Low trace; not added to hosts or firewall |
 | Known processes | Running `Berok.exe` or `Retev.exe` | Reported |
 | Scheduled tasks | Commands from user-writable folders or with a long encoded argument | Review note; hidden or encoded command lines are scored High |
 | Network | Live connections to the five C2 addresses, hosts file entries, the 27 C2 domains in the hosts file or DNS cache | Reported; domains and addresses blocked on quarantine |
@@ -58,6 +62,14 @@ Scores are added. A script needs at least one strong indicator and a total of 6 
 - A redirected Startup folder in `User Shell Folders`
 - Services, reported for manual review
 
+## 2026 additions: ClickFix lures, fake AI extensions and Java sideloads
+
+The "verify you are human" trick kept evolving. Version 2.6.0 covers three shapes:
+
+- **Clipboard lure.** A fake verification page often leaves a command on the clipboard. The tool scores it with the same ClickFix rules: hidden or encoded PowerShell, a download-and-run cradle combined with another strong signal, remote `mshta` or `msiexec`, remote `regsvr32` or `rundll32`, the browser-cache batch trick and fake verification ZIP names. A bare `irm ... | iex` install command stays below the threshold on purpose. When you confirm quarantine, the text is saved as `clipboard_lure.txt` and the clipboard is cleared. Restore never puts clipboard text back and keeps the folder while it holds the copy. PowerShell history (last 5,000 lines) and Run dialog history report the same patterns as Low traces and leave them in place.
+- **Fake AI editor extension.** The Geaix/Alpme family spreads as trojanized AI coding extensions for VS Code, VS Code Insiders, Antigravity, Cursor, Windsurf and Positron. The scan checks extension folder names for the family brands and scans the first and last 256 KB of `extension.js` for family endpoints and markers. It is report-only: uninstall the extension or delete its folder, then change passwords and revoke sessions from a clean device.
+- **Fake Java runtime sideload.** A signed `javaw.exe` runs next to a rogue `jli.dll` inside a `%TEMP%` folder with an update-style name such as `wuauclt-b38806a7` or `runtime_d43f300e`. The known fake hash or an unsigned `jli.dll` in such a folder is high and can be quarantined; a signed DLL and the other files in the folder are review notes. A Java launcher running from such a folder is a high trace. Fake AI domains in the DNS cache are low traces only. The hosts-file block and firewall rules are unchanged: 27 domains and five addresses.
+
 ## The obfuscation heuristic
 
 The reference loader stores the real script as pairs of English words. The file looks like prose:
@@ -79,7 +91,11 @@ The check is deliberately simple: it measures the ratio of letters and spaces in
 - **Fileless stages.** The `.bba` shellcode never touches the disk. There is no file to find. It lives in the memory of the PowerShell process and disappears when that process ends.
 - **Data theft.** The tool can tell you what ran. It cannot tell you what was sent.
 - **New C2 infrastructure.** The hosts-file block and firewall rules cover the known addresses and domains only, and the hosts block is written only in an elevated window when you confirm quarantine.
-- **Automatic repair of other software.** Edge profile DLLs, browser and Discord credential-store writes, and SDK or project source infections are reported for review. The tool never edits the browser, Discord client, SDK or project files.
+- **Automatic repair of other software.** Edge profile DLLs, browser and Discord credential-store writes, editor extensions and SDK or project source infections are reported for review. The tool never edits the browser, Discord client, editor extensions, SDK or project files.
+- **An ordinary install one-liner.** A plain `irm ... | iex` command without hidden or encoded PowerShell, a remote script host or the browser-cache trick is not treated as a ClickFix lure. PowerShell history is checked only in the last 5,000 lines.
+- **A repacked editor extension.** New brand names, new endpoint strings or markers outside the first and last 256 KB of `extension.js` are not matched. Brand folder matches are name-based, and the check is report-only.
+- **A sideload outside the staging pattern.** A fake Java folder whose name does not match the update-style pattern, or a rogue DLL with another filename, is not quarantined. A digitally signed DLL is a review note, not an automatic removal.
+- **A fake AI domain that left the DNS cache.** Those domains are reported from the DNS cache only and are never added to the hosts block or firewall rules.
 
 ## Adding a variant
 

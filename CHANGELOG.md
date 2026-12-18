@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented here. Maintained by [Pace1337](https://github.com/Pace1337).
 
+## 2.6.0 - 2026-12-18
+
+- ClickFix 2026 clipboard guard: the clipboard is checked for hidden or encoded PowerShell download-and-run commands, remote `mshta` or `msiexec`, `regsvr32` or `rundll32` remote scriptlets, the browser-cache batch trick (`for /r` scanning a browser cache, then `copy` into a `.bat` or `.cmd`) and fake verification ZIP names. A plain `irm ... | iex` install one-liner is ignored unless another signal is present.
+- A clipboard lure is a Medium finding. After you answer yes, the text is saved as `clipboard_lure.txt` in the quarantine folder and the clipboard is cleared (result `cleared`). Restore never puts clipboard text back and keeps the folder with the backup. If the clipboard is the only finding, the hosts file and firewall are not touched.
+- PowerShell history (`ConsoleHost_history.txt`, last 5,000 lines) and Run dialog history (now including `cmd`-based lures) are checked for the same ClickFix patterns and reported as Low traces, left in place.
+- Fake AI coding editor extensions: extension folders for VS Code, VS Code Insiders, Antigravity, Cursor, Windsurf and Positron are checked for the 2026 Geaix/Alpme family. A brand folder or family endpoint or marker in the head or tail of `extension.js` is a report-only High finding. The tool never uninstalls or edits editor files.
+- Fake Java runtime sideload: `%TEMP%` update-style folders (`<prefix>_<hex>` or `<prefix>-<hex>`) with `jli.dll` are checked. The known fake hash or an unsigned `jli.dll` is High and can be quarantined; a signed DLL is a Medium review note, sibling executables and scripts are a Medium note, and `javaw.exe` or `java.exe` running from such a folder is a High trace.
+- Fake AI delivery and C2 domains are reported as Low DNS-cache traces. The hosts-file block stays at 27 domains and five firewall rules; these names are not added to it.
+- The post-quarantine verification pass now re-runs 19 checks (added editor extensions, Java sideload staging and clipboard lure). 20 new Pester tests cover the new checks and flows.
+
 ## 2.5.0 - 2026-12-17
 
 - Wider family coverage: five C2 addresses and 27 C2 domains from the fake-giveaway kit are now known indicators, used in command lines, files, the hosts file and the DNS cache.

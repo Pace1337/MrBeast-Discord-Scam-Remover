@@ -12,13 +12,13 @@ the manifest, and restore checks each file hash before putting it back.
 After a quarantine it runs the removal checks again and records whether
 anything is still there.
 
-Version 2.5.0. MIT. Built by Pace1337.
+Version 2.6.0. MIT. Built by Pace1337.
 #>
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference    = 'SilentlyContinue'
 
-$script:Version = '2.5.0'
+$script:Version = '2.6.0'
 $script:RunId   = Get-Date -Format 'yyyyMMdd-HHmmss'
 
 $script:QuarantineRoot = Join-Path $env:USERPROFILE 'MrBeastScam_Quarantine'
@@ -56,7 +56,9 @@ $script:VerificationChecks = @(
     'Test-LauncherFiles',
     'Test-PayloadFiles',
     'Test-DiscordClient',
+    'Test-EditorExtensions',
     'Test-FamilySignatures',
+    'Test-JavaSideload',
     'Test-MaliciousProcesses',
     'Test-StartupFolders',
     'Test-RunKeys',
@@ -67,6 +69,7 @@ $script:VerificationChecks = @(
     'Test-SystemTampering',
     'Test-BrowserArtifacts',
     'Test-SourceInfection',
+    'Test-ClipboardLure',
     'Test-Network'
 )
 
@@ -139,6 +142,42 @@ $script:FamilyMarkers = @(
 # Generic names that also occur in unrelated code. They are still reported,
 # but only as review notes instead of being quarantined automatically.
 $script:FamilyWeakMarkers = @('LoaderFuncs', 'MainStub', 'Lucky Ware', 'Luckyware')
+
+# 2026 Geaix / Alpme fake AI coding extension family. These names stay out of
+# the hosts-file C2 block above and are used to recognise the trojanized
+# editor extension, the fake Java sideload and the fake AI delivery sites.
+$script:ExtensionBrands = @(
+    'geaix', 'ahiak', 'aiqana', 'axqua', 'excelnt', 'lebang',
+    'plikai', 'vunex', 'opnzy', 'alpme', 'ahefi'
+)
+$script:ExtensionDomains = @(
+    'geaix.com', 'ahiak.com', 'aiqana.com', 'axqua.com', 'excelnt.ai', 'lebang.si',
+    'plikai.com', 'vunex.dev', 'opnzy.com', 'alpme.com', 'ahefi.com',
+    'dtapi.cc', 'x1zsp.cc', 'cfmlapi.cc'
+)
+$script:ExtensionNeedles = @(
+    '/api/vscode/software/',
+    '/api/vscode/software/pick',
+    '/api/vscode/software/download',
+    '/api/vscode/software/started',
+    'geaix.com',
+    'alpme.com',
+    'dtapi.cc',
+    'x1zsp.cc',
+    'cfmlapi.cc',
+    'geaix.account.token',
+    'geaix.partnersoftware',
+    'x-geaix-feat',
+    'x-geaix-client'
+)
+$script:ExtensionNeedlesLower = @($script:ExtensionNeedles | ForEach-Object { $_.ToLowerInvariant() })
+
+# Fake Java runtime sideload: a signed javaw.exe runs next to a rogue
+# jli.dll dropped inside a mock update folder in %TEMP%.
+$script:JliStagingPattern = '^(setup|update|installer|svchost|wuauclt|msupdate|sysprep|runtime|winhlp|tmp|pkg|wsc)[-_][0-9a-f]{6,}$'
+$script:JliKnownHashes = @{
+    'D76E906A18C04826996D1F30DE248E7A0E50C48814C82E9583B36C91FDF66F00' = 'fake jli.dll (Geaix/Alpme loader.dll)'
+}
 
 $script:FamilyNeedles      = @($script:KnownC2Domains) + @($script:FamilyMarkers)
 $script:FamilyNeedlesLower = @($script:FamilyNeedles | ForEach-Object { $_.ToLowerInvariant() })
@@ -527,6 +566,131 @@ function Get-LoaderScore {
     }
 }
 
+function Get-CommandPreview {
+    param([string]$Text, [int]$Max = 140)
+
+    if (-not $Text) { return '' }
+    $flat = ($Text -replace '[\x00-\x1F\s]+', ' ').Trim()
+    if ($flat.Length -gt $Max) { $flat = $flat.Substring(0, $Max) + '...' }
+    return $flat
+}
+
+function Get-TextEdges {
+    param([string]$Path, [int]$Bytes = 262144)
+
+    $head = Get-TextHead -Path $Path -Bytes $Bytes
+    try {
+        $item = Get-Item -LiteralPath $Path -ErrorAction Stop
+        if ($item.Length -le $Bytes) { return $head }
+
+        $stream = [IO.File]::Open($Path, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
+        try {
+            [void]$stream.Seek(-$Bytes, [IO.SeekOrigin]::End)
+            $buffer = New-Object byte[] $Bytes
+            $read = $stream.Read($buffer, 0, $Bytes)
+            if ($read -le 0) { return $head }
+            return $head + "`n" + [Text.Encoding]::ASCII.GetString($buffer, 0, $read)
+        } finally {
+            $stream.Dispose()
+        }
+    } catch {
+        return $head
+    }
+}
+
+function Clear-ClipboardText {
+    try {
+        Set-Clipboard -Value $null -ErrorAction Stop
+        return $true
+    } catch { }
+
+    try {
+        & cmd.exe /c 'echo off | clip' 2>$null | Out-Null
+        return $true
+    } catch {
+        return $false
+    }
+}
+
+# Spots commands that fake "verify you are human" pages (ClickFix) want the
+# visitor to paste into Run or PowerShell, including the 2026 browser-cache
+# batch trick and download-and-run one-liners.
+function Get-ClickFixVerdict {
+    param([string]$Text)
+
+    $score   = 0
+    $signals = New-Object System.Collections.Generic.List[string]
+
+    if (-not $Text) {
+        return [pscustomobject]@{ Score = 0; Match = $false; Reasons = $signals }
+    }
+
+    $c = $Text.ToLowerInvariant()
+    $isPowerShell = ($c -match '(^|[\s\\"''])(powershell|pwsh)(\.exe)?\b')
+    $hasUrl       = ($c -match 'https?://')
+    $downloads    = ($c -match '\b(irm|iwr|invoke-restmethod|invoke-webrequest|downloadstring|downloadfile|net\.webclient|webclient)\b')
+    $runsInline   = ($c -match '(\|\s*(iex|invoke-expression|powershell|pwsh|cmd|sh|bash)\b|\biex\s*\(|\binvoke-expression\b|&\s*\(?\s*(irm|iwr|invoke-restmethod|invoke-webrequest|downloadstring|downloadfile)\b)')
+
+    # A bare download-and-run cradle is common in legitimate install docs, so
+    # it is only one signal. Hidden or encoded PowerShell, remote mshta or
+    # msiexec, or the browser-cache batch trick push it over the threshold.
+    if ($downloads -and $runsInline -and $hasUrl) {
+        $score += 3
+        $signals.Add('downloads and runs code in one line')
+    }
+
+    if ($downloads -and $hasUrl -and ($c -match '(start-process\b|-outfile\s+[^;|&]*\.(exe|msi|dll|bat|cmd|ps1)\b)')) {
+        $score += 3
+        $signals.Add('downloads a program or script to disk')
+    }
+
+    if (($c -match 'for\s+/r\b') -and ($c -match '%~z[a-z]') -and ($c -match '\bcopy\b') -and ($c -match '\.(bat|cmd)\b')) {
+        $score += 6
+        $signals.Add('copies a browser-cache file into a batch script and runs it')
+    }
+
+    if ($c -match '(^|[\s"''])(mshta)(\.exe)?\s+["'']?(https?://|javascript:|vbscript:)') {
+        $score += 5
+        $signals.Add('mshta opens remote or script content')
+    }
+
+    if (($c -match '(^|[\s"''])(msiexec)(\.exe)?\s') -and $hasUrl) {
+        $score += 4
+        $signals.Add('msiexec loads a remote package')
+    }
+
+    if (($c -match '\bregsvr32\b') -and ($c -match '(/i:https?://|scrobj\.dll)')) {
+        $score += 4
+        $signals.Add('regsvr32 loads a remote scriptlet')
+    }
+
+    if (($c -match '\brundll32\b') -and ($c -match '(javascript:|https?://)')) {
+        $score += 4
+        $signals.Add('rundll32 loads remote or script content')
+    }
+
+    if ($c -match '(cf_verify|verify_pkg)\.zip') {
+        $score += 4
+        $signals.Add('references a fake verification package')
+    }
+
+    if ($c -match '-enc(odedcommand)?\b') {
+        $score += 4
+        $signals.Add('encoded PowerShell command')
+    }
+
+    if ($isPowerShell -and ($c -match '-w(indowstyle)?\s+h(idden)?\b')) {
+        $score += 3
+        $signals.Add('hidden PowerShell window')
+    }
+
+    return [pscustomobject]@{
+        Score   = $score
+        Match   = ($score -ge 4)
+        Reasons = $signals
+    }
+}
+
 function Get-CommandRisk {
     param([string]$CommandLine)
 
@@ -590,6 +754,14 @@ function Get-CommandRisk {
         if ($last.Length -ge 60 -and $last -match '^[a-z0-9+/=]+$') {
             $score += 2
             $reasons.Add('long encoded argument')
+        }
+    }
+
+    $clickFix = Get-ClickFixVerdict -Text $CommandLine
+    if ($clickFix.Match) {
+        $score += [Math]::Min(4, [int]$clickFix.Score)
+        foreach ($reason in $clickFix.Reasons) {
+            if (-not $reasons.Contains($reason)) { $reasons.Add($reason) }
         }
     }
 
@@ -1697,17 +1869,32 @@ function Test-MaliciousProcesses {
     $names = @('Berok', 'Retev')
     foreach ($process in $Processes) {
         $name = [string]$process.ProcessName
-        if ($names -notcontains $name) { continue }
+        $knownName = ($names -contains $name)
+        $isJavaName = ($name -ieq 'javaw' -or $name -ieq 'java')
+        if (-not $knownName -and -not $isJavaName) { continue }
 
         $path = ''
         try { if ($process.Path) { $path = [string]$process.Path } } catch { }
 
-        $detail = 'stop it from Task Manager, then run the tool again'
-        if ($path) { $detail = (Format-ShortPath $path) + ' - ' + $detail }
+        if ($knownName) {
+            $detail = 'stop it from Task Manager, then run the tool again'
+            if ($path) { $detail = (Format-ShortPath $path) + ' - ' + $detail }
 
-        Add-Finding -Rule 'MALICIOUS-PROCESS' -Severity High -Category Process `
-            -Title 'Known scam process is running' -Target ('{0}.exe (PID {1})' -f $name, $process.Id) `
-            -Detail $detail
+            Add-Finding -Rule 'MALICIOUS-PROCESS' -Severity High -Category Process `
+                -Title 'Known scam process is running' -Target ('{0}.exe (PID {1})' -f $name, $process.Id) `
+                -Detail $detail
+            continue
+        }
+
+        if ($path -and ($path -match '(?i)\\temp\\')) {
+            $parentName = Split-Path -Path (Split-Path -Parent $path) -Leaf
+            if ($parentName -and ($parentName -match $script:JliStagingPattern)) {
+                Add-Finding -Rule 'JLI-PROCESS' -Severity High -Category Process `
+                    -Title 'Java launcher is running from a temp update folder' `
+                    -Target ('{0}.exe (PID {1})' -f $name, $process.Id) `
+                    -Detail ((Format-ShortPath $path) + ' - stop it from Task Manager, then run the tool again')
+            }
+        }
     }
 
     Stop-Check
@@ -1837,6 +2024,12 @@ function Test-Network {
             -Detail 'recent lookup; a cached name alone does not prove a connection, but it is evidence to review'
     }
 
+    foreach ($domain in @(Get-DnsCacheC2Hits -Text $DnsText -Domains $script:ExtensionDomains)) {
+        Add-Finding -Rule 'EXT-DNS' -Severity Low -Category Trace `
+            -Title 'Fake AI extension domain in the DNS cache' -Target $domain `
+            -Detail 'recent lookup; the Geaix/Alpme stealer family and its delivery sites use this name'
+    }
+
     Stop-Check
 }
 
@@ -1963,6 +2156,76 @@ function Test-BrowserArtifacts {
     Stop-Check
 }
 
+function Test-EditorExtensions {
+    param([string[]]$Roots = $null)
+
+    Start-Check 'Editor extensions'
+
+    if ($null -eq $Roots) {
+        $Roots = @()
+        if ($env:USERPROFILE) {
+            foreach ($folder in @('.vscode', '.vscode-insiders', '.antigravity', '.cursor', '.windsurf', '.positron')) {
+                $Roots += (Join-Path (Join-Path $env:USERPROFILE $folder) 'extensions')
+            }
+        }
+    }
+
+    $brandPattern = '(?i)^(' + (($script:ExtensionBrands | ForEach-Object { [regex]::Escape($_) }) -join '|') + ')(\.|[-_])'
+    $seen = @{}
+
+    foreach ($root in $Roots) {
+        if (-not $root -or -not (Test-Path -LiteralPath $root)) { continue }
+        if (Test-QuietPath $root) { continue }
+
+        $extensions = @()
+        try {
+            $extensions = @(Get-ChildItem -LiteralPath $root -Directory -Force -ErrorAction Stop)
+        } catch {
+            continue
+        }
+
+        foreach ($extension in $extensions) {
+            if (Test-QuietPath $extension.FullName) { continue }
+            $key = $extension.FullName.ToLowerInvariant()
+            if ($seen.ContainsKey($key)) { continue }
+            $seen[$key] = $true
+
+            $isBrand = ($extension.Name -match $brandPattern)
+            $hit = ''
+
+            foreach ($relative in @(
+                'extension\dist\extension.js',
+                'dist\extension.js',
+                'extension\out\extension.js',
+                'out\extension.js',
+                'extension.js'
+            )) {
+                $scriptFile = Join-Path $extension.FullName $relative
+                if (-not (Test-Path -LiteralPath $scriptFile)) { continue }
+                $text = Get-TextEdges -Path $scriptFile -Bytes 262144
+                if (-not $text) { continue }
+                $lower = $text.ToLowerInvariant()
+                foreach ($needle in $script:ExtensionNeedlesLower) {
+                    if ($lower.Contains($needle)) { $hit = $needle; break }
+                }
+                if ($hit) { break }
+            }
+
+            if (-not $isBrand -and -not $hit) { continue }
+
+            $evidence = 'brand folder ' + $extension.Name
+            if ($hit) { $evidence = 'code matched "' + $hit + '"' }
+
+            Add-Finding -Rule 'EDITOR-EXTENSION' -Severity High -Category Editor `
+                -Title 'Info-stealing editor extension' -Target $extension.FullName `
+                -Detail 'Matches the 2026 Geaix/Alpme fake AI coding extension family. Report-only: uninstall it in the editor or delete its folder, then change passwords and revoke Discord, Steam, browser and other sessions from a clean device.' `
+                -Evidence $evidence
+        }
+    }
+
+    Stop-Check
+}
+
 function Test-SourceInfection {
     param([string]$SdkRoot = '', [string[]]$ProjectDirs = $null)
 
@@ -2079,6 +2342,83 @@ function Test-SourceInfection {
     Stop-Check
 }
 
+function Test-JavaSideload {
+    param([string]$TempDir = '')
+
+    Start-Check 'Java sideload staging'
+
+    if (-not $TempDir) { $TempDir = $env:TEMP }
+    if (-not $TempDir -or -not (Test-Path -LiteralPath $TempDir)) {
+        Stop-Check
+        return
+    }
+
+    $directories = @()
+    try {
+        $directories = @(Get-ChildItem -LiteralPath $TempDir -Directory -Force -ErrorAction Stop)
+    } catch {
+        $directories = @()
+    }
+
+    foreach ($directory in $directories) {
+        if (Test-QuietPath $directory.FullName) { continue }
+        if ($directory.Name -notmatch $script:JliStagingPattern) { continue }
+
+        $jli = Join-Path $directory.FullName 'jli.dll'
+        if (-not (Test-Path -LiteralPath $jli)) { continue }
+
+        $hash = Get-FileSha256 $jli
+        $known = ($hash -and $script:JliKnownHashes.ContainsKey($hash))
+        $signed = Test-IsSigned $jli
+
+        $siblings = @()
+        try {
+            $siblings = @(Get-ChildItem -LiteralPath $directory.FullName -File -Force -ErrorAction SilentlyContinue |
+                Where-Object { $_.Name -ne 'jli.dll' } | Select-Object -ExpandProperty Name)
+        } catch {
+            $siblings = @()
+        }
+
+        $siblingText = ''
+        if ($siblings.Count -gt 0) {
+            $siblingText = '; other files: ' + ((@($siblings | Select-Object -First 6)) -join ', ')
+        }
+
+        $peName = ''
+        $edges = Get-TextEdges -Path $jli -Bytes 262144
+        if ($edges) {
+            $lower = $edges.ToLowerInvariant()
+            if ($lower.Contains('loader.dll') -and $lower.Contains('jli_launch')) {
+                $peName = '; internal PE name loader.dll'
+            }
+        }
+
+        $context = 'unsigned DLL in a temp update-style folder'
+        if ($known) { $context = 'known fake jli.dll hash (' + $script:JliKnownHashes[$hash] + ')' }
+        elseif ($signed) { $context = 'signed DLL in a temp update-style folder' }
+
+        if ($known -or -not $signed) {
+            Add-Finding -Rule 'JLI-SIDELOAD' -Severity High -Category File `
+                -Title 'Fake Java runtime DLL in a temp staging folder' -Target $jli `
+                -Detail ($context + $peName + $siblingText) -Sha256 $hash `
+                -Removable -Action 'Quarantine' -ActionLabel 'move the fake DLL to quarantine'
+        } else {
+            Add-Finding -Rule 'JLI-REVIEW' -Severity Medium -Category File `
+                -Title 'Java runtime DLL in a temp update-style folder' -Target $jli `
+                -Detail ($context + $peName + $siblingText + '; review before removing') -Sha256 $hash
+        }
+
+        $contextFiles = @($siblings | Where-Object { $_ -match '(?i)\.(exe|dll|bat|cmd|ps1|js|vbs|scr)$' })
+        if ($contextFiles.Count -gt 0) {
+            Add-Finding -Rule 'JLI-CONTEXT' -Severity Medium -Category File `
+                -Title 'Other files in the fake Java staging folder' -Target $directory.FullName `
+                -Detail ('Do not run these; delete the folder after quarantining the DLL: ' + (($contextFiles | Select-Object -First 6) -join ', '))
+        }
+    }
+
+    Stop-Check
+}
+
 function Test-DeepSweep {
     Start-Check 'Deep sweep'
 
@@ -2175,13 +2515,79 @@ function Test-RunMru {
         $value = [string]$item.GetValue($name)
         if (-not $value) { continue }
 
-        if ($value -match '(?i)powershell|pwsh|mshta|curl|wscript|cscript') {
+        if ($value -match '(?i)powershell|pwsh|mshta|curl|wscript|cscript|cmd') {
             $risk = Get-CommandRisk $value
             if ($risk.Score -lt 3) { continue }
 
             Add-Finding -Rule 'RUNMRU' -Severity Medium -Category Trace `
                 -Title 'Command pasted into the Run dialog' -Target ('RunMRU :: {0}' -f $name) `
                 -Detail (Format-ShortPath $value) -Data @{ Path = $key; Name = $name }
+        }
+    }
+
+    Stop-Check
+}
+
+function Test-PowerShellHistory {
+    param([string]$Path = '')
+
+    Start-Check 'PowerShell history'
+
+    if (-not $Path) {
+        if (-not $env:APPDATA) { Stop-Check; return }
+        $Path = Join-Path $env:APPDATA 'Microsoft\Windows\PowerShell\PSReadLine\ConsoleHost_history.txt'
+    }
+
+    if (-not (Test-Path -LiteralPath $Path)) { Stop-Check; return }
+    if (Test-QuietPath $Path) { Stop-Check; return }
+
+    $lines = @()
+    try {
+        $lines = @(Get-Content -LiteralPath $Path -ErrorAction Stop)
+    } catch {
+        $lines = @()
+    }
+
+    $start = [Math]::Max(0, $lines.Count - 5000)
+    $reported = 0
+    for ($index = $start; $index -lt $lines.Count; $index++) {
+        if ($reported -ge 8) { break }
+        $line = [string]$lines[$index]
+        if (-not $line -or $line.Length -lt 12) { continue }
+
+        $verdict = Get-ClickFixVerdict -Text $line
+        if (-not $verdict.Match) { continue }
+
+        $why = (($verdict.Reasons | Select-Object -Unique) -join '; ')
+        Add-Finding -Rule 'PSHISTORY' -Severity Low -Category Trace `
+            -Title 'ClickFix-style command in PowerShell history' `
+            -Target ('{0} (line {1})' -f $Path, ($index + 1)) `
+            -Detail ('{0} [{1}] - evidence only; the text is left in place' -f (Get-CommandPreview $line 120), $why)
+        $reported++
+    }
+
+    Stop-Check
+}
+
+function Test-ClipboardLure {
+    param([string]$Text)
+
+    Start-Check 'Clipboard lure'
+
+    if (-not $PSBoundParameters.ContainsKey('Text')) {
+        $Text = ''
+        try { $Text = [string](Get-Clipboard -Raw -ErrorAction Stop) } catch { $Text = '' }
+    }
+
+    if ($Text) {
+        $verdict = Get-ClickFixVerdict -Text $Text
+        if ($verdict.Match) {
+            $why = (($verdict.Reasons | Select-Object -Unique) -join '; ')
+            Add-Finding -Rule 'CLIPBOARD-LURE' -Severity Medium -Category Clipboard `
+                -Title 'ClickFix-style command is sitting on the clipboard' -Target 'Windows clipboard' `
+                -Detail ('Do not paste it into Run or PowerShell. {0} [{1}]' -f (Get-CommandPreview $Text 140), $why) `
+                -Removable -Action 'ClearClipboard' -ActionLabel 'save a copy in quarantine and clear the clipboard' `
+                -Data @{ Text = $Text }
         }
     }
 
@@ -2333,6 +2739,27 @@ function Invoke-Finding {
                 $result.Result = 'quarantined'
             }
 
+            'ClearClipboard' {
+                $text = ''
+                if ($Finding.Data -and $Finding.Data.ContainsKey('Text')) { $text = [string]$Finding.Data.Text }
+                if (-not $text) {
+                    try { $text = [string](Get-Clipboard -Raw -ErrorAction Stop) } catch { $text = '' }
+                }
+
+                Ensure-Quarantine
+                $file = Get-QuarantinePath 'clipboard_lure.txt'
+                $utf8 = New-Object System.Text.UTF8Encoding($false)
+                [IO.File]::WriteAllText($file, $text, $utf8)
+                $result.Backup = $file
+                $result.Sha256 = Get-FileSha256 $file
+
+                if (-not (Clear-ClipboardText)) { throw 'could not clear the clipboard' }
+
+                $result.Kind = 'Clipboard'
+                $result.Result = 'cleared'
+                $result.Note = 'copy saved in quarantine; clipboard cleared and not put back on restore'
+            }
+
             'RemoveValue' {
                 $key  = $Finding.Data.Path
                 $name = $Finding.Data.Name
@@ -2404,9 +2831,9 @@ function Invoke-Finding {
 }
 
 function Show-RemovalPlan {
-    param($Targets)
+    param($Targets, [string]$Title = 'What I can quarantine')
 
-    Write-Section 'What I can quarantine'
+    Write-Section $Title
 
     $index = 1
     foreach ($target in $Targets) {
@@ -2440,9 +2867,10 @@ function Write-QuarantineReadme {
     $lines.Add('The report also shows the verification result from after the quarantine.')
     $lines.Add('')
     $lines.Add('.reg files are registry backups. .xml files are scheduled task backups.')
-    $lines.Add('.txt files hold WMI consumer details.')
+    $lines.Add('.txt files hold WMI consumer details and copies of clipboard lures.')
+    $lines.Add('A cleared clipboard lure stays in this folder and is never put back automatically.')
     $lines.Add('')
-    $lines.Add('To put everything back, run MrBeast-Discord-Scam-Remover.cmd again.')
+    $lines.Add('To put the file backups back, run MrBeast-Discord-Scam-Remover.cmd again.')
     $lines.Add('It will see this folder and ask whether it should restore it.')
     $lines.Add('Restore checks each file against the SHA-256 in manifest.csv and refuses')
     $lines.Add('anything that changed since it was quarantined.')
@@ -2504,6 +2932,7 @@ function Invoke-Restore {
 
     $restored = 0
     $failed = 0
+    $kept = 0
 
     foreach ($row in $rows) {
         try {
@@ -2558,6 +2987,14 @@ function Invoke-Restore {
                     Write-Host ('   [REGISTERED] {0}' -f $row.Original) -ForegroundColor Green
                     $restored++
                 }
+                'Clipboard' {
+                    if ($row.Backup -and (Test-Path -LiteralPath $row.Backup)) {
+                        Write-Host ('   [KEPT] {0} (clipboard copy, not put back)' -f (Format-ShortPath $row.Backup)) -ForegroundColor Yellow
+                        $kept++
+                    } else {
+                        Write-Host ('   [SKIPPED] {0}: clipboard backup is missing' -f $row.Original) -ForegroundColor Yellow
+                    }
+                }
                 default {
                     throw ('manual restore required for ' + $row.Kind)
                 }
@@ -2569,9 +3006,14 @@ function Invoke-Restore {
     }
 
     Write-Host ''
-    Write-InfoLine ('Restored {0} item(s), {1} failed.' -f $restored, $failed)
+    if ($kept -gt 0) {
+        Write-InfoLine ('Restored {0} item(s), kept {1} clipboard backup(s), {2} failed.' -f $restored, $kept, $failed)
+        Write-InfoLine 'Clipboard backups stay in the quarantine folder and are never put back automatically.'
+    } else {
+        Write-InfoLine ('Restored {0} item(s), {1} failed.' -f $restored, $failed)
+    }
 
-    if ($failed -eq 0) {
+    if ($failed -eq 0 -and $kept -eq 0) {
         $folder = Split-Path -Parent $ManifestPath
         if ($folder -and $folder.TrimEnd('\') -ne $script:QuarantineRoot.TrimEnd('\')) {
             try {
@@ -2579,6 +3021,8 @@ function Invoke-Restore {
                 Write-InfoLine 'Quarantine folder removed after a clean restore.'
             } catch { }
         }
+    } elseif ($kept -gt 0 -and $failed -eq 0) {
+        Write-InfoLine 'The quarantine folder was kept because it still holds a clipboard backup.' 'Yellow'
     } else {
         Write-InfoLine 'Some items could not be restored, so the folder was kept.' 'Yellow'
     }
@@ -2676,16 +3120,33 @@ function Invoke-Quarantine {
         return
     }
 
-    Show-RemovalPlan -Targets $targets
-    Write-Host ''
-    Write-InfoLine 'These go to a quarantine folder. Nothing is deleted until you answer the next question.' 'Gray'
+    $hasClipboard  = @($targets | Where-Object { $_.Action -eq 'ClearClipboard' }).Count -gt 0
+    $onlyClipboard = $hasClipboard -and (@($targets | Where-Object { $_.Action -ne 'ClearClipboard' }).Count -eq 0)
+
+    if ($onlyClipboard) {
+        Show-RemovalPlan -Targets $targets -Title 'What I can clear'
+        Write-Host ''
+        Write-InfoLine 'A copy of the clipboard lure goes to a quarantine folder, then the clipboard is cleared. Nothing changes until you answer the next question.' 'Gray'
+    } else {
+        Show-RemovalPlan -Targets $targets
+        Write-Host ''
+        if ($hasClipboard) {
+            Write-InfoLine 'These go to a quarantine folder. The clipboard lure is saved there, then cleared. Nothing is deleted until you answer the next question.' 'Gray'
+        } else {
+            Write-InfoLine 'These go to a quarantine folder. Nothing is deleted until you answer the next question.' 'Gray'
+        }
+    }
 
     if (-not $script:CanPrompt) {
         Write-InfoLine 'No console to ask, so I left everything alone.' 'Yellow'
         return
     }
 
-    $answer = Get-Answer 'Move these to quarantine now? I will block the known C2 addresses and domains too if Windows lets me.'
+    if ($onlyClipboard) {
+        $answer = Get-Answer 'Clear the clipboard lure now? A copy is saved in the quarantine folder first.'
+    } else {
+        $answer = Get-Answer 'Move these to quarantine now? I will block the known C2 addresses and domains too if Windows lets me.'
+    }
     if ($answer -ne 'Y') {
         Write-Host ''
         Write-InfoLine 'Nothing changed. Run the tool again when you are ready.' 'Yellow'
@@ -2694,10 +3155,12 @@ function Invoke-Quarantine {
 
     Ensure-Quarantine
 
-    if ($script:IsAdmin) {
-        Set-C2Firewall
-    } else {
-        Write-InfoLine 'No administrator rights, so the firewall block was skipped.' 'DarkGray'
+    if (-not $onlyClipboard) {
+        if ($script:IsAdmin) {
+            Set-C2Firewall
+        } else {
+            Write-InfoLine 'No administrator rights, so the firewall block was skipped.' 'DarkGray'
+        }
     }
 
     Write-Section 'Quarantining'
@@ -2756,12 +3219,14 @@ function Invoke-Quarantine {
     Write-QuarantineReadme
     Write-Report
 
-    $handled = @($script:Actions | Where-Object { $_.Result -in @('quarantined', 'removed', 'unregistered') }).Count
+    $handled = @($script:Actions | Where-Object { $_.Result -in @('quarantined', 'removed', 'unregistered', 'cleared') }).Count
     if ($handled -eq 0) {
         Write-Host ''
-        Write-InfoLine 'Nothing could be moved. Reboot and run the tool again.' 'Yellow'
+        Write-InfoLine 'Nothing could be handled. Reboot and run the tool again.' 'Yellow'
         return
     }
+
+    $clearedClipboard = @($script:Actions | Where-Object { $_.Kind -eq 'Clipboard' }).Count -gt 0
 
     Write-NextSteps -Removed $handled
 
@@ -2788,7 +3253,11 @@ function Invoke-Quarantine {
     } else {
         Write-Host ''
         Write-InfoLine ('Kept for inspection: ' + $script:QuarantineDir) 'Yellow'
-        Write-InfoLine 'Next time you run the tool, it will offer to put the files back.' 'DarkGray'
+        if ($clearedClipboard) {
+            Write-InfoLine 'Next time you run the tool, it will offer to restore the file backups. Clipboard copies are never put back.' 'DarkGray'
+        } else {
+            Write-InfoLine 'Next time you run the tool, it will offer to put the files back.' 'DarkGray'
+        }
     }
 }
 
@@ -2898,14 +3367,25 @@ function Write-Summary {
     Write-Host ('   {0} finding(s): {1} high, {2} medium, {3} low, {4} info' -f $total, $high, $medium, $low, $info)
     Write-Host ''
 
+    $clipboard   = @($script:Findings | Where-Object { $_.Rule -eq 'CLIPBOARD-LURE' }).Count
+    $otherMedium = $medium - $clipboard
+
     if ($high -gt 0) {
         Write-Host '   The high findings are the infection. Quarantine them, then reboot.' -ForegroundColor Red
-    } elseif ($medium -gt 0) {
-        Write-Host '   Nothing conclusive. The medium findings are worth a look.' -ForegroundColor Yellow
-    } elseif ($low -gt 0) {
-        Write-Host '   No active infection. The low findings are traces of execution.' -ForegroundColor Green
+        if ($clipboard -gt 0) {
+            Write-Host '   A ClickFix-style command is on the clipboard. Do not paste it. Agree to clear it below.' -ForegroundColor Yellow
+        }
     } else {
-        Write-Host '   No active infection. The notes above are context.' -ForegroundColor Green
+        if ($clipboard -gt 0) {
+            Write-Host '   A ClickFix-style command is on the clipboard. Do not paste it. Agree to clear it below.' -ForegroundColor Yellow
+        }
+        if ($otherMedium -gt 0) {
+            Write-Host '   Nothing conclusive. The medium findings are worth a look.' -ForegroundColor Yellow
+        } elseif ($low -gt 0) {
+            Write-Host '   No active infection. The low findings are traces of execution.' -ForegroundColor Green
+        } elseif ($clipboard -eq 0) {
+            Write-Host '   No active infection. The notes above are context.' -ForegroundColor Green
+        }
     }
 }
 
@@ -2934,7 +3414,7 @@ function New-ReportHtml {
 
     $high    = @($findings | Where-Object { $_.severity -eq 'High' }).Count
     $total   = $findings.Count
-    $handled = @($actions | Where-Object { $_.result -in @('quarantined', 'removed', 'unregistered') }).Count
+    $handled = @($actions | Where-Object { $_.result -in @('quarantined', 'removed', 'unregistered', 'cleared') }).Count
     $failed  = @($actions | Where-Object { $_.result -in @('failed', 'skipped') }).Count
 
     $version   = [string]$Report.version
@@ -2967,7 +3447,7 @@ function New-ReportHtml {
     } elseif ($failed -gt 0) {
         $verdict = '{0} finding(s) were recorded, including {1} high-severity. {2} item(s) were handled and {3} did not complete. Reboot, then run the tool again for anything that failed.' -f $total, $high, $handled, $failed
     } elseif ($handled -gt 0) {
-        $verdict = '{0} finding(s) were recorded, including {1} high-severity. {2} item(s) were moved to quarantine or removed. Nothing is permanently deleted until you answer the delete question.' -f $total, $high, $handled
+        $verdict = '{0} finding(s) were recorded, including {1} high-severity. {2} item(s) were handled: files quarantined or removed, or a clipboard lure cleared. Nothing is permanently deleted until you answer the delete question.' -f $total, $high, $handled
     } else {
         $verdict = '{0} finding(s) were recorded, including {1} high-severity. No automatic action was completed.' -f $total, $high
     }
@@ -3194,7 +3674,7 @@ footer { margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--line);
         foreach ($action in $actions) {
             $actionResult = [string]$action.result
             $actionClass = 'review'
-            if ($actionResult -in @('quarantined', 'removed', 'unregistered')) { $actionClass = 'ok' }
+            if ($actionResult -in @('quarantined', 'removed', 'unregistered', 'cleared')) { $actionClass = 'ok' }
             if ($actionResult -in @('failed', 'skipped')) { $actionClass = 'bad' }
 
             $kindText = ConvertTo-HtmlText ([string]$action.kind)
@@ -3255,6 +3735,7 @@ footer { margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--line);
                             'quarantined'  { $statusText = 'Moved to quarantine.'; $statusClass = 'ok' }
                             'removed'      { $statusText = 'Removed, with a backup kept in this folder.'; $statusClass = 'ok' }
                             'unregistered' { $statusText = 'Unregistered, with an XML backup kept in this folder.'; $statusClass = 'ok' }
+                            'cleared'      { $statusText = 'Clipboard cleared, with a copy of the lure kept in this folder.'; $statusClass = 'ok' }
                             'failed'       { $statusText = 'Could not be handled.'; $statusClass = 'bad' }
                             'skipped'      { $statusText = 'Not automated.'; $statusClass = 'bad' }
                             default        { $statusText = 'Result: ' + $actionResult; $statusClass = 'review' }
@@ -3453,7 +3934,9 @@ function Invoke-Main {
     Test-LauncherFiles
     Test-PayloadFiles
     Test-DiscordClient
+    Test-EditorExtensions
     Test-FamilySignatures
+    Test-JavaSideload
     Test-MaliciousProcesses
     Test-StartupFolders
     Test-RunKeys
@@ -3465,6 +3948,8 @@ function Invoke-Main {
     Test-BrowserArtifacts
     Test-SourceInfection
     Test-RunMru
+    Test-PowerShellHistory
+    Test-ClipboardLure
     Test-ExecutionTraces
     Test-Network
     Test-SecurityPosture

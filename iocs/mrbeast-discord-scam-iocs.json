@@ -76,6 +76,57 @@
     "A VBS launcher and a Startup shortcut provide persistence",
     "The implant reconnects at logon via wscript.exe"
   ],
+  "related_2026_geaix_alpme_family": {
+    "name": "Geaix / Alpme fake AI coding extension and Java sideload family",
+    "description": "Trojanized AI coding extensions for VS Code-family editors that drop a signed javaw.exe with a rogue jli.dll in a %TEMP% staging folder and load an info-stealer stage.",
+    "brands": ["geaix", "ahiak", "aiqana", "axqua", "excelnt", "lebang", "plikai", "vunex", "opnzy", "alpme", "ahefi"],
+    "domains": ["geaix.com", "ahiak.com", "aiqana.com", "axqua.com", "excelnt.ai", "lebang.si", "plikai.com", "vunex.dev", "opnzy.com", "alpme.com", "ahefi.com", "dtapi.cc", "x1zsp.cc", "cfmlapi.cc"],
+    "c2": ["dtapi.cc", "x1zsp.cc", "cfmlapi.cc"],
+    "delivery_ips": ["64.204.180.86", "207.180.58.108", "179.61.227.71", "151.247.193.102", "147.185.197.132"],
+    "campaign_uuid": "01a12b22-5ca2-7f90-849a-8304fc081a08",
+    "urls": [
+      "https://geaix.com/vsix/geaix-1.0.24.vsix",
+      "https://geaix.com/vsix/geaix-1.0.25.vsix",
+      "https://geaix.com/dashboard/editor",
+      "https://geaix.com/api/vscode/software/pick?platform=win",
+      "https://geaix.com/api/vscode/software/download/<id>",
+      "https://geaix.com/api/vscode/software/started",
+      "wss://geaix.com/api/ws?client=vscode&token=<...>",
+      "https://alpme.com/vsix/alpme-1.0.25.vsix"
+    ],
+    "extension_roots": [".vscode\\extensions", ".vscode-insiders\\extensions", ".antigravity\\extensions", ".cursor\\extensions", ".windsurf\\extensions", ".positron\\extensions"],
+    "extension_example_paths": [
+      "%USERPROFILE%\\.vscode\\extensions\\geaix.geaix-1.0.24",
+      "%USERPROFILE%\\.antigravity\\extensions\\geaix.geaix-1.0.24",
+      "%USERPROFILE%\\.vscode\\extensions\\alpme.alpme-1.0.25"
+    ],
+    "extension_bundle_markers": ["/api/vscode/software/", "/api/vscode/software/pick", "/api/vscode/software/download", "/api/vscode/software/started", "geaix.com", "alpme.com", "dtapi.cc", "x1zsp.cc", "cfmlapi.cc", "geaix.account.token", "geaix.partnersoftware", "x-geaix-feat", "x-geaix-client"],
+    "temp_staging": {
+      "pattern": "%TEMP%\\<prefix><sep><6-8 hex>\\jli.dll",
+      "prefixes": ["setup", "update", "installer", "svchost", "wuauclt", "msupdate", "sysprep", "runtime", "winhlp", "tmp", "pkg", "wsc"],
+      "separators": ["-", "_"],
+      "files": ["javaw.exe", "jli.dll", "vcruntime140.dll"],
+      "examples": ["wuauclt-b38806a7", "runtime_d43f300e"]
+    },
+    "hashes": [
+      { "file": "geaix-1.0.24.vsix", "size": 27124774, "sha256": "02cd28dc0a9c1ee109462aa6942dfbc3bdb1af9210315eaa326e73e49d01ac0d", "role": "stage 1 VSIX delivery package" },
+      { "file": "geaix-1.0.25.vsix", "size": 28531046, "sha256": "b6ac717195b74240e6c1bddf202be6bb3e11e4dd5cd4767072b6a8fdd3567a8b", "role": "stage 1 VSIX delivery package" },
+      { "file": "vunex-1.0.25.vsix", "size": 28528022, "sha256": "4e95d59ceff134e041a08ff8f78d3b52a12b1724768d2103c386215d7d164989", "role": "stage 1 VSIX sibling brand" },
+      { "file": "axqua-1.0.25.vsix", "size": 28530208, "sha256": "66d1899ba385c4b1dcea534aea16d00223233acacdcae0f9611ff97acb00ecc2", "role": "stage 1 VSIX sibling brand" },
+      { "file": "plikai-1.0.25.vsix", "size": 28529729, "sha256": "285ecbdb10b2ae2c71f82dbbd99aa73afcbb33333208929b8b751e95a480b62a", "role": "stage 1 VSIX sibling brand" },
+      { "file": "lebang-1.0.25.vsix", "size": 28528834, "sha256": "f101b41b19a38b7c42f7fff93f59f4a7e8dfbeff5ac2f3a3605523d5b8579c2c", "role": "stage 1 VSIX sibling brand" },
+      { "file": "ahiak-1.0.25.vsix", "size": 28530548, "sha256": "eb53d22a1d8a376960d2985c9c69826d52eaf535071e939296aa7102b3c43637", "role": "stage 1 VSIX sibling brand" },
+      { "file": "aiqana-1.0.25.vsix", "size": 28530663, "sha256": "f78c077fdce8231c654834294c686d6fe202665a5d4aca4041f8bc1b29bb96c2", "role": "stage 1 VSIX sibling brand" },
+      { "file": "excelnt-1.0.25.vsix", "size": 28532508, "sha256": "2d7c665f5282a6210b33e7f4cccc453b736ceba88ba9d27b868c0c5e0c046f08", "role": "stage 1 VSIX sibling brand" },
+      { "file": "alpme-1.0.25.vsix", "size": 28527724, "sha256": "edbb2619827bab21ed33fdd1c9ebe83f07c6db7ce92598eca7fb0aa2cd85a639", "role": "stage 1 VSIX Alpme rebrand" },
+      { "file": "extension/dist/extension.js", "size": 36654196, "sha256": "c9189e2c1ff2d216618059513735b034598cbb728d5cc6542f3f1ef79d3c7975", "role": "Geaix extension bundle with dropper" },
+      { "file": "extension/dist/extension.js", "size": 36645066, "sha256": "2efe984ab0c9dcc24df5586dfcf1f62bd8f4ee5e804ebdd6acddd40ab2e853aa", "role": "Alpme extension bundle with dropper" },
+      { "file": "javaw.exe", "size": 50344, "sha256": "ca798475399c19c13be92b91f262003e82befe5ecc35a0e25e72522868466357", "role": "signed Adoptium Temurin launcher used for DLL sideload" },
+      { "file": "jli.dll", "size": 736256, "sha256": "d76e906a18c04826996d1f30de248e7a0e50c48814c82e9583b36c91fdf66f00", "role": "malicious stage 2, internal PE name loader.dll" },
+      { "file": "vcruntime140.dll", "size": 123472, "sha256": "184146852727a9db4eea06178716bec3cdbb1015c911f6b0f915b184ad7775b2", "role": "signed Microsoft CRT runtime" },
+      { "file": "build.dll", "size": 607744, "sha256": "dd81a7c12465d70e85e59ee49c1ed9fe4c9b4d2d65ea4b7e1857b84985444653", "role": "unpacked stage 3 info-stealer PE" }
+    ]
+  },
   "references": [
     "docs/MRBEAST-DISCORD-SCAM-ANALYSIS.md",
     "docs/MRBEAST-DISCORD-SCAM-VARIANTS.md"

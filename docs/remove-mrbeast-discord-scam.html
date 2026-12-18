@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How to Remove the MrBeast Discord Scam Malware (Windows) | Pace1337</title>
-<meta name="description" content="Step-by-step removal of the MrBeast Discord scam malware on Windows. Check the fake AdobeARM folder, Startup shortcut and Discord client loader, quarantine the loader, block the known C2 domains, verify the cleanup, then delete it.">
+<meta name="description" content="Step-by-step removal of the MrBeast Discord scam malware on Windows. Check the fake AdobeARM folder, Startup shortcut and Discord client loader, clear a ClickFix clipboard lure, check fake AI editor extensions and fake jli.dll sideloads, quarantine the loader, block the known C2 domains, verify the cleanup, then delete it.">
 <meta name="robots" content="index, follow">
 <meta name="author" content="Pace1337">
 <link rel="canonical" href="https://pace1337.github.io/MrBeast-Discord-Scam-Remover/remove-mrbeast-discord-scam.html">
@@ -44,7 +44,7 @@
     <a class="btn btn-primary" href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/releases/latest">Download the remover</a>
     <a class="btn btn-ghost" href="adobearm-s836-removal.html">AdobeARM and S836.ps1 details</a>
   </div>
-  <p class="meta">By <a href="https://github.com/Pace1337">Pace1337</a> · Last updated <time datetime="2026-12-17">December 17, 2026</time> · No installer · no account · no switches · Windows PowerShell 5.1</p>
+  <p class="meta">By <a href="https://github.com/Pace1337">Pace1337</a> · Last updated <time datetime="2026-12-18">December 18, 2026</time> · No installer · no account · no switches · Windows PowerShell 5.1</p>
 
   <section>
     <h2>Three checks that take a minute</h2>
@@ -130,14 +130,61 @@
   </section>
 
   <section>
+    <h2>ClickFix 2026, fake AI editor extensions and fake Java sideloads</h2>
+    <p>
+      Version 2.6.0 adds three checks for the 2026 wave of the same trick.
+    </p>
+    <p>
+      <strong>Clipboard lure.</strong> The clipboard is checked for hidden or
+      encoded PowerShell download-and-run commands, remote <code>mshta</code> or
+      <code>msiexec</code>, <code>regsvr32</code> or <code>rundll32</code>
+      remote scriptlets, the browser-cache batch trick (<code>for /r</code>,
+      <code>copy</code> into a <code>.bat</code> or <code>.cmd</code>) and fake
+      verification ZIP names. A plain <code>irm ... | iex</code> install
+      one-liner is ignored unless another signal is present. A clipboard lure
+      is a <code>MEDIUM</code> finding: when you answer yes, the text is saved
+      as <code>clipboard_lure.txt</code> in the quarantine folder and the
+      clipboard is cleared. Restore never puts the text back and keeps the
+      folder with the copy. If the clipboard is the only finding, the hosts
+      file and firewall are not touched. PowerShell history (last 5,000 lines)
+      and Run dialog history report the same patterns as <code>LOW</code>
+      traces and leave them in place.
+    </p>
+    <p>
+      <strong>Fake AI editor extension.</strong> The Geaix/Alpme family reaches
+      machines as trojanized AI coding extensions for VS Code, Cursor, Windsurf
+      and similar editors. The scan looks in the VS Code, VS Code Insiders,
+      Antigravity, Cursor, Windsurf and Positron extension folders for family
+      brand names or endpoint markers in the first or last 256 KB of
+      <code>extension.js</code>, and reports a <code>HIGH</code> finding. It is
+      report-only: uninstall the extension in the editor or delete its folder,
+      then change passwords and revoke sessions from a clean device.
+    </p>
+    <p>
+      <strong>Fake Java runtime sideload.</strong> The next stage drops a signed
+      <code>javaw.exe</code> and a rogue <code>jli.dll</code> into a
+      <code>%TEMP%</code> folder with an update-style name such as
+      <code>wuauclt-b38806a7</code> or <code>runtime_d43f300e</code>. The known
+      fake hash or an unsigned <code>jli.dll</code> in one of those folders is a
+      <code>HIGH</code> finding and can be quarantined. A signed DLL and the
+      other files (<code>javaw.exe</code>, <code>vcruntime140.dll</code>,
+      scripts) are review notes only. A <code>javaw.exe</code> or
+      <code>java.exe</code> running from that folder is a <code>HIGH</code>
+      trace. The fake AI domains are reported as <code>LOW</code> DNS-cache
+      traces only; the hosts block and firewall rules stay at the 27 domains and
+      five addresses.
+    </p>
+  </section>
+
+  <section>
     <h2>Automatic removal, no command line</h2>
     <ol class="steps">
-      <li>Download <code>MrBeast-Discord-Scam-Remover-2.5.0.zip</code> from the Releases page and extract it. The archive opens as one folder.</li>
+      <li>Download <code>MrBeast-Discord-Scam-Remover-2.6.0.zip</code> from the Releases page and extract it. The archive opens as one folder.</li>
       <li>Double-click <code>MrBeast-Discord-Scam-Remover.cmd</code>. Let Windows ask for administrator rights. If you refuse, it still scans and skips the checks that need elevation.</li>
-      <li>Read the findings. <code>HIGH</code> is this family or a Discord client loader that looks like a token stealer. <code>MEDIUM</code> matches the profile or an unknown client change, so check the path. <code>LOW</code> and <code>INFO</code> are traces and context.</li>
-      <li>Answer <code>y</code> to <code>Move these to quarantine now? [Y/n]</code>. The files move to <code>%USERPROFILE%\MrBeastScam_Quarantine\&lt;run&gt;</code>. In an elevated window the tool also adds local firewall rules for the five known C2 addresses and a marked <code>MrBeastScamRemover C2 block</code> section to the hosts file mapping the 27 known C2 domains to <code>0.0.0.0</code>, keeping every existing hosts line. The tool then re-runs its removal checks and prints <code>Verifying the cleanup</code>: if anything removable is still present, it names the item. Then the folder opens.</li>
-      <li>Open <code>report.html</code> in a browser for the readable summary: what was found, what was moved, the cleanup verification result, and each backup file. <code>README.txt</code> and <code>manifest.csv</code> are in the same folder. The files keep a <code>.quarantine</code> extension, so they cannot run from there.</li>
-      <li>Answer the second question, <code>Delete this quarantine folder for good? [y/N]</code>. The default is no. If you are not sure, press Enter and keep the folder. The next run offers to restore it after checking each file against the manifest.</li>
+      <li>Read the findings. <code>HIGH</code> is this family, a fake AI editor extension (report-only) or a Discord client loader that looks like a token stealer. <code>MEDIUM</code> matches the profile, an unknown client change or a clipboard lure, so check the path. <code>LOW</code> and <code>INFO</code> are traces and context.</li>
+      <li>Answer <code>y</code> to quarantine. The files move to <code>%USERPROFILE%\MrBeastScam_Quarantine\&lt;run&gt;</code>; a ClickFix clipboard lure is saved there as <code>clipboard_lure.txt</code> and then cleared. In an elevated window the tool also adds local firewall rules for the five known C2 addresses and a marked <code>MrBeastScamRemover C2 block</code> section to the hosts file mapping the 27 known C2 domains to <code>0.0.0.0</code>, keeping every existing hosts line. If the clipboard is the only finding, no hosts or firewall changes are made. The tool then re-runs its removal checks and prints <code>Verifying the cleanup</code>: if anything removable is still present, it names the item. Then the folder opens.</li>
+      <li>Open <code>report.html</code> in a browser for the readable summary: what was found, what was moved or cleared, the cleanup verification result, and each backup file. <code>README.txt</code> and <code>manifest.csv</code> are in the same folder. The files keep a <code>.quarantine</code> extension, so they cannot run from there.</li>
+      <li>Answer the second question, <code>Delete this quarantine folder for good? [y/N]</code>. The default is no. If you are not sure, press Enter and keep the folder. The next run offers to restore the file backups after checking each file against the manifest. A clipboard copy is kept in the folder and never put back.</li>
     </ol>
     <p>
       There are no flags to remember. The deep sweep is part of every scan. If a
@@ -192,8 +239,10 @@
       <li>It cannot restore stolen credentials or tell you what was sent.</li>
       <li>It reports services and traces for review. It does not delete them automatically.</li>
       <li>It reports a modified Discord client; it does not repair it. Reinstall Discord from discord.com to replace the client files.</li>
-      <li>The browser, Edge profile, DNS-cache and source-code checks are report-only heuristics; a recent write or a single marker can be harmless.</li>
-      <li>The hosts-file block and firewall rules cover the known C2 list only. A variant with new infrastructure is not blocked, and the hosts block is written only in an elevated window.</li>
+      <li>It reports fake AI editor extensions and never uninstalls or edits anything in your editor.</li>
+      <li>It quarantines a fake <code>jli.dll</code> only in <code>%TEMP%</code> folders with an update-style name. A signed DLL and the other files in the folder are review notes only.</li>
+      <li>The browser, Edge profile, DNS-cache, editor-extension, ClickFix-history and source-code checks are heuristics; a recent write or a single marker can be harmless. A plain download-and-run install one-liner without another ClickFix signal is ignored on purpose.</li>
+      <li>The hosts-file block and firewall rules cover the known C2 list only. A variant with new infrastructure is not blocked, and the hosts block is written only in an elevated window. The fake AI domains are reported in the DNS cache only and are not added to the block.</li>
     </ul>
     <p>
       The <a href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/blob/main/docs/MRBEAST-DISCORD-SCAM-VARIANTS.md">variants document</a>
@@ -220,8 +269,20 @@
       <p>If the command started with <code>powershell -w h -nop -ep bypass</code>, treat the machine as compromised until the remover or a manual cleanup says otherwise. If Windows blocked it or you closed the window before the download finished, you may be fine, but check the three signs above.</p>
     </details>
     <details>
+      <summary>I copied the fake verification command but did not paste it. What now?</summary>
+      <p>Do not paste it into Run or PowerShell. If the tool finds it on the clipboard, answer yes and it saves a copy in the quarantine folder, clears the clipboard, and makes no hosts or firewall changes when the clipboard is the only finding. Restore never puts that text back.</p>
+    </details>
+    <details>
+      <summary>What is the Geaix or Alpme extension?</summary>
+      <p>A trojanized extension for VS Code, Cursor, Windsurf and similar editors, distributed from fake AI coding sites. It runs a Java launcher from a <code>%TEMP%</code> staging folder and steals saved sessions. Version 2.6.0 reports it as High and leaves it for you to uninstall; then change passwords and revoke sessions from a clean device.</p>
+    </details>
+    <details>
+      <summary>What is the fake jli.dll?</summary>
+      <p>It is a rogue Java runtime DLL placed in a <code>%TEMP%</code> update-style folder next to a signed <code>javaw.exe</code>, so the Java launcher loads it instead of the real <code>jli.dll</code>. The tool quarantines the known fake hash or an unsigned copy in those folders and reports the other files for review.</p>
+    </details>
+    <details>
       <summary>Does the remover change my hosts file?</summary>
-      <p>Only after you answer yes to quarantine, and only in an administrator window. It keeps every existing line and adds a marked <code>MrBeastScamRemover C2 block</code> section mapping 27 known C2 domains to <code>0.0.0.0</code>. Delete that section to undo the block.</p>
+      <p>Only after you answer yes to quarantine, and only in an administrator window. It keeps every existing line and adds a marked <code>MrBeastScamRemover C2 block</code> section mapping 27 known C2 domains to <code>0.0.0.0</code>. Delete that section to undo the block. The 2026 fake AI domain names are reported in the DNS cache only and are not added to the hosts file.</p>
     </details>
     <details>
       <summary>Why are there no command-line options?</summary>
@@ -265,9 +326,9 @@
     {
       "@type": "Article",
       "headline": "How to remove the MrBeast Discord scam malware",
-      "description": "Check the fake AdobeARM folder, Startup shortcut and Discord client loader, quarantine the PowerShell loader, block the known C2 domains, verify the cleanup, then delete it.",
+      "description": "Step-by-step removal of the MrBeast Discord scam malware on Windows. Check the fake AdobeARM folder, Startup shortcut and Discord client loader, clear a ClickFix clipboard lure, check fake AI editor extensions and fake jli.dll sideloads, quarantine the loader, block the known C2 domains, verify the cleanup, then delete it.",
       "datePublished": "2026-12-14",
-      "dateModified": "2026-12-17",
+      "dateModified": "2026-12-18",
       "inLanguage": "en",
       "mainEntityOfPage": "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/remove-mrbeast-discord-scam.html",
       "author": { "@type": "Person", "name": "Pace1337", "url": "https://github.com/Pace1337" },
@@ -279,33 +340,48 @@
       "mainEntity": [
         {
           "@type": "Question",
-          "name": "Is the MrBeast Discord giveaway real?",
-          "acceptedAnswer": { "@type": "Answer", "text": "No. MrBeast does not run giveaways through random Discord users or human check pages. Any MrBeast giveaway that asks you to paste a command is a scam." }
-        },
-        {
-          "@type": "Question",
-          "name": "Can the MrBeast Discord scam steal my Discord account?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Yes. The payload can run commands, take screenshots, log keystrokes and read browser data. If it ran with your user rights, assume any session open at that moment is compromised. Change the password and revoke the sessions." }
+          "name": "Can it steal my Discord account?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes. The payload is built to run commands, take screenshots, log keystrokes and read browser data. If it ran with your user rights, assume any session open at that moment is compromised. Changing the password is not enough; revoke the sessions." }
         },
         {
           "@type": "Question",
           "name": "Does the remover check the Discord client itself?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Yes. It reads discord_desktop_core/index.js in Discord, Discord PTB, Canary and Development. A modified loader with token, webhook, network or code-evaluation indicators is a High finding, and the advice is to reinstall Discord from discord.com. Known client mods are reported as Info. The tool never changes the Discord files." }
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes. It reads discord_desktop_core\\index.js in Discord, Discord PTB, Canary and Development. A modified loader with token, webhook, network or code-evaluation indicators is a High finding, and the advice is to reinstall Discord from discord.com. Known client mods are reported as Info. The tool never changes the Discord files." }
         },
         {
           "@type": "Question",
           "name": "I pasted the command. Am I hacked?",
-          "acceptedAnswer": { "@type": "Answer", "text": "If the command started with powershell -w h -nop -ep bypass, treat the machine as compromised until the remover or a manual cleanup says otherwise. Check the AdobeARM folder and the Startup shortcut." }
+          "acceptedAnswer": { "@type": "Answer", "text": "If the command started with powershell -w h -nop -ep bypass, treat the machine as compromised until the remover or a manual cleanup says otherwise. If Windows blocked it or you closed the window before the download finished, you may be fine, but check the three signs above." }
+        },
+        {
+          "@type": "Question",
+          "name": "I copied the fake verification command but did not paste it. What now?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Do not paste it into Run or PowerShell. If the tool finds it on the clipboard, answer yes and it saves a copy in the quarantine folder, clears the clipboard, and makes no hosts or firewall changes when the clipboard is the only finding. Restore never puts that text back." }
+        },
+        {
+          "@type": "Question",
+          "name": "What is the Geaix or Alpme extension?",
+          "acceptedAnswer": { "@type": "Answer", "text": "A trojanized extension for VS Code, Cursor, Windsurf and similar editors, distributed from fake AI coding sites. It runs a Java launcher from a %TEMP% staging folder and steals saved sessions. Version 2.6.0 reports it as High and leaves it for you to uninstall; then change passwords and revoke sessions from a clean device." }
+        },
+        {
+          "@type": "Question",
+          "name": "What is the fake jli.dll?",
+          "acceptedAnswer": { "@type": "Answer", "text": "It is a rogue Java runtime DLL placed in a %TEMP% update-style folder next to a signed javaw.exe, so the Java launcher loads it instead of the real jli.dll. The tool quarantines the known fake hash or an unsigned copy in those folders and reports the other files for review." }
         },
         {
           "@type": "Question",
           "name": "Does the remover change my hosts file?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Only after you answer yes to quarantine, and only in an administrator window. It keeps every existing line and adds a marked MrBeastScamRemover C2 block section mapping 27 known C2 domains to 0.0.0.0. Delete that section to undo the block." }
+          "acceptedAnswer": { "@type": "Answer", "text": "Only after you answer yes to quarantine, and only in an administrator window. It keeps every existing line and adds a marked MrBeastScamRemover C2 block section mapping 27 known C2 domains to 0.0.0.0. Delete that section to undo the block. The 2026 fake AI domain names are reported in the DNS cache only and are not added to the hosts file." }
         },
         {
           "@type": "Question",
           "name": "Why are there no command-line options?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Double-click is the interface. The deep scan, the quarantine and the restore prompt all happen without flags." }
+          "acceptedAnswer": { "@type": "Answer", "text": "Because the person who needs this tool is already having a bad day. Double-click is the interface. The deep scan, the quarantine and the restore prompt all happen without flags." }
+        },
+        {
+          "@type": "Question",
+          "name": "Who made this?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Pace1337. The GitHub handle is the only author identity on the project." }
         }
       ]
     },

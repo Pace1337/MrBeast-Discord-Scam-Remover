@@ -127,6 +127,21 @@
       { "file": "build.dll", "size": 607744, "sha256": "dd81a7c12465d70e85e59ee49c1ed9fe4c9b4d2d65ea4b7e1857b84985444653", "role": "unpacked stage 3 info-stealer PE" }
     ]
   },
+  "related_2026_clickfix_ai_agent": {
+    "name": "ClickFix campaign abusing AI coding agents (fake PDF Viewer extension and OpenCode task runner)",
+    "description": "Report-only indicators from the December 2026 ClickFix campaign that drops a fake PDF Viewer browser extension and a staging folder with an AI task runner, refreshed by an hourly scheduled task and configured through OPENCODE_CONFIG. Detection is report-only; wln.ink is not added to the hosts block or firewall rules.",
+    "source": "Microsoft Security Blog, 2026-12-08: ClickFix campaign targets crypto users with AI coding agent",
+    "domain": "wln.ink",
+    "websocket": "ws://wln.ink:8791/ws/core",
+    "extension_id": "kklpcoclpjjfiboodbmcpogicnanoopp",
+    "extension_name": "PDF Viewer",
+    "localappdata_folders": ["%LOCALAPPDATA%\\PDFViewer", "%LOCALAPPDATA%\\PDFViewerExt"],
+    "temp_folders": ["%TEMP%\\PDFViewer", "%TEMP%\\PDFViewerExt"],
+    "runner_files": ["run-ai.ps1", "prompt.md", "prompt-default.json"],
+    "scheduled_task": "PDFViewerMaintenance",
+    "environment_variable": "OPENCODE_CONFIG",
+    "detection": "report-only; nothing is quarantined, removed, stopped or edited"
+  },
   "references": [
     "docs/MRBEAST-DISCORD-SCAM-ANALYSIS.md",
     "docs/MRBEAST-DISCORD-SCAM-VARIANTS.md"

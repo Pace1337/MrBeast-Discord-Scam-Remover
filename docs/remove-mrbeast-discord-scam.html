@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How to Remove the MrBeast Discord Scam Malware (Windows) | Pace1337</title>
-<meta name="description" content="Step-by-step removal of the MrBeast Discord scam malware on Windows. Check the fake AdobeARM folder, Startup shortcut and Discord client loader, clear a ClickFix clipboard lure, check fake AI editor extensions and fake jli.dll sideloads, review browser extension policies, add-ons and launch flags without changing browser files, quarantine the loader, block the known C2 domains, verify the cleanup, then delete it.">
+<meta name="description" content="Step-by-step removal of the MrBeast Discord scam malware on Windows. Check the fake AdobeARM folder, Startup shortcut and Discord client loader, clear a ClickFix clipboard lure, check fake AI editor extensions and fake jli.dll sideloads, review browser extension policies, add-ons and launch flags without changing browser files, review the 2026 ClickFix AI agent campaign artifacts (fake PDF Viewer extension, PDFViewerMaintenance task, run-ai.ps1 folders, OPENCODE_CONFIG) without removing them, quarantine the loader, block the known C2 domains, verify the cleanup, then delete it.">
 <meta name="robots" content="index, follow">
 <meta name="author" content="Pace1337">
 <link rel="canonical" href="https://pace1337.github.io/MrBeast-Discord-Scam-Remover/remove-mrbeast-discord-scam.html">
@@ -44,7 +44,7 @@
     <a class="btn btn-primary" href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/releases/latest">Download the remover</a>
     <a class="btn btn-ghost" href="adobearm-s836-removal.html">AdobeARM and S836.ps1 details</a>
   </div>
-  <p class="meta">By <a href="https://github.com/Pace1337">Pace1337</a> · Last updated <time datetime="2026-12-18">December 18, 2026</time> · No installer · no account · no switches · Windows PowerShell 5.1</p>
+  <p class="meta">By <a href="https://github.com/Pace1337">Pace1337</a> · Last updated <time datetime="2026-12-19">December 19, 2026</time> · No installer · no account · no switches · Windows PowerShell 5.1</p>
 
   <section>
     <h2>Three checks that take a minute</h2>
@@ -198,11 +198,35 @@
   </section>
 
   <section>
+    <h2>AI agent abuse guard</h2>
+    <p>
+      Version 2.8.0 adds a report-only guard for the December 2026 ClickFix
+      campaign that abuses AI coding agents such as OpenCode as a task runner
+      (Microsoft Security Blog, 2026-12-08). The tool never removes,
+      uninstalls, stops or edits anything for this guard, and <code>wln.ink</code>
+      is not added to the hosts block or firewall rules.
+    </p>
+    <ul>
+      <li><strong>Fake PDF Viewer staging folders.</strong> <code>%LOCALAPPDATA%\PDFViewer</code>, <code>%LOCALAPPDATA%\PDFViewerExt</code> and folders with those names under <code>%TEMP%</code> are checked for <code>run-ai.ps1</code>, <code>prompt.md</code> and <code>prompt-default.json</code>. Runner files present is <code>HIGH</code>; the folder alone is a <code>MEDIUM</code> review note.</li>
+      <li><strong>Fake PDF Viewer extension.</strong> Chromium extension folders with the known campaign ID <code>kklpcoclpjjfiboodbmcpogicnanoopp</code> or a <code>manifest.json</code> that references <code>wln.ink</code>, and the known-ID <code>Local Extension Settings</code> folder, are <code>HIGH</code>.</li>
+      <li><strong>Hourly task and processes.</strong> The <code>PDFViewerMaintenance</code> scheduled task, or a task that references the campaign files, is <code>HIGH</code>. Processes whose command line or path references <code>wln.ink</code>, <code>run-ai.ps1</code>, <code>prompt-default.json</code> or the PDFViewer folders are <code>HIGH</code>.</li>
+      <li><strong>OpenCode configuration.</strong> An <code>OPENCODE_CONFIG</code> override pointing at the campaign files, and OpenCode config files that reference <code>wln.ink</code> or the runner, are <code>HIGH</code>; a PDFViewer-only mention is <code>MEDIUM</code>.</li>
+    </ul>
+    <p>
+      If these paths are yours, remove the extension on the browser Extensions
+      page, delete the task in Task Scheduler, remove the environment variable
+      and staging folder, stop the process in Task Manager, then change
+      passwords and revoke sessions from a clean device. The tool leaves every
+      one of those items in place.
+    </p>
+  </section>
+
+  <section>
     <h2>Automatic removal, no command line</h2>
     <ol class="steps">
-      <li>Download <code>MrBeast-Discord-Scam-Remover-2.7.0.zip</code> from the Releases page and extract it. The archive opens as one folder.</li>
+      <li>Download <code>MrBeast-Discord-Scam-Remover-2.8.0.zip</code> from the Releases page and extract it. The archive opens as one folder.</li>
       <li>Double-click <code>MrBeast-Discord-Scam-Remover.cmd</code>. Let Windows ask for administrator rights. If you refuse, it still scans and skips the checks that need elevation.</li>
-      <li>Read the findings. <code>HIGH</code> is this family, a fake AI editor extension, a browser hijack-guard High finding (both report-only) or a Discord client loader that looks like a token stealer. <code>MEDIUM</code> matches the profile, an unknown client change, a browser policy, unpacked or temporary add-on, launch flag or clipboard lure, so check the path. <code>LOW</code> and <code>INFO</code> are traces and context.</li>
+      <li>Read the findings. <code>HIGH</code> is this family, a fake AI editor extension, a browser hijack-guard finding, an AI agent abuse-guard finding (all report-only) or a Discord client loader that looks like a token stealer. <code>MEDIUM</code> matches the profile, an unknown client change, a browser policy, unpacked or temporary add-on, launch flag, clipboard lure or AI agent review note, so check the path. <code>LOW</code> and <code>INFO</code> are traces and context.</li>
       <li>Answer <code>y</code> to quarantine. The files move to <code>%USERPROFILE%\MrBeastScam_Quarantine\&lt;run&gt;</code>; a ClickFix clipboard lure is saved there as <code>clipboard_lure.txt</code> and then cleared. In an elevated window the tool also adds local firewall rules for the five known C2 addresses and a marked <code>MrBeastScamRemover C2 block</code> section to the hosts file mapping the 27 known C2 domains to <code>0.0.0.0</code>, keeping every existing hosts line. If the clipboard is the only finding, no hosts or firewall changes are made. The tool then re-runs its removal checks and prints <code>Verifying the cleanup</code>: if anything removable is still present, it names the item. Then the folder opens.</li>
       <li>Open <code>report.html</code> in a browser for the readable summary: what was found, what was moved or cleared, the cleanup verification result, and each backup file. <code>README.txt</code> and <code>manifest.csv</code> are in the same folder. The files keep a <code>.quarantine</code> extension, so they cannot run from there.</li>
       <li>Answer the second question, <code>Delete this quarantine folder for good? [y/N]</code>. The default is no. If you are not sure, press Enter and keep the folder. The next run offers to restore the file backups after checking each file against the manifest. A clipboard copy is kept in the folder and never put back.</li>
@@ -262,9 +286,10 @@
       <li>It reports a modified Discord client; it does not repair it. Reinstall Discord from discord.com to replace the client files.</li>
       <li>It reports fake AI editor extensions and never uninstalls or edits anything in your editor.</li>
       <li>It reports browser hijack-guard findings and never uninstalls extensions, edits browser profiles or policy keys, resets browser settings, stops a browser or changes a shortcut. A clean repacked extension with new names and markers is missed, and an official store extension is a review note unless it matches the family.</li>
+      <li>It reports AI agent abuse-guard findings and never removes a folder, uninstalls an extension, deletes a scheduled task, stops a process, changes an environment variable or edits an OpenCode config file. A renamed staging folder, a new extension ID without <code>wln.ink</code> in its manifest, or a campaign that abandons the known names is missed, and a single folder or PDFViewer mention is only a Medium review note.</li>
       <li>It quarantines a fake <code>jli.dll</code> only in <code>%TEMP%</code> folders with an update-style name. A signed DLL and the other files in the folder are review notes only.</li>
-      <li>The browser, Edge profile, browser hijack guard, DNS-cache, editor-extension, ClickFix-history and source-code checks are heuristics; a recent write or a single marker can be harmless. A plain download-and-run install one-liner without another ClickFix signal is ignored on purpose.</li>
-      <li>The hosts-file block and firewall rules cover the known C2 list only. A variant with new infrastructure is not blocked, and the hosts block is written only in an elevated window. The fake AI domains are reported in the DNS cache only and are not added to the block.</li>
+      <li>The browser, Edge profile, browser hijack guard, AI agent abuse guard, DNS-cache, editor-extension, ClickFix-history and source-code checks are heuristics; a recent write or a single marker can be harmless. A plain download-and-run install one-liner without another ClickFix signal is ignored on purpose.</li>
+      <li>The hosts-file block and firewall rules cover the known C2 list only. A variant with new infrastructure is not blocked, and the hosts block is written only in an elevated window. The fake AI domains and the ClickFix AI agent domain <code>wln.ink</code> are not added to the block.</li>
     </ul>
     <p>
       The <a href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/blob/main/docs/MRBEAST-DISCORD-SCAM-VARIANTS.md">variants document</a>
@@ -303,12 +328,16 @@
       <p>It is a rogue Java runtime DLL placed in a <code>%TEMP%</code> update-style folder next to a signed <code>javaw.exe</code>, so the Java launcher loads it instead of the real <code>jli.dll</code>. The tool quarantines the known fake hash or an unsigned copy in those folders and reports the other files for review.</p>
     </details>
     <details>
+      <summary>What is the fake PDF Viewer extension and PDFViewerMaintenance?</summary>
+      <p>They are part of the December 2026 ClickFix campaign that abuses AI coding agents such as OpenCode as a task runner. The page drops a fake "PDF Viewer" extension (ID <code>kklpcoclpjjfiboodbmcpogicnanoopp</code>) into the browser and a staging folder <code>%LOCALAPPDATA%\PDFViewer</code> with <code>run-ai.ps1</code>, <code>prompt.md</code> and <code>prompt-default.json</code>; a <code>PDFViewerMaintenance</code> task refreshes it hourly and communicates with <code>wln.ink</code>. Version 2.8.0 reports the staging folder, extension, task, process and <code>OPENCODE_CONFIG</code> override as report-only findings and never removes them itself. Remove the extension, task, folder and variable yourself, then change passwords and revoke sessions from a clean device.</p>
+    </details>
+    <details>
       <summary>Does the remover remove browser extensions or change browser policies?</summary>
       <p>No. The browser hijack guard reports forced extension policies, unpacked or temporary add-ons, family-matching extensions and browser launch flags, and leaves browser profiles, policies and shortcuts alone. If you did not set the extension or policy, remove it on the browser Extensions page, remove the matching policy, then reset browser settings and revoke sessions from a clean device.</p>
     </details>
     <details>
       <summary>Does the remover change my hosts file?</summary>
-      <p>Only after you answer yes to quarantine, and only in an administrator window. It keeps every existing line and adds a marked <code>MrBeastScamRemover C2 block</code> section mapping 27 known C2 domains to <code>0.0.0.0</code>. Delete that section to undo the block. The 2026 fake AI domain names are reported in the DNS cache only and are not added to the hosts file.</p>
+      <p>Only after you answer yes to quarantine, and only in an administrator window. It keeps every existing line and adds a marked <code>MrBeastScamRemover C2 block</code> section mapping 27 known C2 domains to <code>0.0.0.0</code>. Delete that section to undo the block. The 2026 fake AI domain names and the ClickFix AI agent domain are not added to the hosts file.</p>
     </details>
     <details>
       <summary>Why are there no command-line options?</summary>
@@ -352,9 +381,9 @@
     {
       "@type": "Article",
       "headline": "How to remove the MrBeast Discord scam malware",
-      "description": "Step-by-step removal of the MrBeast Discord scam malware on Windows. Check the fake AdobeARM folder, Startup shortcut and Discord client loader, clear a ClickFix clipboard lure, check fake AI editor extensions and fake jli.dll sideloads, review browser extension policies, add-ons and launch flags without changing browser files, quarantine the loader, block the known C2 domains, verify the cleanup, then delete it.",
+      "description": "Step-by-step removal of the MrBeast Discord scam malware on Windows. Check the fake AdobeARM folder, Startup shortcut and Discord client loader, clear a ClickFix clipboard lure, check fake AI editor extensions and fake jli.dll sideloads, review browser extension policies, add-ons and launch flags without changing browser files, review the 2026 ClickFix AI agent campaign artifacts (fake PDF Viewer extension, PDFViewerMaintenance task, run-ai.ps1 folders, OPENCODE_CONFIG) without removing them, quarantine the loader, block the known C2 domains, verify the cleanup, then delete it.",
       "datePublished": "2026-12-14",
-      "dateModified": "2026-12-18",
+      "dateModified": "2026-12-19",
       "inLanguage": "en",
       "mainEntityOfPage": "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/remove-mrbeast-discord-scam.html",
       "author": { "@type": "Person", "name": "Pace1337", "url": "https://github.com/Pace1337" },
@@ -364,6 +393,11 @@
     {
       "@type": "FAQPage",
       "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Is the MrBeast Discord giveaway real?",
+          "acceptedAnswer": { "@type": "Answer", "text": "No. MrBeast does not run giveaways through random Discord users or “human check” pages. Any MrBeast giveaway that asks you to paste a command is a scam." }
+        },
         {
           "@type": "Question",
           "name": "Can it steal my Discord account?",
@@ -396,13 +430,18 @@
         },
         {
           "@type": "Question",
+          "name": "What is the fake PDF Viewer extension and PDFViewerMaintenance?",
+          "acceptedAnswer": { "@type": "Answer", "text": "They are part of the December 2026 ClickFix campaign that abuses AI coding agents such as OpenCode as a task runner. The page drops a fake \"PDF Viewer\" extension (ID kklpcoclpjjfiboodbmcpogicnanoopp) into the browser and a staging folder %LOCALAPPDATA%\\PDFViewer with run-ai.ps1, prompt.md and prompt-default.json; a PDFViewerMaintenance task refreshes it hourly and communicates with wln.ink. Version 2.8.0 reports the staging folder, extension, task, process and OPENCODE_CONFIG override as report-only findings and never removes them itself. Remove the extension, task, folder and variable yourself, then change passwords and revoke sessions from a clean device." }
+        },
+        {
+          "@type": "Question",
           "name": "Does the remover remove browser extensions or change browser policies?",
           "acceptedAnswer": { "@type": "Answer", "text": "No. The browser hijack guard reports forced extension policies, unpacked or temporary add-ons, family-matching extensions and browser launch flags, and leaves browser profiles, policies and shortcuts alone. If you did not set the extension or policy, remove it on the browser Extensions page, remove the matching policy, then reset browser settings and revoke sessions from a clean device." }
         },
         {
           "@type": "Question",
           "name": "Does the remover change my hosts file?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Only after you answer yes to quarantine, and only in an administrator window. It keeps every existing line and adds a marked MrBeastScamRemover C2 block section mapping 27 known C2 domains to 0.0.0.0. Delete that section to undo the block. The 2026 fake AI domain names are reported in the DNS cache only and are not added to the hosts file." }
+          "acceptedAnswer": { "@type": "Answer", "text": "Only after you answer yes to quarantine, and only in an administrator window. It keeps every existing line and adds a marked MrBeastScamRemover C2 block section mapping 27 known C2 domains to 0.0.0.0. Delete that section to undo the block. The 2026 fake AI domain names and the ClickFix AI agent domain are not added to the hosts file." }
         },
         {
           "@type": "Question",

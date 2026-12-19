@@ -36,7 +36,7 @@ The scanner does not depend on any single layer.
 | Persistence shape | A Startup shortcut or Run value that starts a script host, or a `VBS` that starts an executable from its own folder | High |
 | Command line | Hidden PowerShell, encoded commands, `-enc`, a long encoded argument, `mshta` with a URL, `rundll32 javascript:`, `regsvr32 /i:http` | Scored |
 | Family indicators | `Berok.exe`, `Retev.exe`, `PokerFace` and `Luckyware` markers and the 27 C2 domains in temp and profile files | High in payload folders; review only in Desktop, Downloads and Public, for generic markers and signed files |
-| ClickFix 2026 lure | Hidden or encoded PowerShell download-and-run, remote `mshta` or `msiexec`, remote `regsvr32` or `rundll32`, browser-cache batch trick, fake verification ZIP names. A plain `irm ... \| iex` without another signal is ignored | Clipboard: Medium, saved to quarantine then cleared. Run dialog and PowerShell history: Low trace |
+| ClickFix 2026 lure | Hidden or encoded PowerShell download-and-run, remote `mshta` or `msiexec`, remote `regsvr32` or `rundll32`, browser-cache batch trick, fake verification ZIP names, or `wln.ink` / `run-ai.ps1` / `prompt-default.json` references. A plain `irm ... \| iex` without another signal is ignored | Clipboard: Medium, saved to quarantine then cleared. Run dialog and PowerShell history: Low trace |
 | Geaix/Alpme editor extension | Brand folder names or family endpoints and markers in the first or last 256 KB of `extension.js`, in VS Code, VS Code Insiders, Antigravity, Cursor, Windsurf and Positron extension folders | High, report-only |
 | Fake Java runtime sideload | `jli.dll` in `%TEMP%` folders named `<prefix>_<hex>` or `<prefix>-<hex>`: known fake hash or unsigned | Known hash or unsigned: High, DLL can be quarantined. Signed DLL and sibling files: review note. `javaw` or `java` running from that folder: High trace |
 | Fake AI domains | Geaix/Alpme delivery and C2 domains in the DNS cache | Low trace; not added to hosts or firewall |
@@ -45,6 +45,7 @@ The scanner does not depend on any single layer.
 | Network | Live connections to the five C2 addresses, hosts file entries, the 27 C2 domains in the hosts file or DNS cache | Reported; domains and addresses blocked on quarantine |
 | Browser artifacts | Edge profile `domain_actions.dll` and `well_known_domains.dll`; recent browser saved-password or Discord token-store writes | Reported only |
 | Browser hijack guard | Forced extension policies in five Chromium browsers and Firefox, unpacked or temporary add-ons, family markers or brands in installed extension files, and browser launch flags on processes and shortcuts | Report-only: Medium for policies, unpacked add-ons and launch flags; High for a non-store policy URL, a family match or an extension path in Temp or Downloads. Nothing in a browser profile, policy or shortcut is changed |
+| AI agent abuse guard | Fake PDF Viewer staging folders and runner files (`run-ai.ps1`, `prompt.md`, `prompt-default.json`), the known `kklpcoclpjjfiboodbmcpogicnanoopp` extension or a `wln.ink` extension manifest, the `PDFViewerMaintenance` task, processes referencing `wln.ink`/`run-ai.ps1` or PDFViewer, `OPENCODE_CONFIG` overrides and OpenCode config markers | Report-only: High for runner files, known extension ID or `wln.ink` manifest, known task, process and `wln.ink`/runner config; Medium for a staging folder alone or a PDFViewer-only config mention. Nothing is removed or edited, and `wln.ink` is not added to hosts or firewall |
 | Source-code infection | SDK `windows.h`, `.vcxproj` `PreBuildEvent` or `imgui_impl_win32.cpp` with known markers or a hidden download | Reported only |
 
 Scores are added. A script needs at least one strong indicator and a total of 6 in a temp folder, or 9 in a profile folder, before it is treated as malicious. Desktop and Downloads never auto-remove anything that is not a known hash: those are the folders where people keep their own tools.
@@ -80,6 +81,17 @@ Version 2.7.0 checks the browser side of the same family. Everything in this sec
 - **Family-matching extensions.** Installed Chromium extension folders and Firefox add-ons whose name, manifest or JavaScript files (up to 40 `.js` files, first and last 128 KB) contain a strong family marker, a known C2 domain or a Geaix/Alpme brand, domain or endpoint are High. Generic marker names are left out to avoid flagging ordinary helper extensions.
 - **Launch flags.** Running `msedge.exe`, `chrome.exe`, `brave.exe`, `vivaldi.exe`, `chromium.exe`, `firefox.exe` or `opera.exe` processes, and Start Menu or taskbar shortcuts, with `--load-extension`, `--disable-extensions-except` or `--remote-debugging-port` / `--remote-debugging-pipe` are reported. An extension path in Temp or Downloads is High; other load or debugging flags are Medium.
 
+## AI agent abuse guard
+
+Version 2.8.0 checks the December 2026 ClickFix campaign that abuses AI coding agents such as OpenCode as a task runner (Microsoft Security Blog, 2026-12-08). Everything in this section is report-only: the tool never removes a folder, uninstalls an extension, deletes a task, removes an environment variable, stops a process or edits a config file, and `wln.ink` is not added to the hosts block or firewall rules.
+
+- **Fake PDF Viewer staging folders.** `%LOCALAPPDATA%\PDFViewer`, `%LOCALAPPDATA%\PDFViewerExt` and folders with those names under `%TEMP%` are checked for the runner files `run-ai.ps1`, `prompt.md` and `prompt-default.json`. Runner files present is High; the folder alone is a Medium review note.
+- **Fake PDF Viewer browser extension.** Chromium profile extension folders with the known campaign ID `kklpcoclpjjfiboodbmcpogicnanoopp` or a `manifest.json` that references `wln.ink`, and the known-ID `Local Extension Settings` folder, are High.
+- **Hourly task and processes.** The `PDFViewerMaintenance` scheduled task, or a task whose action references `wln.ink`, `run-ai.ps1`, `prompt-default.json` or `PDFViewer`, is High. Processes whose command line or path references the domain, runner or PDFViewer folders are High.
+- **OpenCode configuration.** An `OPENCODE_CONFIG` override pointing at the campaign files, and OpenCode config files under the user profile, AppData, ProgramData or custom paths that reference `wln.ink` or the runner, are High; a PDFViewer-only mention is Medium.
+
+The ClickFix lure scoring also recognises `wln.ink` and the `run-ai.ps1` / `prompt-default.json` runner in clipboard, Run dialog and PowerShell history text.
+
 ## The obfuscation heuristic
 
 The reference loader stores the real script as pairs of English words. The file looks like prose:
@@ -107,6 +119,7 @@ The check is deliberately simple: it measures the ratio of letters and spaces in
 - **A sideload outside the staging pattern.** A fake Java folder whose name does not match the update-style pattern, or a rogue DLL with another filename, is not quarantined. A digitally signed DLL is a review note, not an automatic removal.
 - **A fake AI domain that left the DNS cache.** Those domains are reported from the DNS cache only and are never added to the hosts block or firewall rules.
 - **A clean repacked browser extension.** Family matching uses names, manifest metadata and the first and last 128 KB of up to 40 JavaScript files per installed extension. New brands, new endpoints or markers outside those edges are not matched. The policy check covers the listed browser keys and Firefox `policies.json`, not every Chromium fork, and an official store-installed extension is only a review note unless it matches the family. Browser findings are never removed or repaired automatically.
+- **A renamed AI agent campaign.** The AI agent abuse guard matches known folder names (`PDFViewer`, `PDFViewerExt`), runner filenames, the `kklpcoclpjjfiboodbmcpogicnanoopp` extension ID, a manifest that references `wln.ink`, the `PDFViewerMaintenance` task name, process command lines and `OPENCODE_CONFIG` values or config markers. A new folder name, extension ID without `wln.ink` in its manifest, task name or domain is missed. Nothing is removed, and a single staging folder or PDFViewer config mention is only a Medium review note.
 
 ## Adding a variant
 

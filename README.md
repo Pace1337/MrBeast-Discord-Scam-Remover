@@ -10,7 +10,7 @@ It is one PowerShell file and one `.cmd` you double-click. No installer, no acco
 
 ```text
   +--------------------------------------------------------------------+
-  |  MrBeast Discord Scam Remover 2.7.0                                |
+  |  MrBeast Discord Scam Remover 2.8.0                                |
   |  MrBeast scam malware and AdobeARM implant: find and remove        |
   +--------------------------------------------------------------------+
 
@@ -36,7 +36,7 @@ It is one PowerShell file and one `.cmd` you double-click. No installer, no acco
   ...
   Verifying the cleanup
   ---------------------
-   Re-ran 20 removal checks: nothing from this family remains.
+   Re-ran 21 removal checks: nothing from this family remains.
   Quarantine folder: C:\Users\you\MrBeastScam_Quarantine\20261214-153000
   Report: C:\Users\you\MrBeastScam_Quarantine\20261214-153000\report.html
   Delete this quarantine folder for good? [y/N]
@@ -81,8 +81,8 @@ So this is the tool I wanted at the start, plus the notes I took along the way. 
 
 You need Windows 10 or 11. PowerShell 5.1 is already installed on both.
 
-1. Open the [Releases](../../releases) page and download the latest `MrBeast-Discord-Scam-Remover-2.7.0.zip`.
-2. Extract the zip anywhere. Desktop is fine. The archive has one top-level folder, so WinRAR and Explorer both unpack everything inside `MrBeast-Discord-Scam-Remover-2.7.0`.
+1. Open the [Releases](../../releases) page and download the latest `MrBeast-Discord-Scam-Remover-2.8.0.zip`.
+2. Extract the zip anywhere. Desktop is fine. The archive has one top-level folder, so WinRAR and Explorer both unpack everything inside `MrBeast-Discord-Scam-Remover-2.8.0`.
 3. Double-click **`MrBeast-Discord-Scam-Remover.cmd`**.
 4. Let Windows ask for administrator rights. Scheduled tasks, services and WMI cannot be read without them. If you refuse, the tool still runs and skips those checks.
 5. Read the findings. When it asks, say yes to quarantine. The tool moves the files, re-checks its removal rules and records whether anything is left, then opens the folder with `report.html`, a readable summary you can open in a browser, plus `README.txt` and `manifest.csv`. Then answer the delete question. The default is no.
@@ -106,6 +106,7 @@ There is no `irm ... | iex` one-liner in this project, on purpose. This tool exi
 | Fake AI editor extension | VS Code, VS Code Insiders, Antigravity, Cursor, Windsurf and Positron extension folders | Report-only High for the Geaix/Alpme family. Uninstall it, then change passwords and revoke sessions |
 | Fake Java runtime DLL | `%TEMP%` update-style staging folders | Rogue `jli.dll` loaded by a signed `javaw.exe`; the DLL can be quarantined, sibling files stay review notes |
 | Browser hijack guard | Browser profiles, extension policy keys, running browsers, Start Menu and taskbar shortcuts | Report-only: forced or unpacked extensions, family-matching add-ons and launch flags. The tool never edits profiles, policies or shortcuts |
+| AI agent abuse guard | `%LOCALAPPDATA%\PDFViewer*`, `%TEMP%\PDFViewer*`, browser extension folders, scheduled tasks, processes, OpenCode config | Report-only High/Medium for the 2026 ClickFix campaign's fake PDF Viewer extension, `PDFViewerMaintenance` task, `run-ai.ps1` runner and `wln.ink` config. Nothing is quarantined or changed |
 | Autorun values | `Run`, `RunOnce`, `Policies\Explorer\Run` | Older variants of the same kit |
 | Scheduled tasks | Task Scheduler | Variants that survive without the Startup folder |
 | WMI consumers | `root\subscription` | Rare, but a classic add-on for this kit |
@@ -119,7 +120,7 @@ It also checks the Discord client itself. Token stealers often replace the `disc
 
 The wider family is covered too. The scan reports running `Berok.exe` or `Retev.exe` processes, scheduled tasks that run from a user-writable folder or carry a long encoded argument, `domain_actions.dll` or `well_known_domains.dll` in the Edge profile `Domain Actions` and `Well Known Domains` folders, very recent writes to browser saved-password files and the Discord token store, and an infected Windows SDK `windows.h`, Visual Studio `PreBuildEvent` or `imgui_impl_win32.cpp`. Those are findings to review: the tool never edits the browser, Edge profile, SDK or project files and does not quarantine them automatically.
 
-**ClickFix 2026 guard.** The clipboard is checked for ClickFix-style lures: download-and-run one-liners that also use hidden or encoded PowerShell, remote `mshta` or `msiexec`, `regsvr32` or `rundll32` remote scriptlets, the browser-cache batch trick (`for /r` with `copy` into a `.bat` or `.cmd`) and fake verification ZIP names. A plain `irm ... | iex` install one-liner is ignored unless another signal is present, so ordinary developer instructions do not trigger it. A clipboard lure is a Medium finding. When you say yes, the tool saves the text as `clipboard_lure.txt` in the quarantine folder and clears the clipboard. Restore never puts clipboard text back and keeps the folder with the copy. The same patterns in Run dialog history and in the last 5,000 lines of PowerShell history (`ConsoleHost_history.txt`) are reported as Low traces and left in place. If the clipboard is the only finding, the hosts file and firewall are not touched.
+**ClickFix 2026 guard.** The clipboard is checked for ClickFix-style lures: download-and-run one-liners that also use hidden or encoded PowerShell, remote `mshta` or `msiexec`, `regsvr32` or `rundll32` remote scriptlets, the browser-cache batch trick (`for /r` with `copy` into a `.bat` or `.cmd`) and fake verification ZIP names. A plain `irm ... | iex` install one-liner is ignored unless another signal is present, so ordinary developer instructions do not trigger it. A clipboard lure is a Medium finding. When you say yes, the tool saves the text as `clipboard_lure.txt` in the quarantine folder and clears the clipboard. Restore never puts clipboard text back and keeps the folder with the copy. The same patterns in Run dialog history and in the last 5,000 lines of PowerShell history (`ConsoleHost_history.txt`) are reported as Low traces and left in place. Lures that reference the 2026 AI agent campaign domain `wln.ink` or its `run-ai.ps1` or `prompt-default.json` runner are scored as ClickFix lures too. If the clipboard is the only finding, the hosts file and firewall are not touched.
 
 **Fake AI coding extensions.** The scan looks in the VS Code, VS Code Insiders, Antigravity, Cursor, Windsurf and Positron extension folders for the 2026 Geaix/Alpme family: trojanized AI coding extensions distributed from fake AI sites. An extension folder with a family brand name, or a bundle whose first or last 256 KB contains a family endpoint or marker, is reported as High. The finding is report-only: uninstall the extension in the editor or delete its folder, then change passwords and revoke sessions from a clean device.
 
@@ -133,6 +134,15 @@ The wider family is covered too. The scan reports running `Berok.exe` or `Retev.
 - **Launch flags.** Running browsers and Start Menu or taskbar shortcuts with `--load-extension`, `--disable-extensions-except` or `--remote-debugging-port` / `--remote-debugging-pipe` are report-only findings: High when an extension path is in Temp or Downloads, Medium otherwise.
 
 Every browser finding is report-only. The tool never uninstalls an extension, edits browser preferences or policy keys, resets browser settings, stops a browser or changes a shortcut. If a finding is not yours, remove it on the browser Extensions page, remove the matching policy, reset browser settings, check the shortcut's command line, then change passwords and revoke sessions from a clean device.
+
+**AI agent abuse guard.** Version 2.8.0 checks the December 2026 ClickFix campaign that abuses AI coding agents such as OpenCode as a task runner (Microsoft Security Blog, 2026-12-08). Everything in this section is report-only:
+
+- **Fake PDF Viewer staging folders.** `%LOCALAPPDATA%\PDFViewer` and `PDFViewerExt`, plus folders with those names under `%TEMP%`, are checked for the campaign runner files `run-ai.ps1`, `prompt.md` and `prompt-default.json`. Runner files present is High; the folder alone is a Medium review note.
+- **Fake PDF Viewer browser extension.** Chromium profile extension folders with the known campaign ID `kklpcoclpjjfiboodbmcpogicnanoopp` or a `manifest.json` that references `wln.ink`, and the known-ID `Local Extension Settings` folder, are High.
+- **Hourly task and running processes.** The `PDFViewerMaintenance` scheduled task, or a task that references `wln.ink`, `run-ai.ps1`, `prompt-default.json` or `PDFViewer`, is High. Processes whose command line or path references the domain, runner or PDFViewer folders are High.
+- **OpenCode configuration.** An `OPENCODE_CONFIG` override pointing at the campaign files, and OpenCode config files that reference `wln.ink` or the runner, are High; a PDFViewer-only mention is Medium.
+
+The guard never removes, edits or uninstalls anything: no folder, extension, task, process or config file is changed. `wln.ink` is not added to the 27-domain hosts block or the firewall rules. If you find these artifacts, remove the extension on the browser Extensions page, delete the task in Task Scheduler, remove the `OPENCODE_CONFIG` variable, delete the staging folder, then change passwords and revoke sessions from a clean device.
 
 Every scan includes the deep sweep: the user profile, `ProgramData`, `Windows\Temp`, `Public`, and a shallow look at the other fixed drives. There is no flag to turn it on.
 
@@ -191,6 +201,7 @@ If you want to know what the tool will do before it does it, read the findings. 
 - **Narrow.** It removes only what it identifies. Your own tools, games and diagnostic scripts are left alone.
 - **Client files stay read-only.** The Discord check reads the client loader and reports it. It never edits or quarantines files inside the Discord installation; reinstall Discord to replace a modified client.
 - **Browser guard stays read-only.** It reads browser profiles, extension policies, process command lines and shortcut targets. It never uninstalls extensions, edits preferences or policy keys, resets browser settings, stops a browser or changes a shortcut.
+- **AI agent guard stays read-only.** It reads staging folders, browser extension folders, scheduled tasks, process command lines and OpenCode config files. It never deletes a folder, uninstalls an extension, removes a task or variable, stops a process or edits a config file. `wln.ink` is not blocked in the hosts file or firewall.
 - **No network.** The tool makes no outbound connection. When you confirm quarantine in an elevated window it adds local firewall rules for the five known C2 addresses, named `MrBeastScamRemover - C2 block <ip>`, and a marked `MrBeastScamRemover C2 block` section to the hosts file mapping the 27 known C2 domains to `0.0.0.0`. Existing hosts lines are kept. Remove the firewall rules or the marked hosts section if you want to undo the block.
 - **Never runs a sample.** Files are read, hashed and moved. Nothing else.
 
@@ -205,8 +216,9 @@ Removing the file does not log the attacker out.
 3. Discord: password, then 2FA, then Settings, Devices, Remove all. Check authorized apps and the Ignored accounts list too. Check sent messages and warn your contacts.
 4. Steam, banking, exchanges, VPN: password and session revocation. Revoke exchange API keys and review recent withdrawals.
 5. Check your editor extensions in VS Code, Cursor, Windsurf and similar editors. Uninstall any AI coding helper you do not recognise; the 2026 Geaix/Alpme family spread through fake editor extensions.
-6. Check your browser's Extensions page and policies. Remove anything you do not recognise. The browser hijack guard reports forced policies, unpacked or temporary add-ons, family-matching extensions and launch flags, but it never removes or edits them.
-7. If a wallet extension was open, treat the seed phrase as compromised. New wallet on a clean device, move the funds, revoke approvals.
+6. Check your browser's Extensions page and policies. Remove anything you do not recognise, including a fake "PDF Viewer" extension (`kklpcoclpjjfiboodbmcpogicnanoopp`). The browser hijack guard reports forced policies, unpacked or temporary add-ons, family-matching extensions and launch flags, but it never removes or edits them.
+7. Check for the 2026 ClickFix AI agent artifacts: `%LOCALAPPDATA%\PDFViewer`, `PDFViewerExt`, the `PDFViewerMaintenance` task, `run-ai.ps1` and an `OPENCODE_CONFIG` override. The AI agent abuse guard reports them without removing or changing anything, so delete them yourself from Task Manager, Task Scheduler and the folder after reading the paths.
+8. If a wallet extension was open, treat the seed phrase as compromised. New wallet on a clean device, move the funds, revoke approvals.
 
 A password change does not end an open session. Revoking the sessions is the step that matters, and it is the one most people skip.
 
@@ -220,10 +232,11 @@ A password change does not end an open session. Revoking the sessions is the ste
 - It cannot remove a file that is running. Reboot and run it again.
 - Services are reported, never removed automatically. Deleting a service is how you break a machine.
 - A modified Discord client is reported, not repaired. Reinstall Discord from discord.com to replace its files.
-- The hosts-file block, firewall rules and DNS-cache lookup only cover the known C2 list. A variant with new infrastructure is not blocked, and the hosts block is written only when the window is elevated. The fake AI editor domains from 2.6.0 are reported in the DNS cache only and are not added to the hosts block or firewall.
+- The hosts-file block, firewall rules and DNS-cache lookup only cover the known C2 list. A variant with new infrastructure is not blocked, and the hosts block is written only when the window is elevated. The fake AI editor domains from 2.6.0 and the ClickFix AI agent domain are reported only and are not added to the hosts block or firewall.
 - The ClickFix clipboard and history checks are pattern heuristics. A plain download-and-run install one-liner without hidden or encoded PowerShell, a remote script host or the browser-cache trick is ignored on purpose. PowerShell history is checked in the last 5,000 lines and is left untouched.
 - Editor extension findings are report-only and match family brand names or known endpoint strings. A repacked extension with new names and endpoints can be missed, and a same-named extension would be flagged for review. The tool never uninstalls or edits editor files.
 - Browser hijack findings are report-only heuristics. The guard reads policy keys for five Chromium browsers and Firefox `policies.json`, unpacked or temporary add-ons in Chromium and Firefox profiles, family names or markers in installed extension files, and launch flags on the listed browser processes and Start Menu or taskbar shortcuts. A clean repacked extension with new names and markers is missed, and an official store-installed extension is a review note unless it matches the family. The tool never removes extensions, edits policies or profiles, resets browser settings or changes shortcuts.
+- AI agent abuse guard findings are report-only heuristics. The guard matches the known campaign folder names, runner filenames, extension ID, `PDFViewerMaintenance` task name, `wln.ink` and `OPENCODE_CONFIG`. A renamed staging folder, a new extension ID without `wln.ink` in its manifest, or a campaign that abandons those names is missed. A single folder or PDFViewer mention is a Medium review note, and the tool never deletes, uninstalls, unregisters or edits anything for this guard.
 - The fake Java sideload check only looks for `jli.dll` in `%TEMP%` folders whose names match the update-style staging pattern. A staged folder with another name is not quarantined automatically.
 - The Edge profile, browser credential-store, DNS-cache and source-code checks are report-only heuristics. A recent write or a single marker can be harmless; read the path before acting.
 - The post-cleanup verification re-runs the same removal checks; it is not a second antivirus.
@@ -256,6 +269,9 @@ A trojanized extension for VS Code, Cursor, Windsurf and similar editors, distri
 **What is the fake jli.dll?**
 A rogue Java runtime DLL dropped in a `%TEMP%` update-style folder next to a signed `javaw.exe`, so the Java launcher loads it instead of the real `jli.dll`. The tool quarantines the known fake hash or an unsigned copy found in those folders and reports the other files for review.
 
+**What is the fake PDF Viewer extension and PDFViewerMaintenance?**
+They are part of the December 2026 ClickFix campaign that abuses AI coding agents such as OpenCode as a task runner. The page drops a fake "PDF Viewer" extension (ID `kklpcoclpjjfiboodbmcpogicnanoopp`) into the browser and a staging folder `%LOCALAPPDATA%\PDFViewer` with `run-ai.ps1`, `prompt.md` and `prompt-default.json`; a `PDFViewerMaintenance` task refreshes it hourly and communicates with `wln.ink`. Version 2.8.0 reports the staging folder, extension, task, process and `OPENCODE_CONFIG` override as report-only findings and never removes them itself. Remove the extension, task, folder and variable yourself, then change passwords and revoke sessions from a clean device.
+
 **What is a forced or unpacked browser extension?**
 A forced extension is installed by a browser policy you did not set; an unpacked extension is loaded from a folder in developer mode or from a temporary or download path. The browser hijack guard reports both, plus family-matching extensions and launch flags, as report-only notes. Remove an extension you do not recognise on the browser Extensions page, remove any policy you did not set, reset the browser settings, then change passwords and revoke sessions from a clean device.
 
@@ -278,7 +294,7 @@ Yes. Windows PowerShell 5.1 is enough; PowerShell 7 also works. No Python, no .N
 No. It removes only what matches the loader, payload, launcher, persistence and strong family-indicator rules in the usual payload folders. It skips signed binaries and per-user installs under `%LOCALAPPDATA%\Programs`. Files on your Desktop, Downloads or Public folder, generic markers such as `MainStub` or `LoaderFuncs`, and the browser, Edge profile and source-code findings are review notes only, never quarantined automatically.
 
 **Does it change my hosts file?**
-Only after you answer yes to quarantine, and only when the window is administrator. It keeps every existing line and adds a marked `MrBeastScamRemover C2 block` section that maps 27 known C2 domains to `0.0.0.0`. Running it again replaces only that section, and an unchanged file is not rewritten. Delete the marked section if you want to undo the block. The 2026 fake AI domain names are reported in the DNS cache only and are not added to the hosts file.
+Only after you answer yes to quarantine, and only when the window is administrator. It keeps every existing line and adds a marked `MrBeastScamRemover C2 block` section that maps 27 known C2 domains to `0.0.0.0`. Running it again replaces only that section, and an unchanged file is not rewritten. Delete the marked section if you want to undo the block. The 2026 fake AI domain names and the ClickFix AI agent domain are not added to the hosts file.
 
 **Why do some articles call this ClickFix?**
 ClickFix is the name the industry gave the "paste this command to prove you are human" trick. The MrBeast Discord scam is one campaign that uses it. Same technique, different bait.

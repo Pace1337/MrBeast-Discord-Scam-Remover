@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented here. Maintained by [Pace1337](https://github.com/Pace1337).
 
+## 2.8.0 - 2026-12-19
+
+- AI agent abuse guard (report-only): the scan now checks for artifacts from the December 2026 ClickFix campaign that abuses AI coding agents such as OpenCode as a task runner (Microsoft Security Blog, 2026-12-08).
+- Fake PDF Viewer staging folders: `%LOCALAPPDATA%\PDFViewer`, `%LOCALAPPDATA%\PDFViewerExt` and the same names under `%TEMP%` are checked for `run-ai.ps1`, `prompt.md` and `prompt-default.json`. Runner files present is High; the folder alone is a Medium review note (`AIAGENT-STAGING`).
+- Fake PDF Viewer browser extension: Chromium profile extension folders with the known campaign ID `kklpcoclpjjfiboodbmcpogicnanoopp`, any installed extension manifest referencing `wln.ink`, and the known-ID `Local Extension Settings` storage folder are High report-only findings (`AIAGENT-EXTENSION`).
+- Hourly persistence: the `PDFViewerMaintenance` scheduled task, or any task whose action references `wln.ink`, `run-ai.ps1`, `prompt-default.json` or `PDFViewer`, is a High report-only finding (`AIAGENT-TASK`).
+- Running processes whose command line or path references `wln.ink`, `run-ai.ps1`, `prompt-default.json` or the PDFViewer folders are High report-only findings (`AIAGENT-PROCESS`).
+- OpenCode configuration: an `OPENCODE_CONFIG` override pointing at the campaign files, and OpenCode config files under the user profile, AppData, ProgramData or custom paths that reference `wln.ink` or the task runner, are High; a PDFViewer-only mention is Medium (`AIAGENT-CONFIG`).
+- ClickFix scoring now recognises `wln.ink` and the `run-ai.ps1` / `prompt-default.json` runner in clipboard, Run dialog and PowerShell history lures.
+- Every AI agent guard finding is report-only: nothing is quarantined, edited or uninstalled. `wln.ink` is not added to the hosts block or firewall rules; those stay at 27 domains and five addresses.
+- The post-quarantine verification pass now re-runs 21 checks (added AI agent abuse guard), and 11 new Pester tests cover the new guard and its limits.
+
 ## 2.7.0 - 2026-12-18
 
 - Browser hijack guard (report-only): the scan now checks browser extension policies, installed extensions, running browsers and Start Menu or taskbar shortcuts for hijacks from the 2026 fake-giveaway family.

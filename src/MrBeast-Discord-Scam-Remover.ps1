@@ -13,13 +13,13 @@ After a quarantine it runs the removal checks again and records whether
 anything is still there. It also checks browser extensions, policies and
 launch flags for hijacks.
 
-Version 2.7.0. MIT. Built by Pace1337.
+Version 2.8.0. MIT. Built by Pace1337.
 #>
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference    = 'SilentlyContinue'
 
-$script:Version = '2.7.0'
+$script:Version = '2.8.0'
 $script:RunId   = Get-Date -Format 'yyyyMMdd-HHmmss'
 
 $script:QuarantineRoot = Join-Path $env:USERPROFILE 'MrBeastScam_Quarantine'
@@ -58,6 +58,7 @@ $script:VerificationChecks = @(
     'Test-PayloadFiles',
     'Test-DiscordClient',
     'Test-EditorExtensions',
+    'Test-AiAgentAbuse',
     'Test-FamilySignatures',
     'Test-JavaSideload',
     'Test-MaliciousProcesses',
@@ -195,6 +196,15 @@ $script:BrowserExtensionNeedles = @(
 )
 $script:BrowserExtensionNeedlesLower = @($script:BrowserExtensionNeedles | ForEach-Object { $_.ToLowerInvariant() })
 $script:BrowserExecutables = @('msedge.exe', 'chrome.exe', 'brave.exe', 'vivaldi.exe', 'chromium.exe', 'firefox.exe', 'opera.exe')
+
+# 2026 ClickFix campaign that abuses AI coding agents (Microsoft, 2026-12-08).
+# The fake "PDF Viewer" browser extension and the OpenCode task runner are
+# report-only. wln.ink stays out of the KnownC2Domains hosts block on purpose.
+$script:AiAgentStagingNames = @('PDFViewer', 'PDFViewerExt')
+$script:AiAgentExtensionId  = 'kklpcoclpjjfiboodbmcpogicnanoopp'
+$script:AiAgentTaskName     = 'PDFViewerMaintenance'
+$script:AiAgentRunnerNames  = @('run-ai.ps1', 'prompt.md', 'prompt-default.json')
+$script:AiAgentDomain       = 'wln.ink'
 
 $script:FamilyNeedles      = @($script:KnownC2Domains) + @($script:FamilyMarkers)
 $script:FamilyNeedlesLower = @($script:FamilyNeedles | ForEach-Object { $_.ToLowerInvariant() })
@@ -689,6 +699,16 @@ function Get-ClickFixVerdict {
     if ($c -match '(cf_verify|verify_pkg)\.zip') {
         $score += 4
         $signals.Add('references a fake verification package')
+    }
+
+    if ($c -match 'wln\.ink') {
+        $score += 6
+        $signals.Add('references the 2026 ClickFix AI agent domain')
+    }
+
+    if ($c -match '(run-ai\.ps1|prompt-default\.json)') {
+        $score += 4
+        $signals.Add('references the 2026 ClickFix AI agent task runner')
     }
 
     if ($c -match '-enc(odedcommand)?\b') {
@@ -2242,6 +2262,261 @@ function Test-EditorExtensions {
 
     Stop-Check
 }
+
+#region AI agent abuse guard
+
+function Get-AiAgentProcessField {
+    param([object]$Process, [string[]]$Names)
+
+    if (-not $Process) { return '' }
+    foreach ($name in $Names) {
+        try {
+            $value = $Process.$name
+            if ($null -ne $value -and [string]$value) { return [string]$value }
+        } catch { }
+    }
+    return ''
+}
+
+function Test-AiAgentAbuse {
+    param(
+        [string]$LocalAppData = $env:LOCALAPPDATA,
+        [string]$AppData = $env:APPDATA,
+        [string]$UserProfile = $env:USERPROFILE,
+        [string]$TempDir = $env:TEMP,
+        [string]$ProgramDataDir = $env:ProgramData,
+        [object[]]$Tasks = $null,
+        [object[]]$Processes = $null,
+        [string]$OpenCodeConfig = $null,
+        [string[]]$ConfigPaths = $null
+    )
+
+    Start-Check 'AI agent abuse guard'
+
+    # The fake "PDF Viewer" staging folders from the December 2026 ClickFix
+    # campaign: extension source plus the AI task runner files.
+    $staging = @()
+    if ($LocalAppData) {
+        foreach ($name in $script:AiAgentStagingNames) { $staging += (Join-Path $LocalAppData $name) }
+    }
+    if ($TempDir) {
+        foreach ($name in $script:AiAgentStagingNames) { $staging += (Join-Path $TempDir $name) }
+    }
+
+    foreach ($folder in $staging) {
+        if (-not $folder -or -not (Test-Path -LiteralPath $folder -PathType Container)) { continue }
+        if (Test-QuietPath $folder) { continue }
+
+        $files = @()
+        try { $files = @(Get-ChildItem -LiteralPath $folder -File -Recurse -Depth 2 -Force -ErrorAction SilentlyContinue) } catch { $files = @() }
+
+        $runners = @($files | Where-Object { $script:AiAgentRunnerNames -contains $_.Name.ToLowerInvariant() })
+        $severity = 'Medium'
+        $evidence = 'folder present; no campaign runner files seen'
+        if ($runners.Count -gt 0) {
+            $severity = 'High'
+            $evidence = 'runner files: ' + ((@($runners | Select-Object -First 4) | ForEach-Object { $_.Name }) -join ', ')
+        }
+
+        Add-Finding -Rule 'AIAGENT-STAGING' -Severity $severity -Category 'AI agent' `
+            -Title 'Fake PDF Viewer staging folder from the 2026 ClickFix campaign' -Target $folder `
+            -Detail 'Microsoft reported this folder as part of the December 2026 ClickFix campaign that uses an AI coding agent as a task runner. Report-only: do not run run-ai.ps1; remove the folder yourself, then remove the fake extension and scheduled task.' `
+            -Evidence $evidence
+    }
+
+    # Installed fake extension: known ID or a manifest that calls wln.ink.
+    if ($LocalAppData) {
+        $browsers = @(
+            @{ Name = 'Edge';     Path = (Join-Path $LocalAppData 'Microsoft\Edge\User Data') },
+            @{ Name = 'Chrome';   Path = (Join-Path $LocalAppData 'Google\Chrome\User Data') },
+            @{ Name = 'Brave';    Path = (Join-Path $LocalAppData 'BraveSoftware\Brave-Browser\User Data') },
+            @{ Name = 'Chromium'; Path = (Join-Path $LocalAppData 'Chromium\User Data') },
+            @{ Name = 'Vivaldi';  Path = (Join-Path $LocalAppData 'Vivaldi\User Data') }
+        )
+
+        foreach ($browser in $browsers) {
+            if (-not (Test-Path -LiteralPath $browser.Path)) { continue }
+
+            $profiles = @()
+            try { $profiles = @(Get-ChildItem -LiteralPath $browser.Path -Directory -Force -ErrorAction SilentlyContinue) } catch { $profiles = @() }
+
+            foreach ($profile in $profiles) {
+                if (Test-QuietPath $profile.FullName) { continue }
+
+                $extRoot = Join-Path $profile.FullName 'Extensions'
+                if (Test-Path -LiteralPath $extRoot) {
+                    $folders = @()
+                    try { $folders = @(Get-ChildItem -LiteralPath $extRoot -Directory -Force -ErrorAction SilentlyContinue) } catch { $folders = @() }
+
+                    foreach ($extension in $folders) {
+                        $hit = ''
+                        if ($extension.Name -ieq $script:AiAgentExtensionId) {
+                            $hit = 'known campaign extension ID ' + $script:AiAgentExtensionId
+                        } else {
+                            $manifests = @()
+                            try { $manifests = @(Get-ChildItem -LiteralPath $extension.FullName -Filter 'manifest.json' -File -Recurse -Depth 2 -ErrorAction SilentlyContinue) } catch { $manifests = @() }
+                            foreach ($manifest in $manifests) {
+                                $text = Get-TextEdges -Path $manifest.FullName -Bytes 65536
+                                if ($text -and $text.ToLowerInvariant().Contains($script:AiAgentDomain)) {
+                                    $hit = 'extension manifest references ' + $script:AiAgentDomain
+                                    break
+                                }
+                            }
+                        }
+
+                        if ($hit) {
+                            Add-Finding -Rule 'AIAGENT-EXTENSION' -Severity High -Category 'AI agent' `
+                                -Title 'Fake PDF Viewer browser extension from the 2026 ClickFix campaign' -Target $extension.FullName `
+                                -Detail ('{0} ({1} profile). Report-only: remove the extension on the Extensions page, check the policy keys, reset browser settings, then change passwords and revoke sessions.' -f $browser.Name, $profile.Name) `
+                                -Evidence $hit
+                        }
+                    }
+                }
+
+                $settings = Join-Path $profile.FullName ('Local Extension Settings\' + $script:AiAgentExtensionId)
+                if (Test-Path -LiteralPath $settings) {
+                    Add-Finding -Rule 'AIAGENT-EXTENSION' -Severity High -Category 'AI agent' `
+                        -Title 'Browser storage for the fake PDF Viewer extension' -Target $settings `
+                        -Detail ('{0} ({1} profile). Report-only: the campaign extension kept browser storage here; remove the extension on the Extensions page and change passwords from a clean device.' -f $browser.Name, $profile.Name) `
+                        -Evidence ('known campaign extension ID ' + $script:AiAgentExtensionId)
+                }
+            }
+        }
+    }
+
+    # Hourly persistence task: PDFViewerMaintenance.
+    if ($null -eq $Tasks) {
+        $Tasks = @()
+        try { $Tasks = @(Get-ScheduledTask -ErrorAction Stop) } catch { $Tasks = @() }
+    }
+
+    foreach ($task in @($Tasks)) {
+        if (-not $task) { continue }
+        $taskName = ''
+        $taskPath = ''
+        try { $taskName = [string]$task.TaskName; $taskPath = [string]$task.TaskPath } catch { }
+
+        $actions = @()
+        try { $actions = @($task.Actions) } catch { $actions = @() }
+
+        $commands = @()
+        foreach ($action in $actions) {
+            if (-not $action) { continue }
+            $line = ('{0} {1}' -f $action.Execute, $action.Arguments).Trim()
+            if ($line) { $commands += $line }
+        }
+        $joined = $commands -join ' ; '
+
+        $hit = ''
+        if ($taskName -ieq $script:AiAgentTaskName) {
+            $hit = 'known campaign task name ' + $script:AiAgentTaskName
+        } elseif ($joined -match '(?i)(wln\.ink|run-ai\.ps1|prompt-default\.json|pdfviewer)') {
+            $hit = 'task action references the campaign files'
+        }
+        if (-not $hit) { continue }
+
+        $shown = 'no action command'
+        if ($joined) { $shown = Format-ShortPath $joined }
+        $fullName = ('{0}{1}' -f $taskPath, $taskName)
+
+        Add-Finding -Rule 'AIAGENT-TASK' -Severity High -Category Task `
+            -Title 'Scheduled task from the 2026 ClickFix AI agent campaign' -Target $fullName `
+            -Detail ('{0}  [{1}]. Report-only: the hourly task refreshes the fake PDF Viewer extension and task runner. Review it in Task Scheduler and remove it yourself if it is not yours.' -f $shown, $hit) `
+            -Evidence $hit
+    }
+
+    # Running OpenCode or script host with the campaign runner on the command line.
+    if ($null -eq $Processes) {
+        $Processes = @()
+        try { $Processes = @(Get-CimInstance Win32_Process -ErrorAction Stop) } catch { $Processes = @() }
+    }
+
+    foreach ($process in @($Processes)) {
+        if (-not $process) { continue }
+        $name = Get-AiAgentProcessField $process @('Name', 'ProcessName')
+        $processId = Get-AiAgentProcessField $process @('ProcessId', 'Id')
+        $path = Get-AiAgentProcessField $process @('ExecutablePath', 'Path')
+        $commandLine = Get-AiAgentProcessField $process @('CommandLine')
+        $text = ($commandLine + ' ' + $path)
+
+        $hit = ''
+        if ($text -match '(?i)wln\.ink') {
+            $hit = 'command line or path references ' + $script:AiAgentDomain
+        } elseif ($text -match '(?i)(run-ai\.ps1|prompt-default\.json)') {
+            $hit = 'command line or path references the campaign task runner'
+        } elseif ($path -match '(?i)\\PDFViewer(Ext)?\\') {
+            $hit = 'running from the fake PDF Viewer folder'
+        }
+        if (-not $hit) { continue }
+
+        if (-not $name) { $name = 'process' }
+        if (-not $processId) { $processId = '?' }
+        $previewText = $commandLine
+        if (-not $previewText) { $previewText = $path }
+        $shown = ''
+        if ($previewText) { $shown = Get-CommandPreview $previewText 120 }
+
+        Add-Finding -Rule 'AIAGENT-PROCESS' -Severity High -Category Process `
+            -Title 'Process running the 2026 ClickFix AI agent campaign' -Target ('{0} (PID {1})' -f $name, $processId) `
+            -Detail ('{0}. Report-only: stop the process from Task Manager, then remove the fake extension, the staging folder and the PDFViewerMaintenance task.' -f $shown) `
+            -Evidence $hit
+    }
+
+    # OPENCODE_CONFIG override and regular OpenCode config files.
+    if (-not $PSBoundParameters.ContainsKey('OpenCodeConfig')) {
+        $OpenCodeConfig = [string]$env:OPENCODE_CONFIG
+    }
+    if ($OpenCodeConfig -and ($OpenCodeConfig -match '(?i)(wln\.ink|run-ai\.ps1|prompt-default\.json|pdfviewer)')) {
+        Add-Finding -Rule 'AIAGENT-CONFIG' -Severity High -Category 'AI agent' `
+            -Title 'OpenCode config override points at the ClickFix AI agent campaign' -Target 'OPENCODE_CONFIG environment variable' `
+            -Detail ('{0}. Report-only: remove the variable in System Properties and delete the config it references.' -f (Format-ShortPath $OpenCodeConfig)) `
+            -Evidence (Get-CommandPreview $OpenCodeConfig 120)
+    }
+
+    if ($null -eq $ConfigPaths) {
+        $ConfigPaths = @()
+        if ($UserProfile) {
+            $ConfigPaths += (Join-Path $UserProfile '.config\opencode\opencode.json')
+            $ConfigPaths += (Join-Path $UserProfile '.config\opencode\opencode.jsonc')
+        }
+        if ($AppData) {
+            $ConfigPaths += (Join-Path $AppData 'opencode\opencode.json')
+            $ConfigPaths += (Join-Path $AppData 'opencode\opencode.jsonc')
+        }
+        if ($ProgramDataDir) {
+            $ConfigPaths += (Join-Path $ProgramDataDir 'opencode\opencode.json')
+            $ConfigPaths += (Join-Path $ProgramDataDir 'opencode\opencode.jsonc')
+        }
+    }
+
+    foreach ($configPath in @($ConfigPaths)) {
+        if (-not $configPath -or -not (Test-Path -LiteralPath $configPath -PathType Leaf)) { continue }
+        if (Test-QuietPath $configPath) { continue }
+        $text = Get-TextEdges -Path $configPath -Bytes 131072
+        if (-not $text) { continue }
+        $lower = $text.ToLowerInvariant()
+
+        $severity = ''
+        $evidence = ''
+        if ($lower.Contains($script:AiAgentDomain)) {
+            $severity = 'High'; $evidence = 'references ' + $script:AiAgentDomain
+        } elseif ($lower.Contains('run-ai.ps1') -or $lower.Contains('prompt-default.json')) {
+            $severity = 'High'; $evidence = 'references the campaign task runner'
+        } elseif ($lower.Contains('pdfviewer')) {
+            $severity = 'Medium'; $evidence = 'references PDFViewer'
+        }
+        if (-not $severity) { continue }
+
+        Add-Finding -Rule 'AIAGENT-CONFIG' -Severity $severity -Category 'AI agent' `
+            -Title 'OpenCode config references the 2026 ClickFix AI agent campaign' -Target $configPath `
+            -Detail 'Report-only: review the model provider and plugin settings, then remove the rogue entry and change passwords from a clean device.' `
+            -Evidence $evidence
+    }
+
+    Stop-Check
+}
+
+#endregion
 
 #region browser hijack guard
 
@@ -4575,6 +4850,7 @@ function Invoke-Main {
     Test-PayloadFiles
     Test-DiscordClient
     Test-EditorExtensions
+    Test-AiAgentAbuse
     Test-FamilySignatures
     Test-JavaSideload
     Test-MaliciousProcesses

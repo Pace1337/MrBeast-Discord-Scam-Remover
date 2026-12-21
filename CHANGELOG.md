@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented here. Maintained by [Pace1337](https://github.com/Pace1337).
 
+## 2.9.0 - 2026-12-21
+
+- TerminalFix guard (report-only): the scan now checks for artifacts from the December 2026 TerminalFix ClickFix variant that tells victims to paste a fake Cloudflare verification script into Windows Terminal (Huntress, 2026-12-15). The chain runs `wt.exe -> WindowsTerminal.exe -> powershell.exe` and can leave the payload in PSReadLine history.
+- Staging and persistence: hidden backup-vendor-themed folders under `ProgramData` (`ArcserveUDP`, `VeritasAltaRecoveryVault`, `CommvaultCompleteBackup`, `AzureRecoveryServices`) that are hidden or contain `bin.exe`; a hidden three-digit folder in the profile root with `bin.exe`; `C:\Users\Public\python\client.py`; Run values pointing at those paths; scheduled tasks whose action runs from them; and processes running from those paths are High report-only findings (`TERMINALFIX-STAGING`, `TERMINALFIX-PYTHON`, `TERMINALFIX-RUN`, `TERMINALFIX-TASK`).
+- Running processes with a live ClickFix-style command line are also reported as High report-only findings (`TERMINALFIX-PROCESS`). Nothing in this guard is quarantined, stopped, deleted or edited.
+- ClickFix scoring now recognises `&('i'+'e'+'x')`-style obfuscated Invoke-Expression, custom request headers (`-Headers`, `X-WUA`), JSON-escaped `http:\/\/` URLs, headless `conhost --headless ... powershell`, fake Cloudflare terminal banners, the TerminalFix domains `cloudredirect.online`, `forest-pet.com` and `qurl.sh`, `get_verify?i=`, `debug_info?i=`, `&runned=`, and a download combined with `attrib +h +s` and a `CurrentVersion\Run` value. A plain `irm ... | iex` install one-liner is still ignored.
+- PowerShell history is now also scanned in 12-line windows for multi-line TerminalFix pastes with strong markers, reported as Low traces and left in place.
+- New report-only script-block check (`PSSCRIPTBLOCK`): single-part interactive blocks in the PowerShell Operational log (event ID 4104, last 30 days, up to 1,500 newest events) are checked for ClickFix-style commands. File-backed blocks and the engine marker are skipped; the log is left untouched.
+- The result summary now distinguishes removable High findings from report-only High findings, so a machine with only report-only High items is not told to quarantine them.
+- The TerminalFix domains and staging names are not added to the hosts block or firewall rules; those stay at 27 domains and five addresses. The post-quarantine verification pass still re-runs 21 removal checks, and 11 new Pester tests cover the new guard, paste forensics and limits.
+
 ## 2.8.0 - 2026-12-19
 
 - AI agent abuse guard (report-only): the scan now checks for artifacts from the December 2026 ClickFix campaign that abuses AI coding agents such as OpenCode as a task runner (Microsoft Security Blog, 2026-12-08).

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MrBeast Discord Scam Remover — MrBeast Malware &amp; Hack Removal for Windows</title>
-<meta name="description" content="Finds and removes the MrBeast Discord scam malware on Windows: the fake giveaway loader, the AdobeARM implant, the Startup persistence, a modified Discord client and wider family indicators. Also clears ClickFix clipboard lures, checks fake AI coding editor extensions and fake Java runtime DLLs, reports hijacked browser extensions, policies and launch flags, and reports the 2026 ClickFix AI agent campaign artifacts without removing them. Quarantine first, block the known C2 domains, verify the cleanup, no command-line switches.">
+<meta name="description" content="Finds and removes the MrBeast Discord scam malware on Windows: the fake giveaway loader, the AdobeARM implant, the Startup persistence, a modified Discord client and wider family indicators. Also clears ClickFix clipboard lures, checks fake AI coding editor extensions and fake Java runtime DLLs, reports hijacked browser extensions, policies and launch flags, and reports the 2026 ClickFix AI agent campaign and TerminalFix staging, persistence and paste traces without removing them. Quarantine first, block the known C2 domains, verify the cleanup, no command-line switches.">
 <meta name="robots" content="index, follow">
 <meta name="author" content="Pace1337">
 <meta name="google-site-verification" content="0MFXaJdMx6Dq0XVj2AwihKd5j5_cU7tNOkybjR92uck">
@@ -40,20 +40,22 @@
     the loader, the 5.9 MB payload disguised as Adobe ARM, and the Startup
     shortcut that keeps it alive. It shows you where they are, moves them to
     a quarantine folder you can read, re-checks the removal rules, and only
-    then asks whether to delete the folder. Version 2.8.0 adds a report-only
-    AI agent abuse guard for the 2026 ClickFix campaign's fake PDF Viewer
-    extension, <code>PDFViewerMaintenance</code> task, <code>run-ai.ps1</code>
-    runner and <code>OPENCODE_CONFIG</code> override, and leaves them in place.
-    It clears a ClickFix lure sitting on your clipboard and also checks fake AI
-    coding extensions, fake Java runtime DLLs, browser extensions, extension
-    policies and launch flags without changing browser files.
+    then asks whether to delete the folder. Version 2.9.0 adds a report-only
+    TerminalFix guard for the December 2026 ClickFix variant that targets
+    Windows Terminal: hidden backup-vendor staging folders, a hidden
+    three-digit profile folder with <code>bin.exe</code>, a Public Python
+    client, matching Run values, tasks and processes, plus PowerShell history
+    and script-block paste traces. It leaves every finding in place. It clears
+    a ClickFix lure sitting on your clipboard and also checks fake AI coding
+    extensions, fake Java runtime DLLs, browser extensions, extension policies
+    and launch flags without changing browser files.
   </p>
 
   <div class="actions">
     <a class="btn btn-primary" href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/releases/latest">Download for Windows</a>
     <a class="btn btn-ghost" href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover">Read the source</a>
   </div>
-  <p class="meta">By <a href="https://github.com/Pace1337">Pace1337</a> · Last updated <time datetime="2026-12-19">December 19, 2026</time> · Free · no installer · no account · no network connection · no switches</p>
+  <p class="meta">By <a href="https://github.com/Pace1337">Pace1337</a> · Last updated <time datetime="2026-12-21">December 21, 2026</time> · Free · no installer · no account · no network connection · no switches</p>
 
   <section>
     <h2>Am I infected?</h2>
@@ -62,6 +64,7 @@
       <li>Does <code>%APPDATA%\Adobe\ARM\AdobeARM.exe</code> exist? Real Adobe ARM lives in <code>Program Files</code>.</li>
       <li>Does your Startup folder contain <code>AdobeARM.lnk</code>? Press Win+R, type <code>shell:startup</code>.</li>
       <li>Are your Run keys empty? That proves nothing. This family does not use them.</li>
+      <li>Were you told to paste a script into Windows Terminal for a Cloudflare check? TerminalFix uses that lure; check for a hidden three-digit folder with <code>bin.exe</code> and a Run value such as <code>snowflake</code>.</li>
     </ul>
   </section>
 
@@ -79,6 +82,7 @@
       <div class="card"><span class="num">09</span><h3>Fake Java sideload</h3><p>A rogue <code>jli.dll</code> in a <code>%TEMP%</code> update-style folder next to a signed <code>javaw.exe</code>. The DLL can be quarantined; a Java launcher running from that folder is reported.</p></div>
       <div class="card"><span class="num">10</span><h3>Browser hijack guard</h3><p>Report-only checks for forced extension policies, unpacked or temporary add-ons, family-matching extensions and browser launch flags. Browser profiles, policies and shortcuts are left alone.</p></div>
       <div class="card"><span class="num">11</span><h3>AI agent abuse guard</h3><p>Report-only checks for the 2026 ClickFix campaign's fake PDF Viewer extension (<code>kklpcoclpjjfiboodbmcpogicnanoopp</code>), <code>PDFViewerMaintenance</code> task, <code>run-ai.ps1</code> staging folders, processes and <code>OPENCODE_CONFIG</code> overrides. Nothing is removed or changed.</p></div>
+      <div class="card"><span class="num">12</span><h3>TerminalFix guard</h3><p>Report-only checks for the December 2026 TerminalFix variant: hidden backup-vendor staging folders, a hidden three-digit profile folder with <code>bin.exe</code>, <code>C:\Users\Public\python\client.py</code>, matching Run values, tasks, processes and live ClickFix command lines. Nothing is removed or stopped.</p></div>
     </div>
   </section>
 
@@ -158,6 +162,23 @@
       history and the last 5,000 lines of PowerShell history
       (<code>ConsoleHost_history.txt</code>) are reported as Low traces and
       left in place.
+    </p>
+    <p>
+      Version 2.9.0 also scores obfuscated
+      <code>&amp;('i'+'e'+'x')</code> Invoke-Expression calls, custom request
+      headers, JSON-escaped <code>http:\/\/</code> URLs, headless
+      <code>conhost --headless ... powershell</code>, fake Cloudflare terminal
+      banners, the TerminalFix domains <code>cloudredirect.online</code> and
+      <code>forest-pet.com</code> (plus <code>qurl.sh</code> with another
+      signal), <code>get_verify?i=</code>, <code>debug_info?i=</code>,
+      <code>&amp;runned=</code>, and a download with
+      <code>attrib +h +s</code> and a <code>CurrentVersion\Run</code> value.
+      PowerShell history is also scanned in 12-line windows for multi-line
+      TerminalFix pastes, and single-part interactive blocks in the PowerShell
+      Operational script-block log (event ID 4104, last 30 days, up to 1,500
+      newest events) are reported as Low <code>PSSCRIPTBLOCK</code> traces.
+      File-backed blocks and the engine marker are skipped, and the history
+      and log are left untouched.
     </p>
     <h3>Fake AI editor extensions</h3>
     <p>
@@ -263,9 +284,34 @@
   </section>
 
   <section>
+    <h2>TerminalFix and ClickFix paste forensics</h2>
+    <p>
+      Version 2.9.0 adds a report-only guard for the December 2026 TerminalFix
+      ClickFix variant (Huntress, 2026-12-15). The fake Cloudflare page tells
+      you to paste a verification script into Windows Terminal instead of the
+      Run dialog; the chain runs <code>wt.exe</code> -&gt;
+      <code>WindowsTerminal.exe</code> -&gt; <code>powershell.exe</code>, and
+      the full payload can remain in PowerShell history. Nothing in this
+      section is removed, stopped, edited or blocked, and the three TerminalFix
+      domains are not added to the hosts block or firewall rules.
+    </p>
+    <ul>
+      <li><strong>Staging and persistence.</strong> Hidden backup-vendor-themed folders under <code>ProgramData</code> (<code>ArcserveUDP</code>, <code>VeritasAltaRecoveryVault</code>, <code>CommvaultCompleteBackup</code>, <code>AzureRecoveryServices</code>) that are hidden or contain <code>bin.exe</code>; a hidden three-digit folder in the profile root containing <code>bin.exe</code>; and a <code>client.py</code> client under <code>C:\Users\Public\python</code> are High report-only findings.</li>
+      <li><strong>Run values, tasks and processes.</strong> Run values pointing at those staging paths (including <code>snowflake</code>), scheduled tasks whose action runs from them (including the hourly <code>ArcserveUDP</code> task), and processes running from those paths are High report-only findings. A running process with a live ClickFix-style command line is also High and report-only.</li>
+      <li><strong>Paste forensics.</strong> PowerShell history is checked in 12-line windows for multi-line TerminalFix pastes. Single-part interactive blocks in the PowerShell Operational script-block log (event ID 4104, last 30 days, up to 1,500 newest events) are checked for ClickFix-style commands. File-backed script blocks and the tool's own marker are skipped. These traces are Low findings and the history and log are left in place.</li>
+    </ul>
+    <p>
+      If you find these items, stop the matching process in Task Manager, remove
+      the Run value in Registry Editor, delete the task in Task Scheduler and
+      delete the staging folders, then change passwords and revoke sessions from
+      a clean device. The tool leaves every one of those items in place.
+    </p>
+  </section>
+
+  <section>
     <h2>How it works</h2>
     <pre>  +--------------------------------------------------------------------+
-  |  MrBeast Discord Scam Remover 2.8.0                                |
+  |  MrBeast Discord Scam Remover 2.9.0                                |
   |  MrBeast scam malware and AdobeARM implant: find and remove        |
   +--------------------------------------------------------------------+
 
@@ -347,12 +393,16 @@
       <p>They are part of the December 2026 ClickFix campaign that abuses AI coding agents such as OpenCode as a task runner. The page drops a fake "PDF Viewer" extension (ID <code>kklpcoclpjjfiboodbmcpogicnanoopp</code>) into the browser and a staging folder <code>%LOCALAPPDATA%\PDFViewer</code> with <code>run-ai.ps1</code>, <code>prompt.md</code> and <code>prompt-default.json</code>; a <code>PDFViewerMaintenance</code> task refreshes it hourly and communicates with <code>wln.ink</code>. Version 2.8.0 reports the staging folder, extension, task, process and <code>OPENCODE_CONFIG</code> override as report-only findings and never removes them itself. Remove the extension, task, folder and variable yourself, then change passwords and revoke sessions from a clean device.</p>
     </details>
     <details>
+      <summary>What is TerminalFix and the fake Cloudflare terminal check?</summary>
+      <p>TerminalFix is a December 2026 ClickFix variant that tells you to paste a fake Cloudflare verification script into Windows Terminal instead of the Run dialog. The pasted script hides a three-digit folder with <code>bin.exe</code>, adds a Run value, registers an hourly backup-vendor scheduled task and stages a Python client in <code>C:\Users\Public\python</code>. Version 2.9.0 reports those artifacts, PowerShell history and script-block traces and live ClickFix command lines as report-only findings and never removes them. If you pasted the command, remove the listed items yourself, then change passwords and revoke sessions from a clean device.</p>
+    </details>
+    <details>
       <summary>Does the tool remove hijacked browser extensions?</summary>
       <p>No. The browser hijack guard reports forced extension policies, unpacked or temporary add-ons, family-matching extensions and browser launch flags, and leaves browser profiles, policies and shortcuts alone. If you did not set the extension or policy, remove it on the browser Extensions page, remove the matching policy, then reset browser settings and revoke sessions from a clean device.</p>
     </details>
     <details>
       <summary>Does it change my hosts file?</summary>
-      <p>Only after you answer yes to quarantine, and only when the window is administrator. It keeps every existing line and adds a marked <code>MrBeastScamRemover C2 block</code> section that maps 27 known C2 domains to <code>0.0.0.0</code>. Running the tool again replaces only that section, and an unchanged file is not rewritten. Delete the marked section to undo the block. The 2026 fake AI domain names and the ClickFix AI agent domain are not added to the hosts file.</p>
+      <p>Only after you answer yes to quarantine, and only when the window is administrator. It keeps every existing line and adds a marked <code>MrBeastScamRemover C2 block</code> section that maps 27 known C2 domains to <code>0.0.0.0</code>. Running the tool again replaces only that section, and an unchanged file is not rewritten. Delete the marked section to undo the block. The 2026 fake AI domain names, the ClickFix AI agent domain and the TerminalFix domains are not added to the hosts file.</p>
     </details>
     <details>
       <summary>Is this tool safe?</summary>
@@ -395,9 +445,9 @@
       "name": "MrBeast Discord Scam Remover",
       "operatingSystem": "Windows 10, Windows 11",
       "applicationCategory": "SecurityApplication",
-      "softwareVersion": "2.8.0",
-      "description": "Finds and removes the MrBeast Discord scam malware, the fake AdobeARM implant and its Startup persistence on Windows, checks the Discord client for token-stealer modifications, clears ClickFix clipboard lures, reports fake AI coding editor extensions and fake Java runtime DLLs, reviews browser extension policies, unpacked add-ons, family-matching browser extensions and launch flags without changing browser files, reports the 2026 ClickFix AI agent campaign artifacts (fake PDF Viewer extension, PDFViewerMaintenance task, run-ai.ps1 staging folders, processes and OPENCODE_CONFIG overrides) without removing them, reports wider family indicators, recent browser or Discord credential-store writes and source-code infection, blocks the known C2 addresses and domains on quarantine, and never uses command-line switches.",
-      "dateModified": "2026-12-19",
+      "softwareVersion": "2.9.0",
+      "description": "Finds and removes the MrBeast Discord scam malware, the fake AdobeARM implant and its Startup persistence on Windows, checks the Discord client for token-stealer modifications, clears ClickFix clipboard lures, reports fake AI coding editor extensions and fake Java runtime DLLs, reviews browser extension policies, unpacked add-ons, family-matching browser extensions and launch flags without changing browser files, reports the 2026 ClickFix AI agent campaign artifacts (fake PDF Viewer extension, PDFViewerMaintenance task, run-ai.ps1 staging folders, processes and OPENCODE_CONFIG overrides) without removing them, reports TerminalFix staging folders, hidden profile folders, Public Python client, matching Run values, tasks, processes and PowerShell history or script-block paste traces without removing them, reports wider family indicators, recent browser or Discord credential-store writes and source-code infection, blocks the known C2 addresses and domains on quarantine, and never uses command-line switches.",
+      "dateModified": "2026-12-21",
       "url": "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/",
       "downloadUrl": "https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/releases/latest",
       "codeRepository": "https://github.com/Pace1337/MrBeast-Discord-Scam-Remover",
@@ -460,13 +510,18 @@
         },
         {
           "@type": "Question",
+          "name": "What is TerminalFix and the fake Cloudflare terminal check?",
+          "acceptedAnswer": { "@type": "Answer", "text": "TerminalFix is a December 2026 ClickFix variant that tells you to paste a fake Cloudflare verification script into Windows Terminal instead of the Run dialog. The pasted script hides a three-digit folder with bin.exe, adds a Run value, registers an hourly backup-vendor scheduled task and stages a Python client in C:\\Users\\Public\\python. Version 2.9.0 reports those artifacts, PowerShell history and script-block traces and live ClickFix command lines as report-only findings and never removes them. If you pasted the command, remove the listed items yourself, then change passwords and revoke sessions from a clean device." }
+        },
+        {
+          "@type": "Question",
           "name": "Does the tool remove hijacked browser extensions?",
           "acceptedAnswer": { "@type": "Answer", "text": "No. The browser hijack guard reports forced extension policies, unpacked or temporary add-ons, family-matching extensions and browser launch flags, and leaves browser profiles, policies and shortcuts alone. If you did not set the extension or policy, remove it on the browser Extensions page, remove the matching policy, then reset browser settings and revoke sessions from a clean device." }
         },
         {
           "@type": "Question",
           "name": "Does it change my hosts file?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Only after you answer yes to quarantine, and only when the window is administrator. It keeps every existing line and adds a marked MrBeastScamRemover C2 block section that maps 27 known C2 domains to 0.0.0.0. Running the tool again replaces only that section, and an unchanged file is not rewritten. Delete the marked section to undo the block. The 2026 fake AI domain names and the ClickFix AI agent domain are not added to the hosts file." }
+          "acceptedAnswer": { "@type": "Answer", "text": "Only after you answer yes to quarantine, and only when the window is administrator. It keeps every existing line and adds a marked MrBeastScamRemover C2 block section that maps 27 known C2 domains to 0.0.0.0. Running the tool again replaces only that section, and an unchanged file is not rewritten. Delete the marked section to undo the block. The 2026 fake AI domain names, the ClickFix AI agent domain and the TerminalFix domains are not added to the hosts file." }
         },
         {
           "@type": "Question",

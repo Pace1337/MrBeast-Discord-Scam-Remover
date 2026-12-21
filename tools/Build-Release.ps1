@@ -5,7 +5,7 @@
 #
 # CI passes the version from the tag. Locally, the default is fine.
 param(
-    [string]$Version = '2.8.0'
+    [string]$Version = '2.9.0'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -28,7 +28,7 @@ Copy-Item -LiteralPath (Join-Path $root 'src\MrBeast-Discord-Scam-Remover.ps1') 
 Copy-Item -LiteralPath (Join-Path $root 'docs\MRBEAST-DISCORD-SCAM-REMOVAL.md') -Destination (Join-Path $stage 'MRBEAST-DISCORD-SCAM-REMOVAL.md')
 
 $readme = @'
-MrBeast Discord Scam Remover 2.8.0
+MrBeast Discord Scam Remover 2.9.0
 by Pace1337
 
 Double-click MrBeast-Discord-Scam-Remover.cmd.
@@ -46,24 +46,35 @@ offer to put the files back. Restore checks each file against the manifest hash.
 A cleared clipboard copy stays in the folder and is never put back.
 
 It also reads the Discord client files, checks for ClickFix lures on the
-clipboard and in PowerShell history, fake AI coding editor extensions, fake
-Java runtime DLLs in temp staging folders, browser extension policies,
-installed browser extensions, running browsers and shortcuts for hijacks, and
-the 2026 ClickFix AI agent campaign: fake PDF Viewer staging folders, the
-kklpcoclpjjfiboodbmcpogicnanoopp browser extension, the PDFViewerMaintenance
-task, run-ai.ps1 processes, OPENCODE_CONFIG overrides and OpenCode config
-files that reference wln.ink. A clipboard lure is saved in the quarantine
-folder and then cleared. Browser hijack guard and AI agent guard findings are
+clipboard and in PowerShell history, checks the PowerShell script-block log
+for interactive ClickFix-style commands, checks fake AI coding editor
+extensions, fake Java runtime DLLs in temp staging folders, browser extension
+policies, installed browser extensions, running browsers and shortcuts for
+hijacks, and the 2026 ClickFix AI agent campaign: fake PDF Viewer staging
+folders, the kklpcoclpjjfiboodbmcpogicnanoopp browser extension, the
+PDFViewerMaintenance task, run-ai.ps1 processes, OPENCODE_CONFIG overrides
+and OpenCode config files that reference wln.ink. A clipboard lure is saved
+in the quarantine folder and then cleared.
+
+Version 2.9.0 adds a report-only TerminalFix guard for the December 2026
+ClickFix variant that targets Windows Terminal: hidden backup-vendor staging
+folders under ProgramData, a hidden three-digit profile folder with bin.exe,
+C:\Users\Public\python\client.py, matching Run values, scheduled tasks and
+processes, and live ClickFix-style command lines. PowerShell history is also
+checked for multi-line TerminalFix pastes. TerminalFix findings, script-block
+traces, browser hijack guard findings and AI agent guard findings are
 report-only: forced extension policies, unpacked or temporary add-ons,
 family-matching extensions, extension load or remote-debugging launch flags,
 the fake PDF Viewer extension, the PDFViewerMaintenance task, run-ai.ps1
-processes and OpenCode config are never removed, edited or reset. It also
-checks wider family indicators, known scam processes, Edge profile DLLs,
-recent browser or Discord credential writes, and infected Windows SDK or
-project source. Editor extension, history, Edge profile, browser guard, AI
-agent guard, credential-store and source findings are for review and are
-never quarantined automatically. An unsigned or known fake jli.dll in a temp
-staging folder can be quarantined with your confirmation.
+processes, OpenCode config, TerminalFix staging folders, Run values, tasks
+and processes are never removed, stopped, edited or reset. The TerminalFix
+domains are not added to the hosts block or firewall. It also checks wider
+family indicators, known scam processes, Edge profile DLLs, recent browser
+or Discord credential writes, and infected Windows SDK or project source.
+Editor extension, history, script-block, Edge profile, browser guard, AI
+agent guard, TerminalFix guard, credential-store and source findings are for
+review and are never quarantined automatically. An unsigned or known fake
+jli.dll in a temp staging folder can be quarantined with your confirmation.
 
 There are no switches to remember.
 

@@ -142,6 +142,30 @@
     "environment_variable": "OPENCODE_CONFIG",
     "detection": "report-only; nothing is quarantined, removed, stopped or edited"
   },
+  "related_2026_terminalfix": {
+    "name": "TerminalFix ClickFix variant (Windows Terminal paste, backup-vendor staging and Python client)",
+    "description": "Report-only indicators from the December 2026 TerminalFix intrusion, in which a fake Cloudflare page tells the victim to paste a PowerShell script into Windows Terminal. Detection is report-only; these domains and names are not added to the 27-domain hosts block or the firewall rules.",
+    "source": "Huntress, 2026-12-15: Verified, Part 1: A TerminalFix Lure to Hands-on-Keyboard Intrusion",
+    "domains": ["cloudredirect.online", "forest-pet.com", "qurl.sh"],
+    "markers": ["I am not a robot - Cloudflare ID:", "Starting Cloudflare verification", "get_verify?i=", "debug_info?i=", "&runned="],
+    "process_chain": ["wt.exe", "WindowsTerminal.exe", "powershell.exe"],
+    "staging_folders": [
+      "C:\\ProgramData\\ArcserveUDP",
+      "C:\\ProgramData\\VeritasAltaRecoveryVault",
+      "C:\\ProgramData\\CommvaultCompleteBackup",
+      "C:\\ProgramData\\AzureRecoveryServices"
+    ],
+    "profile_folder_pattern": "%USERPROFILE%\\<three digits>\\bin.exe (hidden folder)",
+    "python_client": "C:\\Users\\Public\\python\\client.py",
+    "run_value_name": "snowflake",
+    "scheduled_task": "ArcserveUDP",
+    "python_command_example": "pythonw.exe client.py --server forest-pet.com --port 443 --uuid <uuid> --debug",
+    "hashes": [
+      { "file": "bin.exe", "sha256": "2e9bc1f375a9ef303c034cb02b3c0365c8099c363c5369c1e5604afa3f74735e", "role": "signed commercial binary copied to staging folders; report-only" }
+    ],
+    "paste_traces": ["PSReadLine ConsoleHost_history.txt (multi-line windows)", "PowerShell Operational log event ID 4104 (single-part interactive blocks)"],
+    "detection": "report-only; nothing is quarantined, removed, stopped or edited"
+  },
   "references": [
     "docs/MRBEAST-DISCORD-SCAM-ANALYSIS.md",
     "docs/MRBEAST-DISCORD-SCAM-VARIANTS.md"

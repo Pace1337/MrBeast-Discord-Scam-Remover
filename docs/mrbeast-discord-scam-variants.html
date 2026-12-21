@@ -45,7 +45,7 @@
     <a class="btn btn-primary" href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/releases/latest">Download the remover</a>
     <a class="btn btn-ghost" href="remove-mrbeast-discord-scam.html">Step-by-step removal guide</a>
   </div>
-  <p class="meta">By <a href="https://github.com/Pace1337">Pace1337</a> · Published <time datetime="2026-12-14">December 14, 2026</time> · Updated <time datetime="2026-12-19">December 19, 2026</time> · Detection notes</p>
+  <p class="meta">By <a href="https://github.com/Pace1337">Pace1337</a> · Published <time datetime="2026-12-14">December 14, 2026</time> · Updated <time datetime="2026-12-21">December 21, 2026</time> · Detection notes</p>
 
   <section>
     <h2>What changes between variants</h2>
@@ -182,6 +182,27 @@
   </section>
 
   <section>
+    <h2>TerminalFix guard and paste forensics</h2>
+    <p>
+      Version 2.9.0 checks the December 2026 TerminalFix ClickFix variant
+      (Huntress, 2026-12-15). The fake Cloudflare page tells you to paste a
+      verification script into Windows Terminal; the chain runs
+      <code>wt.exe</code> -&gt; <code>WindowsTerminal.exe</code> -&gt;
+      <code>powershell.exe</code>, and the full payload can remain in
+      PowerShell history. Everything in this section is report-only: the tool
+      never deletes a folder, removes a Run value or task, stops a process,
+      edits history or clears an event log. The three TerminalFix domains are
+      not added to the hosts block or firewall rules.
+    </p>
+    <ul>
+      <li><strong>Staging folders.</strong> Hidden backup-vendor-themed folders under <code>ProgramData</code> (<code>ArcserveUDP</code>, <code>VeritasAltaRecoveryVault</code>, <code>CommvaultCompleteBackup</code>, <code>AzureRecoveryServices</code>) that are hidden or contain <code>bin.exe</code>, a hidden three-digit folder in the profile root containing <code>bin.exe</code>, and <code>C:\Users\Public\python\client.py</code> are High report-only findings (<code>TERMINALFIX-STAGING</code>, <code>TERMINALFIX-PYTHON</code>).</li>
+      <li><strong>Persistence and processes.</strong> Run values pointing at those paths (including <code>snowflake</code>), scheduled tasks whose action runs from them (including the hourly <code>ArcserveUDP</code> task), and processes running from those paths are High report-only findings (<code>TERMINALFIX-RUN</code>, <code>TERMINALFIX-TASK</code>, <code>TERMINALFIX-PROCESS</code>). A running process with a live ClickFix-style command line is also High and report-only.</li>
+      <li><strong>Expanded ClickFix scoring.</strong> The lure verdict now recognises <code>&amp;('i'+'e'+'x')</code>-style obfuscated Invoke-Expression, custom request headers, JSON-escaped <code>http:\/\/</code> URLs, headless <code>conhost --headless ... powershell</code>, fake Cloudflare terminal banners, <code>cloudredirect.online</code>, <code>forest-pet.com</code>, <code>qurl.sh</code>, <code>get_verify?i=</code>, <code>debug_info?i=</code>, <code>&amp;runned=</code>, and a download with <code>attrib +h +s</code> and a <code>CurrentVersion\Run</code> value. A plain <code>irm ... | iex</code> install one-liner stays below the threshold.</li>
+      <li><strong>Paste forensics.</strong> PowerShell history is scanned in 12-line windows for multi-line TerminalFix pastes. Single-part interactive blocks in the PowerShell Operational script-block log (event ID 4104, last 30 days, up to 1,500 newest events) are checked for the same lures. File-backed blocks and the engine marker are skipped, and the traces are Low findings left in place (<code>PSHISTORY</code>, <code>PSSCRIPTBLOCK</code>).</li>
+    </ul>
+  </section>
+
+  <section>
     <h2>The obfuscation heuristic</h2>
     <p>
       The reference loader stores the real script as pairs of English words.
@@ -211,12 +232,13 @@
       <li><strong>Data theft.</strong> The tool can tell you what ran. It cannot tell you what was sent.</li>
       <li><strong>New C2 infrastructure.</strong> The hosts-file block and firewall rules cover the known addresses and domains only, and the hosts block is written only in an elevated window when you confirm quarantine.</li>
       <li><strong>Automatic repair of other software.</strong> Edge profile DLLs, browser and Discord credential-store writes, editor extensions and SDK or project source infections are reported for review. The tool never edits the browser, Discord client, editor extensions, SDK or project files.</li>
-      <li><strong>An ordinary install one-liner.</strong> A plain <code>irm ... | iex</code> command without hidden or encoded PowerShell, a remote script host or the browser-cache trick is not treated as a ClickFix lure. PowerShell history is checked only in the last 5,000 lines.</li>
+      <li><strong>An ordinary install one-liner.</strong> A plain <code>irm ... | iex</code> command without hidden or encoded PowerShell, a remote script host or the browser-cache trick is not treated as a ClickFix lure. PowerShell history is checked only in the last 5,000 lines, with multi-line windows only for strong TerminalFix markers. Script-block traces are missed when logging is disabled or the block is split across multiple 4104 events.</li>
       <li><strong>A repacked editor extension.</strong> New brand names, new endpoint strings or markers outside the first and last 256 KB of <code>extension.js</code> are not matched. Brand folder matches are name-based, and the check is report-only.</li>
       <li><strong>A sideload outside the staging pattern.</strong> A fake Java folder whose name does not match the update-style pattern, or a rogue DLL with another filename, is not quarantined. A digitally signed DLL is a review note, not an automatic removal.</li>
       <li><strong>A fake AI domain that left the DNS cache.</strong> Those domains are reported from the DNS cache only and are never added to the hosts block or firewall rules.</li>
       <li><strong>A clean repacked browser extension.</strong> Family matching uses names, manifest metadata and the first and last 128 KB of up to 40 JavaScript files per installed extension. New brands, new endpoints or markers outside those edges are not matched. The policy check covers the listed browser keys and Firefox <code>policies.json</code>, not every Chromium fork, and an official store-installed extension is only a review note unless it matches the family. Browser findings are never removed or repaired automatically.</li>
       <li><strong>A renamed AI agent campaign.</strong> The AI agent abuse guard matches known folder names (<code>PDFViewer</code>, <code>PDFViewerExt</code>), runner filenames, the <code>kklpcoclpjjfiboodbmcpogicnanoopp</code> extension ID, a manifest that references <code>wln.ink</code>, the <code>PDFViewerMaintenance</code> task name, process command lines and <code>OPENCODE_CONFIG</code> values or config markers. A new folder name, extension ID without <code>wln.ink</code> in its manifest, task name or domain is missed. Nothing is removed, and a single staging folder or PDFViewer config mention is only a Medium review note.</li>
+      <li><strong>A renamed TerminalFix campaign.</strong> The TerminalFix guard matches the four known backup-vendor staging folder names, hidden three-digit profile folders with <code>bin.exe</code>, <code>Public\python\client.py</code>, Run values and task actions pointing at those paths, and processes from those paths or with ClickFix-style command lines. A renamed staging folder, a moved client with no matching path or domain, or a different Run value that points elsewhere is missed. Nothing is removed or stopped for this guard.</li>
     </ul>
   </section>
 
@@ -273,9 +295,9 @@
     {
       "@type": "Article",
       "headline": "MrBeast Discord scam variants and what the remover detects",
-      "description": "What changes between MrBeast Discord scam variants, how the remover scores loaders, payloads, metadata and Startup persistence, plus ClickFix clipboard lures, fake AI editor extensions, fake Java runtime sideloads, the report-only browser hijack guard, the 2026 ClickFix AI agent abuse guard and what it does not detect.",
+      "description": "What changes between MrBeast Discord scam variants, how the remover scores loaders, payloads, metadata and Startup persistence, plus ClickFix clipboard lures, fake AI editor extensions, fake Java runtime sideloads, the report-only browser hijack guard, the 2026 ClickFix AI agent abuse guard, the TerminalFix guard and paste forensics, and what it does not detect.",
       "datePublished": "2026-12-14",
-      "dateModified": "2026-12-19",
+      "dateModified": "2026-12-21",
       "inLanguage": "en",
       "mainEntityOfPage": "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/mrbeast-discord-scam-variants.html",
       "author": { "@type": "Person", "name": "Pace1337", "url": "https://github.com/Pace1337" },

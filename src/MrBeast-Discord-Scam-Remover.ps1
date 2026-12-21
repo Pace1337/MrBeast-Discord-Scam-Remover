@@ -11,15 +11,16 @@ that folder for good. The folder gets report.html and report.json alongside
 the manifest, and restore checks each file hash before putting it back.
 After a quarantine it runs the removal checks again and records whether
 anything is still there. It also checks browser extensions, policies and
-launch flags for hijacks.
+launch flags for hijacks, and looks for ClickFix and TerminalFix paste
+traces in PowerShell history and script-block logs.
 
-Version 2.8.0. MIT. Built by Pace1337.
+Version 2.9.0. MIT. Built by Pace1337.
 #>
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference    = 'SilentlyContinue'
 
-$script:Version = '2.8.0'
+$script:Version = '2.9.0'
 $script:RunId   = Get-Date -Format 'yyyyMMdd-HHmmss'
 
 $script:QuarantineRoot = Join-Path $env:USERPROFILE 'MrBeastScam_Quarantine'
@@ -205,6 +206,21 @@ $script:AiAgentExtensionId  = 'kklpcoclpjjfiboodbmcpogicnanoopp'
 $script:AiAgentTaskName     = 'PDFViewerMaintenance'
 $script:AiAgentRunnerNames  = @('run-ai.ps1', 'prompt.md', 'prompt-default.json')
 $script:AiAgentDomain       = 'wln.ink'
+
+# 2026 TerminalFix lure and intrusion artifacts (Huntress, 2026-12-15).
+# These names are report-only and stay out of the KnownC2Domains hosts block
+# on purpose.
+$script:TerminalFixStagingNames = @(
+    'ArcserveUDP',
+    'VeritasAltaRecoveryVault',
+    'CommvaultCompleteBackup',
+    'AzureRecoveryServices'
+)
+$script:TerminalFixDomains = @(
+    'cloudredirect.online',
+    'forest-pet.com',
+    'qurl.sh'
+)
 
 $script:FamilyNeedles      = @($script:KnownC2Domains) + @($script:FamilyMarkers)
 $script:FamilyNeedlesLower = @($script:FamilyNeedles | ForEach-Object { $_.ToLowerInvariant() })
@@ -653,10 +669,18 @@ function Get-ClickFixVerdict {
     }
 
     $c = $Text.ToLowerInvariant()
-    $isPowerShell = ($c -match '(^|[\s\\"''])(powershell|pwsh)(\.exe)?\b')
-    $hasUrl       = ($c -match 'https?://')
-    $downloads    = ($c -match '\b(irm|iwr|invoke-restmethod|invoke-webrequest|downloadstring|downloadfile|net\.webclient|webclient)\b')
-    $runsInline   = ($c -match '(\|\s*(iex|invoke-expression|powershell|pwsh|cmd|sh|bash)\b|\biex\s*\(|\binvoke-expression\b|&\s*\(?\s*(irm|iwr|invoke-restmethod|invoke-webrequest|downloadstring|downloadfile)\b)')
+
+    # Look through the common one-line obfuscation tricks too: backticks,
+    # string concatenation such as &('i'+'e'+'x') and JSON-escaped slashes.
+    $n = $c -replace '`', ''
+    $n = $n -replace '\\/', '/'
+    $n = $n -replace '[+''"]', ''
+
+    $isPowerShell = ($n -match '(^|[\s\\])(powershell|pwsh)(\.exe)?\b')
+    $hasUrl       = ($n -match 'https?://')
+    $downloads    = ($n -match '\b(irm|iwr|invoke-restmethod|invoke-webrequest|downloadstring|downloadfile|net\.webclient|webclient)\b')
+    $runsInline   = ($n -match '(\|\s*(iex|invoke-expression|powershell|pwsh|cmd|sh|bash)\b|\|\s*&\s*\(?\s*(iex|invoke-expression)\b|\biex\s*\(|\binvoke-expression\b|&\s*\(?\s*(irm|iwr|invoke-restmethod|invoke-webrequest|downloadstring|downloadfile)\b)')
+    $obfIex       = (($n -match '&\s*\(?\s*iex\b') -and ($c -notmatch '\biex\b'))
 
     # A bare download-and-run cradle is common in legitimate install docs, so
     # it is only one signal. Hidden or encoded PowerShell, remote mshta or
@@ -666,57 +690,98 @@ function Get-ClickFixVerdict {
         $signals.Add('downloads and runs code in one line')
     }
 
-    if ($downloads -and $hasUrl -and ($c -match '(start-process\b|-outfile\s+[^;|&]*\.(exe|msi|dll|bat|cmd|ps1)\b)')) {
+    if ($obfIex) {
+        $score += 2
+        $signals.Add('obfuscated Invoke-Expression invocation')
+    }
+
+    if ($downloads -and $runsInline -and $hasUrl -and ($n -match '-headers\b|x-wua')) {
+        $score += 2
+        $signals.Add('downloads and runs code with custom request headers')
+    }
+
+    if ($downloads -and $hasUrl -and ($n -match '(start-process\b|-outfile\s+[^;|&]*\.(exe|msi|dll|bat|cmd|ps1)\b)')) {
         $score += 3
         $signals.Add('downloads a program or script to disk')
     }
 
-    if (($c -match 'for\s+/r\b') -and ($c -match '%~z[a-z]') -and ($c -match '\bcopy\b') -and ($c -match '\.(bat|cmd)\b')) {
+    if (($n -match 'for\s+/r\b') -and ($n -match '%~z[a-z]') -and ($n -match '\bcopy\b') -and ($n -match '\.(bat|cmd)\b')) {
         $score += 6
         $signals.Add('copies a browser-cache file into a batch script and runs it')
     }
 
-    if ($c -match '(^|[\s"''])(mshta)(\.exe)?\s+["'']?(https?://|javascript:|vbscript:)') {
+    if ($n -match '(^|[\s])(mshta)(\.exe)?\s+(https?://|javascript:|vbscript:)') {
         $score += 5
         $signals.Add('mshta opens remote or script content')
     }
 
-    if (($c -match '(^|[\s"''])(msiexec)(\.exe)?\s') -and $hasUrl) {
+    if (($n -match '(^|[\s])(msiexec)(\.exe)?\s') -and $hasUrl) {
         $score += 4
         $signals.Add('msiexec loads a remote package')
     }
 
-    if (($c -match '\bregsvr32\b') -and ($c -match '(/i:https?://|scrobj\.dll)')) {
+    if (($n -match '\bregsvr32\b') -and ($n -match '(/i:https?://|scrobj\.dll)')) {
         $score += 4
         $signals.Add('regsvr32 loads a remote scriptlet')
     }
 
-    if (($c -match '\brundll32\b') -and ($c -match '(javascript:|https?://)')) {
+    if (($n -match '\brundll32\b') -and ($n -match '(javascript:|https?://)')) {
         $score += 4
         $signals.Add('rundll32 loads remote or script content')
     }
 
-    if ($c -match '(cf_verify|verify_pkg)\.zip') {
+    if ($n -match '(cf_verify|verify_pkg)\.zip') {
         $score += 4
         $signals.Add('references a fake verification package')
     }
 
-    if ($c -match 'wln\.ink') {
+    if ($n -match 'wln\.ink') {
         $score += 6
         $signals.Add('references the 2026 ClickFix AI agent domain')
     }
 
-    if ($c -match '(run-ai\.ps1|prompt-default\.json)') {
+    if ($n -match '(run-ai\.ps1|prompt-default\.json)') {
         $score += 4
         $signals.Add('references the 2026 ClickFix AI agent task runner')
     }
 
-    if ($c -match '-enc(odedcommand)?\b') {
+    if ($n -match 'i am not a robot\s*-\s*cloudflare id|starting cloudflare verification') {
+        $score += 6
+        $signals.Add('fake Cloudflare terminal verification banner')
+    }
+
+    if ($n -match 'get_verify\?i=|debug_info\?i=|&runned=') {
+        $score += 5
+        $signals.Add('references the 2026 TerminalFix verification panel')
+    }
+
+    foreach ($domain in $script:TerminalFixDomains) {
+        if (-not $n.Contains($domain)) { continue }
+        if ($domain -eq 'qurl.sh') {
+            $score += 3
+            $signals.Add('references the 2026 TerminalFix hosting domain (qurl.sh)')
+        } else {
+            $score += 6
+            $signals.Add(('references the 2026 TerminalFix delivery domain ({0})' -f $domain))
+        }
+    }
+
+    if (($n -match 'conhost(\.exe)?\b') -and ($n -match '--headless') -and ($n -match '\b(powershell|pwsh)\b')) {
+        $score += 5
+        $signals.Add('starts a headless console that runs PowerShell')
+    }
+
+    if ($downloads -and $hasUrl -and ($c -match 'attrib\s+\+h\s+\+s') -and ($n -match 'currentversion\\run')) {
+        $score += 4
+        $signals.Add('downloads, hides a folder and adds a Run key')
+    }
+
+    if ($n -match '-enc(odedcommand)?\b') {
         $score += 4
         $signals.Add('encoded PowerShell command')
     }
 
-    if ($isPowerShell -and ($c -match '-w(indowstyle)?\s+h(idden)?\b')) {
+    if ($isPowerShell -and ($n -match '-w(indowstyle)?\s+h(idden)?\b')) {
         $score += 3
         $signals.Add('hidden PowerShell window')
     }
@@ -2518,6 +2583,232 @@ function Test-AiAgentAbuse {
 
 #endregion
 
+#region TerminalFix guard
+
+function Get-TerminalFixPathHit {
+    param([string]$Text)
+
+    if (-not $Text) { return '' }
+    $expanded = $Text
+    try { $expanded = [Environment]::ExpandEnvironmentVariables($Text) } catch { }
+    $lower = $expanded.ToLowerInvariant()
+
+    $staging = ($script:TerminalFixStagingNames | ForEach-Object { [regex]::Escape($_.ToLowerInvariant()) }) -join '|'
+    if ($lower -match ('\\programdata\\(?:' + $staging + ')\\')) {
+        return 'backup-vendor ProgramData folder from the 2026 TerminalFix report'
+    }
+    if ($lower -match '\\users\\public\\python\\') {
+        return 'Public Python staging folder from the 2026 TerminalFix report'
+    }
+    if ($lower -match '\\users\\[^\\\s"'']+\\\d{3}\\bin\.exe\b') {
+        return 'three-digit profile folder from the 2026 TerminalFix report'
+    }
+    if ($lower -match '\\users\\public\\\d{3}\\bin\.exe\b') {
+        return 'three-digit folder under Public from the 2026 TerminalFix report'
+    }
+    return ''
+}
+
+function Test-TerminalFix {
+    param(
+        [string]$ProgramDataDir = $env:ProgramData,
+        [string]$UserProfile = $env:USERPROFILE,
+        [string]$PublicDir = $env:PUBLIC,
+        [object[]]$Tasks = $null,
+        [object[]]$Processes = $null,
+        [object[]]$RunValues = $null
+    )
+
+    Start-Check 'TerminalFix staging and persistence'
+
+    # Backup-vendor-themed staging folders under ProgramData.
+    if ($ProgramDataDir -and (Test-Path -LiteralPath $ProgramDataDir -PathType Container)) {
+        foreach ($name in $script:TerminalFixStagingNames) {
+            $folder = Join-Path $ProgramDataDir $name
+            if (-not (Test-Path -LiteralPath $folder -PathType Container)) { continue }
+            if (Test-QuietPath $folder) { continue }
+
+            $hidden = $false
+            try {
+                $item = Get-Item -LiteralPath $folder -Force -ErrorAction Stop
+                $hidden = (($item.Attributes -band [IO.FileAttributes]::Hidden) -ne 0)
+            } catch { }
+
+            $bin = Join-Path $folder 'bin.exe'
+            $hasBin = Test-Path -LiteralPath $bin -PathType Leaf
+            if (-not ($hidden -or $hasBin)) { continue }
+
+            $evidence = New-Object System.Collections.Generic.List[string]
+            if ($hidden) { $evidence.Add('hidden folder') }
+            if ($hasBin) { $evidence.Add('contains bin.exe') }
+
+            Add-Finding -Rule 'TERMINALFIX-STAGING' -Severity High -Category 'TerminalFix' `
+                -Title 'Backup-vendor staging folder from the 2026 TerminalFix intrusion' -Target $folder `
+                -Detail 'Huntress reported hidden backup-vendor-themed folders under ProgramData in the December 2026 TerminalFix intrusion. Report-only: check the folder and any scheduled task or Run value pointing to bin.exe, then remove them yourself if they are not part of real backup software.' `
+                -Evidence ($evidence -join '; ')
+        }
+    }
+
+    # Hidden three-digit folder in the profile root holding bin.exe.
+    if ($UserProfile -and (Test-Path -LiteralPath $UserProfile -PathType Container)) {
+        $directories = @()
+        try { $directories = @(Get-ChildItem -LiteralPath $UserProfile -Directory -Force -ErrorAction Stop) } catch { $directories = @() }
+        foreach ($directory in $directories) {
+            if ($directory.Name -notmatch '^\d{3}$') { continue }
+            if (Test-QuietPath $directory.FullName) { continue }
+            $hidden = (($directory.Attributes -band [IO.FileAttributes]::Hidden) -ne 0)
+            if (-not $hidden) { continue }
+            $bin = Join-Path $directory.FullName 'bin.exe'
+            if (-not (Test-Path -LiteralPath $bin -PathType Leaf)) { continue }
+
+            Add-Finding -Rule 'TERMINALFIX-STAGING' -Severity High -Category 'TerminalFix' `
+                -Title 'Hidden three-digit folder with bin.exe from the 2026 TerminalFix intrusion' -Target $directory.FullName `
+                -Detail 'Huntress reported a hidden three-digit folder in the user profile root holding bin.exe in the December 2026 TerminalFix intrusion. Report-only: inspect the folder, any Run value pointing to bin.exe and any matching scheduled task before removing it yourself.' `
+                -Evidence 'hidden folder containing bin.exe'
+        }
+    }
+
+    # Staged Python C2 client under Public.
+    if ($PublicDir) {
+        $pythonDir = Join-Path $PublicDir 'python'
+        $client = Join-Path $pythonDir 'client.py'
+        if (Test-Path -LiteralPath $client -PathType Leaf) {
+            $files = @()
+            try { $files = @(Get-ChildItem -LiteralPath $pythonDir -File -Force -ErrorAction SilentlyContinue | Select-Object -First 6 -ExpandProperty Name) } catch { $files = @() }
+            $evidence = 'client.py present'
+            if ($files.Count -gt 0) { $evidence = 'files: ' + ($files -join ', ') }
+
+            Add-Finding -Rule 'TERMINALFIX-PYTHON' -Severity High -Category 'TerminalFix' `
+                -Title 'Python C2 staging folder from the 2026 TerminalFix intrusion' -Target $client `
+                -Detail 'Huntress reported a staged Python interpreter and client.py under C:\Users\Public\python in the December 2026 TerminalFix intrusion. Report-only: stop any pythonw.exe client.py --server process, then remove the folder yourself.' `
+                -Evidence $evidence
+        }
+    }
+
+    # Autorun values pointing at the staging paths.
+    if ($null -eq $RunValues) {
+        $RunValues = @()
+        $keys = @(
+            'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run',
+            'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce',
+            'HKLM:\Software\Microsoft\Windows\CurrentVersion\Run',
+            'HKLM:\Software\Microsoft\Windows\CurrentVersion\RunOnce',
+            'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run',
+            'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\RunOnce',
+            'HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer\Run',
+            'HKLM:\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer\Run'
+        )
+        foreach ($key in $keys) {
+            if (-not (Test-Path -LiteralPath $key)) { continue }
+            $item = $null
+            try { $item = Get-Item -LiteralPath $key -ErrorAction Stop } catch { continue }
+            foreach ($name in $item.GetValueNames()) {
+                $value = [string]$item.GetValue($name)
+                if (-not $value) { continue }
+                $RunValues += [pscustomobject]@{ Key = $key; Name = $name; Value = $value }
+            }
+        }
+    }
+
+    foreach ($entry in @($RunValues)) {
+        if (-not $entry) { continue }
+        $value = [string]$entry.Value
+        $hit = Get-TerminalFixPathHit -Text $value
+        if (-not $hit) { continue }
+
+        $keyName = [string]$entry.Key
+        $valueName = [string]$entry.Name
+        Add-Finding -Rule 'TERMINALFIX-RUN' -Severity High -Category 'TerminalFix' `
+            -Title 'Autorun value points at a 2026 TerminalFix staging path' -Target ('{0} :: {1}' -f (Format-ShortPath $keyName), $valueName) `
+            -Detail ('{0}. Report-only: check the value in Registry Editor and remove it yourself if it is not yours.' -f (Format-ShortPath $value)) `
+            -Evidence $hit
+    }
+
+    # Scheduled tasks whose action runs from one of those paths.
+    if ($null -eq $Tasks) {
+        $Tasks = @()
+        try { $Tasks = @(Get-ScheduledTask -ErrorAction Stop) } catch { $Tasks = @() }
+    }
+
+    foreach ($task in @($Tasks)) {
+        if (-not $task) { continue }
+        $taskName = ''
+        $taskPath = ''
+        try { $taskName = [string]$task.TaskName; $taskPath = [string]$task.TaskPath } catch { }
+        $actions = @()
+        try { $actions = @($task.Actions) } catch { $actions = @() }
+
+        foreach ($action in $actions) {
+            if (-not $action) { continue }
+            $line = ('{0} {1}' -f $action.Execute, $action.Arguments).Trim()
+            if (-not $line) { continue }
+            $hit = Get-TerminalFixPathHit -Text $line
+            if (-not $hit) { continue }
+
+            $fullName = ('{0}{1}' -f $taskPath, $taskName)
+            Add-Finding -Rule 'TERMINALFIX-TASK' -Severity High -Category 'TerminalFix' `
+                -Title 'Scheduled task runs from a 2026 TerminalFix staging path' -Target $fullName `
+                -Detail ('{0}. Report-only: review the task in Task Scheduler and remove it yourself if it is not yours.' -f (Format-ShortPath $line)) `
+                -Evidence $hit
+            break
+        }
+    }
+
+    # Running processes: staging paths, the Python client and live ClickFix command lines.
+    if ($null -eq $Processes) {
+        $Processes = @()
+        try { $Processes = @(Get-CimInstance Win32_Process -ErrorAction Stop) } catch { $Processes = @() }
+    }
+
+    foreach ($process in @($Processes)) {
+        if (-not $process) { continue }
+        $name = Get-AiAgentProcessField $process @('Name', 'ProcessName')
+        $processId = Get-AiAgentProcessField $process @('ProcessId', 'Id')
+        $path = Get-AiAgentProcessField $process @('ExecutablePath', 'Path')
+        $commandLine = Get-AiAgentProcessField $process @('CommandLine')
+        if ($processId -and ([string]$processId -eq [string]$PID)) { continue }
+        if (-not $name) { $name = 'process' }
+        if (-not $processId) { $processId = '?' }
+
+        $hit = ''
+        $detail = ''
+
+        $pathHit = ''
+        if ($path) { $pathHit = Get-TerminalFixPathHit -Text $path }
+        $lineHit = ''
+        if ($commandLine) { $lineHit = Get-TerminalFixPathHit -Text $commandLine }
+
+        $runningStaging = $false
+        if ($pathHit -and ($path -match '(?i)\\bin\.exe$')) { $runningStaging = $true }
+        if ($pathHit -and ($commandLine -match '(?i)\bclient\.py\b')) { $runningStaging = $true }
+        if ($lineHit) { $runningStaging = $true }
+
+        if ($runningStaging) {
+            $hit = $pathHit
+            if (-not $hit) { $hit = $lineHit }
+            $shown = $path
+            if ($commandLine) { $shown = $commandLine }
+            $detail = ('{0}. Report-only: stop the process from Task Manager, then remove the staging folder, Run value or scheduled task.' -f (Get-CommandPreview $shown 140))
+        } else {
+            $verdict = Get-ClickFixVerdict -Text $commandLine
+            if ($verdict.Match) {
+                $hit = 'ClickFix-style command line'
+                $why = (($verdict.Reasons | Select-Object -Unique) -join '; ')
+                $detail = ('{0} [{1}]. Report-only: stop the process from Task Manager, then run the tool again.' -f (Get-CommandPreview $commandLine 140), $why)
+            }
+        }
+
+        if (-not $hit) { continue }
+        Add-Finding -Rule 'TERMINALFIX-PROCESS' -Severity High -Category 'TerminalFix' `
+            -Title 'Process matches the 2026 TerminalFix or ClickFix intrusion' -Target ('{0} (PID {1})' -f $name, $processId) `
+            -Detail $detail -Evidence $hit
+    }
+
+    Stop-Check
+}
+
+#endregion
+
 #region browser hijack guard
 
 function Test-BrowserStoreUpdateUrl {
@@ -3465,6 +3756,7 @@ function Test-PowerShellHistory {
 
     $start = [Math]::Max(0, $lines.Count - 5000)
     $reported = 0
+    $reportedLines = @{}
     for ($index = $start; $index -lt $lines.Count; $index++) {
         if ($reported -ge 8) { break }
         $line = [string]$lines[$index]
@@ -3478,6 +3770,131 @@ function Test-PowerShellHistory {
             -Title 'ClickFix-style command in PowerShell history' `
             -Target ('{0} (line {1})' -f $Path, ($index + 1)) `
             -Detail ('{0} [{1}] - evidence only; the text is left in place' -f (Get-CommandPreview $line 120), $why)
+        $reportedLines[$index] = $true
+        $reported++
+    }
+
+    # A pasted TerminalFix command can span several lines, and PSReadLine
+    # stores multi-line entries across consecutive lines. Look at short
+    # windows for the strong TerminalFix markers, but do not double-report a
+    # line that already produced a single-line finding.
+    $strong = '(?is)(conhost(\.exe)?\b.*--headless|--headless.*\b(powershell|pwsh)\b|i am not a robot\s*-\s*cloudflare id|starting cloudflare verification|get_verify\?i=|debug_info\?i=|&runned=|cloudredirect\.online|forest-pet\.com|qurl\.sh)'
+    $window = 12
+    $index = $start
+    while ($index -lt $lines.Count -and $reported -lt 8) {
+        $end = [Math]::Min($lines.Count - 1, $index + $window - 1)
+        $nearReported = $false
+        $nearStart = [Math]::Max($start, $index - $window)
+        for ($check = $nearStart; $check -le $end; $check++) {
+            if ($reportedLines.ContainsKey($check)) { $nearReported = $true; break }
+        }
+        if ($nearReported) { $index++; continue }
+
+        $block = @($lines[$index..$end] | ForEach-Object { [string]$_ })
+        $joined = ($block -join "`n")
+        if ($joined.Length -lt 12 -or $joined -notmatch $strong) { $index++; continue }
+
+        $first = 0
+        for ($lineIndex = 0; $lineIndex -lt $block.Count; $lineIndex++) {
+            if ($block[$lineIndex] -match '(?i)(conhost|--headless|cloudflare|get_verify|debug_info|&runned|cloudredirect|forest-pet|qurl\.sh|attrib|currentversion\\run)') {
+                $first = $lineIndex
+                break
+            }
+        }
+        $paste = @($block[$first..($block.Count - 1)]) -join "`n"
+        $verdict = Get-ClickFixVerdict -Text $paste
+        if (-not $verdict.Match) { $index++; continue }
+
+        $why = (($verdict.Reasons | Select-Object -Unique) -join '; ')
+        Add-Finding -Rule 'PSHISTORY' -Severity Low -Category Trace `
+            -Title 'ClickFix-style command in PowerShell history' `
+            -Target ('{0} (line {1})' -f $Path, ($index + $first + 1)) `
+            -Detail ('multi-line paste: {0} [{1}] - evidence only; the text is left in place' -f (Get-CommandPreview $paste 120), $why)
+        $reported++
+        $index = $end + 1
+    }
+
+    Stop-Check
+}
+
+function Test-PowerShellScriptBlocks {
+    param(
+        [object[]]$Events = $null,
+        [int]$Days = 30,
+        [int]$MaxEvents = 1500
+    )
+
+    Start-Check 'PowerShell script-block log'
+
+    if ($null -eq $Events) {
+        $Events = @()
+        try {
+            $Events = @(Get-WinEvent -FilterHashtable @{
+                LogName   = 'Microsoft-Windows-PowerShell/Operational'
+                Id        = 4104
+                StartTime = (Get-Date).AddDays(-$Days)
+            } -MaxEvents $MaxEvents -ErrorAction Stop)
+        } catch {
+            $Events = @()
+        }
+    }
+
+    $reported = 0
+    foreach ($evt in @($Events)) {
+        if ($reported -ge 8) { break }
+        if (-not $evt) { continue }
+
+        $text = ''
+        $path = ''
+        $when = ''
+        $number = ''
+        $total = ''
+
+        try {
+            if ($evt.PSObject.Properties['ScriptBlockText'] -or $evt.PSObject.Properties['Path']) {
+                if ($evt.PSObject.Properties['ScriptBlockText']) { $text = [string]$evt.ScriptBlockText }
+                if ($evt.PSObject.Properties['Path']) { $path = [string]$evt.Path }
+                if ($evt.PSObject.Properties['TimeCreated']) { $when = [string]$evt.TimeCreated }
+                if ($evt.PSObject.Properties['MessageNumber']) { $number = [string]$evt.MessageNumber }
+                if ($evt.PSObject.Properties['MessageTotal']) { $total = [string]$evt.MessageTotal }
+            } else {
+                $xml = [xml]$evt.ToXml()
+                foreach ($node in @($xml.Event.EventData.Data)) {
+                    $name = [string]$node.Name
+                    $value = [string]$node.'#text'
+                    switch ($name) {
+                        'ScriptBlockText' { $text = $value }
+                        'Path'            { $path = $value }
+                        'MessageNumber'   { $number = $value }
+                        'MessageTotal'    { $total = $value }
+                    }
+                }
+                if ($evt.PSObject.Properties['TimeCreated']) {
+                    try { $when = $evt.TimeCreated.ToString('yyyy-MM-dd HH:mm:ss') } catch { $when = [string]$evt.TimeCreated }
+                }
+            }
+        } catch {
+            continue
+        }
+
+        if (-not $text) { continue }
+        if ($path) { continue }
+        if ($total -and $total -ne '1') { continue }
+        if ($number -and $number -ne '1') { continue }
+        if ($text.Contains('MrBeastScamRemover-Engine-Marker')) { continue }
+        if ($text.Length -lt 12) { continue }
+
+        $verdict = Get-ClickFixVerdict -Text $text
+        if (-not $verdict.Match) { continue }
+
+        $why = (($verdict.Reasons | Select-Object -Unique) -join '; ')
+        $target = 'PowerShell script-block log'
+        if ($when) { $target = 'PowerShell script-block log :: ' + $when }
+
+        Add-Finding -Rule 'PSSCRIPTBLOCK' -Severity Low -Category Trace `
+            -Title 'ClickFix-style command in PowerShell script-block log' `
+            -Target $target `
+            -Detail ('{0} [{1}] - evidence only; the log is left in place' -f (Get-CommandPreview $text 120), $why)
         $reported++
     }
 
@@ -4271,6 +4688,7 @@ function Write-Summary {
     $low    = @($script:Findings | Where-Object { $_.Severity -eq 'Low' }).Count
     $info   = @($script:Findings | Where-Object { $_.Severity -eq 'Info' }).Count
     $total  = $script:Findings.Count
+    $activeHigh = @($script:Findings | Where-Object { $_.Severity -eq 'High' -and $_.Removable }).Count
 
     Write-Section 'Result'
 
@@ -4286,7 +4704,14 @@ function Write-Summary {
     $otherMedium = $medium - $clipboard
 
     if ($high -gt 0) {
-        Write-Host '   The high findings are the infection. Quarantine them, then reboot.' -ForegroundColor Red
+        if ($activeHigh -gt 0) {
+            Write-Host '   The high findings are the infection. Quarantine them, then reboot.' -ForegroundColor Red
+            if ($high -gt $activeHigh) {
+                Write-Host ('   {0} more high finding(s) are report-only and need manual review.' -f ($high - $activeHigh)) -ForegroundColor Yellow
+            }
+        } else {
+            Write-Host '   The high findings are report-only and need manual review. Nothing here can be removed automatically.' -ForegroundColor Yellow
+        }
         if ($clipboard -gt 0) {
             Write-Host '   A ClickFix-style command is on the clipboard. Do not paste it. Agree to clear it below.' -ForegroundColor Yellow
         }
@@ -4851,6 +5276,7 @@ function Invoke-Main {
     Test-DiscordClient
     Test-EditorExtensions
     Test-AiAgentAbuse
+    Test-TerminalFix
     Test-FamilySignatures
     Test-JavaSideload
     Test-MaliciousProcesses
@@ -4866,6 +5292,7 @@ function Invoke-Main {
     Test-SourceInfection
     Test-RunMru
     Test-PowerShellHistory
+    Test-PowerShellScriptBlocks
     Test-ClipboardLure
     Test-ExecutionTraces
     Test-Network

@@ -4,7 +4,7 @@ The short version: check for the fake giveaway malware, quarantine it, read the 
 
 ## 1. Get the tool
 
-Download the latest `MrBeast-Discord-Scam-Remover-2.8.0.zip` from the Releases page and extract it. Inside the folder you get four files; two of them are the tool.
+Download the latest `MrBeast-Discord-Scam-Remover-2.9.0.zip` from the Releases page and extract it. Inside the folder you get four files; two of them are the tool.
 
 ## 2. Unblock it, if Windows asks
 
@@ -20,7 +20,7 @@ Double-click **`MrBeast-Discord-Scam-Remover.cmd`**. Accept the administrator pr
 
 The tool prints what it is checking. A line that ends with `clean` means nothing was found in that section. `1 finding` means something was found, and the details are printed underneath with the full path.
 
-Read the findings. `HIGH` is this family, a fake AI editor extension, a browser hijack-guard finding or an AI agent abuse-guard finding (all report-only) or a Discord client loader that looks like a token stealer. `MEDIUM` matches the profile, an unknown client change, a browser policy, unpacked or temporary add-on, launch flag, clipboard lure or AI agent review note: look at the path before agreeing. `LOW` and `INFO` are traces and context.
+Read the findings. `HIGH` is this family, a fake AI editor extension, a browser hijack-guard finding, an AI agent abuse-guard finding, a TerminalFix guard finding (all report-only) or a Discord client loader that looks like a token stealer. `MEDIUM` matches the profile, an unknown client change, a browser policy, unpacked or temporary add-on, launch flag, clipboard lure or AI agent review note: look at the path before agreeing. `LOW` and `INFO` are traces and context.
 
 The scan also reads the Discord client loader, `discord_desktop_core\index.js`, in Discord, Discord PTB, Canary and Development. A stock file is one line. A modified loader with token, webhook, network or code-evaluation indicators is reported as `HIGH`; known client mods such as BetterDiscord and Vencord are `INFO`, and an unknown change is `MEDIUM`. A `profapi.dll` inside a Discord `app-*` folder is `HIGH` too: that system DLL does not belong there. The tool never changes those files. If the finding is a stealer indicator, reinstall Discord from discord.com, then change the password and revoke sessions.
 
@@ -49,6 +49,15 @@ Version 2.8.0 adds a report-only AI agent abuse guard for the December 2026 Clic
 - **OpenCode configuration.** An `OPENCODE_CONFIG` override pointing at the campaign files, and OpenCode config files that reference `wln.ink` or the runner, are `HIGH`; a PDFViewer-only mention is `MEDIUM`.
 
 The guard never removes, uninstalls, stops or edits anything for these findings, and `wln.ink` is not added to the hosts block or firewall rules. Remove the extension, task, folder and variable yourself, then change passwords and revoke sessions from a clean device.
+
+Version 2.9.0 adds a report-only TerminalFix guard for the December 2026 ClickFix variant that tells you to paste a fake Cloudflare verification script into Windows Terminal instead of the Run dialog (Huntress, 2026-12-15). The chain runs `wt.exe -> WindowsTerminal.exe -> powershell.exe`, and the full payload can remain in PowerShell history.
+
+- **Staging folders.** Hidden backup-vendor-themed folders under `ProgramData` (`ArcserveUDP`, `VeritasAltaRecoveryVault`, `CommvaultCompleteBackup`, `AzureRecoveryServices`) that are hidden or contain `bin.exe`, a hidden three-digit folder in the profile root with `bin.exe`, and `C:\Users\Public\python\client.py` are `HIGH` report-only findings.
+- **Run values, tasks and processes.** Run values pointing at those paths (including `snowflake`), scheduled tasks whose action runs from them (including the hourly `ArcserveUDP` task), and processes running from those paths are `HIGH` report-only findings. A running process with a live ClickFix-style command line is also `HIGH` and report-only.
+- **Expanded ClickFix scoring.** The lure verdict now recognises `&('i'+'e'+'x')`-style obfuscated Invoke-Expression, custom request headers, JSON-escaped `http:\/\/` URLs, headless `conhost --headless ... powershell`, fake Cloudflare terminal banners, `cloudredirect.online`, `forest-pet.com`, `qurl.sh`, `get_verify?i=`, `debug_info?i=`, `&runned=`, and a download with `attrib +h +s` and a `CurrentVersion\Run` value. A plain `irm ... | iex` install one-liner is still ignored.
+- **Paste forensics.** PowerShell history is scanned in 12-line windows for multi-line TerminalFix pastes. Single-part interactive blocks in the PowerShell Operational script-block log (event ID 4104, last 30 days, up to 1,500 newest events) are checked for ClickFix-style commands. File-backed blocks and the engine marker are skipped. These traces are `LOW` findings and the history and log are left in place.
+
+The guard never removes, stops, edits or blocks anything for TerminalFix findings, and the three TerminalFix domains are not added to the hosts block or firewall rules. Stop the matching process in Task Manager, remove the Run value in Registry Editor, delete the task in Task Scheduler and delete the staging folders yourself, then change passwords and revoke sessions from a clean device.
 
 ## 4. Quarantine
 
@@ -86,7 +95,7 @@ If you delete it, there is no undo.
 Restart-Computer
 ```
 
-Then run the tool again. The high findings must be zero. If a file could not be moved because it was in use, the verification result says `STILL PRESENT`: reboot and run the tool again, and it will move the file on the second pass.
+Then run the tool again. The high findings must be zero. Report-only High findings (editor extension, browser guard, AI agent guard, TerminalFix guard) need manual removal first. If a file could not be moved because it was in use, the verification result says `STILL PRESENT`: reboot and run the tool again, and it will move the file on the second pass.
 
 ## 7. Change your passwords
 
@@ -104,9 +113,10 @@ Removing the file does not close the session the attacker already has. Revoking 
 - To undo a quarantine you kept, run the tool again and answer `y` to "Put those files back before scanning?" It checks each file against the manifest first and refuses anything that changed. A saved clipboard lure is kept in the folder and is never put back on the clipboard.
 - If the clipboard holds a ClickFix command, do not paste it. Answer yes when the tool asks to clear it: the copy is saved first, then the clipboard is emptied.
 - The scan itself never changes anything. You can close the window before answering the first question.
-- The fake AI domains from 2.6.0 and the ClickFix AI agent domain `wln.ink` are not added to the hosts-file block; it still lists the 27 known C2 domains and the firewall rules cover the five known C2 addresses.
+- The fake AI domains from 2.6.0, the ClickFix AI agent domain `wln.ink` and the TerminalFix domains are not added to the hosts-file block; it still lists the 27 known C2 domains and the firewall rules cover the five known C2 addresses.
 - Browser hijack-guard findings (forced extension policies, unpacked or temporary add-ons, family-matching extensions and launch flags) are report-only. The tool never removes extensions, edits profiles or policy keys, resets browser settings or changes shortcuts.
 - AI agent abuse-guard findings (fake PDF Viewer staging folders and extension, `PDFViewerMaintenance` task, `run-ai.ps1` processes and `OPENCODE_CONFIG` overrides) are report-only. The tool never deletes a folder, uninstalls an extension, removes a task or variable, stops a process or edits a config file.
+- TerminalFix guard findings (backup-vendor staging folders under `ProgramData`, a hidden three-digit profile folder with `bin.exe`, `C:\Users\Public\python\client.py`, matching Run values, tasks and processes) and the PowerShell history or script-block traces are report-only. The tool never deletes a folder, removes a Run value or task, stops a process, edits history or clears an event log.
 - The readable report is `report.html` inside the quarantine folder. It opens offline and runs no scripts. `report.json` carries the same data for scripts.
 - The firewall rules are named `MrBeastScamRemover - C2 block <ip>`. Remove them in Windows Firewall if you want. The hosts block sits between the lines `# MrBeastScamRemover C2 block start` and `# MrBeastScamRemover C2 block end`; delete those lines and the domain lines between them to undo it.
 - A modified Discord client is reported, not repaired. Reinstall Discord from discord.com to replace its files.

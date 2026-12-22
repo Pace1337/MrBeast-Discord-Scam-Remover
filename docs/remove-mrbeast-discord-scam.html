@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How to Remove the MrBeast Discord Scam Malware (Windows) | Pace1337</title>
-<meta name="description" content="Step-by-step removal of the MrBeast Discord scam malware on Windows. Check the fake AdobeARM folder, Startup shortcut and Discord client loader, clear a ClickFix clipboard lure, check fake AI editor extensions and fake jli.dll sideloads, review browser extension policies, add-ons and launch flags without changing browser files, review the 2026 ClickFix AI agent campaign artifacts (fake PDF Viewer extension, PDFViewerMaintenance task, run-ai.ps1 folders, OPENCODE_CONFIG) and the TerminalFix staging, persistence and paste traces without removing them, quarantine the loader, block the known C2 domains, verify the cleanup, then delete it.">
+<meta name="description" content="Step-by-step removal of the MrBeast Discord scam malware on Windows. Check the fake AdobeARM folder, Startup shortcut and Discord client loader, clear a ClickFix clipboard lure, check fake AI editor extensions and fake jli.dll sideloads, review browser extension policies, add-ons and launch flags without changing browser files, review the 2026 ClickFix AI agent campaign artifacts (fake PDF Viewer extension, PDFViewerMaintenance task, run-ai.ps1 folders, OPENCODE_CONFIG), the TerminalFix staging, persistence and paste traces, and the 2026 ClickFix DLL-sideload staging folders, known DLL hashes and matching Run values or tasks without removing them, quarantine the loader, block the known C2 domains, verify the cleanup, then delete it.">
 <meta name="robots" content="index, follow">
 <meta name="author" content="Pace1337">
 <link rel="canonical" href="https://pace1337.github.io/MrBeast-Discord-Scam-Remover/remove-mrbeast-discord-scam.html">
@@ -44,7 +44,7 @@
     <a class="btn btn-primary" href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/releases/latest">Download the remover</a>
     <a class="btn btn-ghost" href="adobearm-s836-removal.html">AdobeARM and S836.ps1 details</a>
   </div>
-  <p class="meta">By <a href="https://github.com/Pace1337">Pace1337</a> · Last updated <time datetime="2026-12-21">December 21, 2026</time> · No installer · no account · no switches · Windows PowerShell 5.1</p>
+  <p class="meta">By <a href="https://github.com/Pace1337">Pace1337</a> · Last updated <time datetime="2026-12-22">December 22, 2026</time> · No installer · no account · no switches · Windows PowerShell 5.1</p>
 
   <section>
     <h2>Three checks that take a minute</h2>
@@ -259,11 +259,35 @@
   </section>
 
   <section>
+    <h2>ClickFix DLL sideload staging guard</h2>
+    <p>
+      Version 2.10.0 adds a report-only guard for the 2026 ClickFix
+      DLL-sideloading chains (Huntress, 2026-11-10; Elastic Security Labs,
+      2026-08-28; Deception.Pro, 2026-12-15): a signed executable copied into
+      a user-writable folder next to a rogue DLL that it loads instead of the
+      real one. The tool never quarantines, stops, deletes or blocks anything
+      for this guard, and the staging names and hashes are not added to the
+      hosts block or firewall rules.
+    </p>
+    <ul>
+      <li><strong>Known hosts and hashes.</strong> <code>CertEnrollCtrl.exe</code> (original name <code>EnrollComServer.exe</code>) or <code>LockScreenContentServer.exe</code> in a user-writable staging folder, even without a DLL; a renamed signed third-party host such as <code>topoedit.exe</code> as <code>OptMatrix.exe</code>, <code>HearthstoneDeckTracker.exe</code> as <code>SignExplorer32.exe</code>, or <code>vb7to8.exe</code>; and the known malicious hashes of <code>dui70.dll</code> (<code>ed37c12fc4beea98722f6f308cec45e6440c3089e1a002c837bed147fbeb0c52</code>) and <code>tedutil.dll</code> (<code>041111392197f7d3b868b2cc03da05ef2900d419e5684aa49b7e24a173d77956</code>) are <code>HIGH</code> report-only findings (<code>SIDELOAD-STAGING</code>).</li>
+      <li><strong>Sideload pairs.</strong> A signed executable beside an unsigned DLL is <code>HIGH</code> when the DLL copies a Windows system DLL name or the executable was renamed and the folder has a random staging name: a 16-character hexadecimal folder under <code>ProgramData</code>, <code>DutekBot</code>, a 13-digit folder in <code>%TEMP%</code> or a random alphanumeric Temp folder. An ordinary-named folder, or an unsigned Windows-named DLL alone, is a <code>MEDIUM</code> review note (<code>SIDELOAD-REVIEW</code>). <code>Update.exe</code>, common bundled runtime DLLs, Electron/Chromium-style app bundles and folders with more than eight DLLs are skipped by the pair heuristic.</li>
+      <li><strong>Persistence.</strong> Run values and scheduled tasks named <code>CertEnrollCtrl_Y0db6oZq9</code> or <code>LockScreenContentServer_qQrRrJiHX</code>, or pointing at the known staging paths (<code>ProgramData</code> hex folders, <code>DutekBot</code>, 13-digit Temp folders, <code>%TEMP%\&lt;random&gt;\vb7to8.exe</code>), are <code>HIGH</code> report-only findings (<code>SIDELOAD-RUN</code>, <code>SIDELOAD-TASK</code>).</li>
+    </ul>
+    <p>
+      If a finding is not a program you installed, do not run anything from the
+      folder: inspect the path, delete the staging folder and remove the Run
+      value or task yourself, then change passwords and revoke sessions from a
+      clean device. The tool leaves every one of those items in place.
+    </p>
+  </section>
+
+  <section>
     <h2>Automatic removal, no command line</h2>
     <ol class="steps">
-      <li>Download <code>MrBeast-Discord-Scam-Remover-2.9.0.zip</code> from the Releases page and extract it. The archive opens as one folder.</li>
+      <li>Download <code>MrBeast-Discord-Scam-Remover-2.10.0.zip</code> from the Releases page and extract it. The archive opens as one folder.</li>
       <li>Double-click <code>MrBeast-Discord-Scam-Remover.cmd</code>. Let Windows ask for administrator rights. If you refuse, it still scans and skips the checks that need elevation.</li>
-      <li>Read the findings. <code>HIGH</code> is this family, a fake AI editor extension, a browser hijack-guard finding, an AI agent abuse-guard finding, a TerminalFix guard finding (all report-only) or a Discord client loader that looks like a token stealer. <code>MEDIUM</code> matches the profile, an unknown client change, a browser policy, unpacked or temporary add-on, launch flag, clipboard lure or AI agent review note, so check the path. <code>LOW</code> and <code>INFO</code> are traces and context.</li>
+      <li>Read the findings. <code>HIGH</code> is this family, a fake AI editor extension, a browser hijack-guard finding, an AI agent abuse-guard finding, a TerminalFix guard finding, a ClickFix DLL-sideload guard finding (all report-only) or a Discord client loader that looks like a token stealer. <code>MEDIUM</code> matches the profile, an unknown client change, a browser policy, unpacked or temporary add-on, launch flag, clipboard lure, AI agent review note or sideload review note, so check the path. <code>LOW</code> and <code>INFO</code> are traces and context.</li>
       <li>Answer <code>y</code> to quarantine. The files move to <code>%USERPROFILE%\MrBeastScam_Quarantine\&lt;run&gt;</code>; a ClickFix clipboard lure is saved there as <code>clipboard_lure.txt</code> and then cleared. In an elevated window the tool also adds local firewall rules for the five known C2 addresses and a marked <code>MrBeastScamRemover C2 block</code> section to the hosts file mapping the 27 known C2 domains to <code>0.0.0.0</code>, keeping every existing hosts line. If the clipboard is the only finding, no hosts or firewall changes are made. The tool then re-runs its removal checks and prints <code>Verifying the cleanup</code>: if anything removable is still present, it names the item. Then the folder opens.</li>
       <li>Open <code>report.html</code> in a browser for the readable summary: what was found, what was moved or cleared, the cleanup verification result, and each backup file. <code>README.txt</code> and <code>manifest.csv</code> are in the same folder. The files keep a <code>.quarantine</code> extension, so they cannot run from there.</li>
       <li>Answer the second question, <code>Delete this quarantine folder for good? [y/N]</code>. The default is no. If you are not sure, press Enter and keep the folder. The next run offers to restore the file backups after checking each file against the manifest. A clipboard copy is kept in the folder and never put back.</li>
@@ -325,9 +349,10 @@
       <li>It reports browser hijack-guard findings and never uninstalls extensions, edits browser profiles or policy keys, resets browser settings, stops a browser or changes a shortcut. A clean repacked extension with new names and markers is missed, and an official store extension is a review note unless it matches the family.</li>
       <li>It reports AI agent abuse-guard findings and never removes a folder, uninstalls an extension, deletes a scheduled task, stops a process, changes an environment variable or edits an OpenCode config file. A renamed staging folder, a new extension ID without <code>wln.ink</code> in its manifest, or a campaign that abandons the known names is missed, and a single folder or PDFViewer mention is only a Medium review note.</li>
       <li>It reports TerminalFix guard findings and never removes a folder, removes a Run value or scheduled task, stops a process, edits PowerShell history or clears an event log. A renamed staging folder, a moved client with no matching path or domain, or script-block logging that is disabled or split across multiple 4104 events is missed.</li>
+      <li>It reports ClickFix DLL-sideload guard findings and never removes a folder or file, stops a process, removes a Run value or scheduled task or blocks a staging path. Electron/Chromium-style app bundles, folders with more than eight DLLs, common bundled runtime DLLs and <code>Update.exe</code> are skipped by the pair heuristic, so a new host or DLL name in an ordinary-named folder can be missed.</li>
       <li>It quarantines a fake <code>jli.dll</code> only in <code>%TEMP%</code> folders with an update-style name. A signed DLL and the other files in the folder are review notes only.</li>
-      <li>The browser, Edge profile, browser hijack guard, AI agent abuse guard, TerminalFix guard, DNS-cache, editor-extension, ClickFix-history, script-block and source-code checks are heuristics; a recent write or a single marker can be harmless. A plain download-and-run install one-liner without another ClickFix signal is ignored on purpose.</li>
-      <li>The hosts-file block and firewall rules cover the known C2 list only. A variant with new infrastructure is not blocked, and the hosts block is written only in an elevated window. The fake AI domains, the ClickFix AI agent domain <code>wln.ink</code> and the TerminalFix domains are not added to the block.</li>
+      <li>The browser, Edge profile, browser hijack guard, AI agent abuse guard, TerminalFix guard, ClickFix DLL-sideload guard, DNS-cache, editor-extension, ClickFix-history, script-block and source-code checks are heuristics; a recent write or a single marker can be harmless. A plain download-and-run install one-liner without another ClickFix signal is ignored on purpose.</li>
+      <li>The hosts-file block and firewall rules cover the known C2 list only. A variant with new infrastructure is not blocked, and the hosts block is written only in an elevated window. The fake AI domains, the ClickFix AI agent domain <code>wln.ink</code>, the TerminalFix domains and the ClickFix DLL-sideload staging paths and hashes are not added to the block.</li>
     </ul>
     <p>
       The <a href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/blob/main/docs/MRBEAST-DISCORD-SCAM-VARIANTS.md">variants document</a>
@@ -374,12 +399,16 @@
       <p>TerminalFix is a December 2026 ClickFix variant that asks you to paste a fake Cloudflare verification script into Windows Terminal. It hides a three-digit folder with <code>bin.exe</code>, adds a Run value, registers an hourly backup-vendor scheduled task and stages a Python client in <code>C:\Users\Public\python</code>. Version 2.9.0 reports those artifacts, PowerShell history and script-block traces and live ClickFix command lines as report-only findings and never removes them. If you pasted the command, remove the listed items yourself, then change passwords and revoke sessions from a clean device.</p>
     </details>
     <details>
+      <summary>What is a ClickFix DLL sideload staging folder?</summary>
+      <p>A user-writable folder such as <code>%TEMP%</code> or <code>ProgramData</code> that holds a signed Windows or third-party executable next to an unsigned DLL it loads, for example <code>CertEnrollCtrl.exe</code> with a fake <code>CertEnroll.dll</code>, or <code>OptMatrix.exe</code> with <code>tedutil.dll</code>. Version 2.10.0 reports these folders, known sideload DLL hashes and matching Run values or tasks as report-only findings and never quarantines, stops or deletes them. If a finding is not a program you installed, do not run anything from the folder; remove it yourself, then change passwords and revoke sessions from a clean device.</p>
+    </details>
+    <details>
       <summary>Does the remover remove browser extensions or change browser policies?</summary>
       <p>No. The browser hijack guard reports forced extension policies, unpacked or temporary add-ons, family-matching extensions and browser launch flags, and leaves browser profiles, policies and shortcuts alone. If you did not set the extension or policy, remove it on the browser Extensions page, remove the matching policy, then reset browser settings and revoke sessions from a clean device.</p>
     </details>
     <details>
       <summary>Does the remover change my hosts file?</summary>
-      <p>Only after you answer yes to quarantine, and only in an administrator window. It keeps every existing line and adds a marked <code>MrBeastScamRemover C2 block</code> section mapping 27 known C2 domains to <code>0.0.0.0</code>. Delete that section to undo the block. The 2026 fake AI domain names, the ClickFix AI agent domain and the TerminalFix domains are not added to the hosts file.</p>
+      <p>Only after you answer yes to quarantine, and only in an administrator window. It keeps every existing line and adds a marked <code>MrBeastScamRemover C2 block</code> section mapping 27 known C2 domains to <code>0.0.0.0</code>. Delete that section to undo the block. The 2026 fake AI domain names, the ClickFix AI agent domain, the TerminalFix domains and the ClickFix DLL-sideload staging paths and hashes are not added to the hosts file.</p>
     </details>
     <details>
       <summary>Why are there no command-line options?</summary>
@@ -423,9 +452,9 @@
     {
       "@type": "Article",
       "headline": "How to remove the MrBeast Discord scam malware",
-      "description": "Step-by-step removal of the MrBeast Discord scam malware on Windows. Check the fake AdobeARM folder, Startup shortcut and Discord client loader, clear a ClickFix clipboard lure, check fake AI editor extensions and fake jli.dll sideloads, review browser extension policies, add-ons and launch flags without changing browser files, review the 2026 ClickFix AI agent campaign artifacts (fake PDF Viewer extension, PDFViewerMaintenance task, run-ai.ps1 folders, OPENCODE_CONFIG) and the TerminalFix staging, persistence and paste traces without removing them, quarantine the loader, block the known C2 domains, verify the cleanup, then delete it.",
+      "description": "Step-by-step removal of the MrBeast Discord scam malware on Windows. Check the fake AdobeARM folder, Startup shortcut and Discord client loader, clear a ClickFix clipboard lure, check fake AI editor extensions and fake jli.dll sideloads, review browser extension policies, add-ons and launch flags without changing browser files, review the 2026 ClickFix AI agent campaign artifacts (fake PDF Viewer extension, PDFViewerMaintenance task, run-ai.ps1 folders, OPENCODE_CONFIG), the TerminalFix staging, persistence and paste traces, and the 2026 ClickFix DLL-sideload staging folders, known DLL hashes and matching Run values or tasks without removing them, quarantine the loader, block the known C2 domains, verify the cleanup, then delete it.",
       "datePublished": "2026-12-14",
-      "dateModified": "2026-12-21",
+      "dateModified": "2026-12-22",
       "inLanguage": "en",
       "mainEntityOfPage": "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/remove-mrbeast-discord-scam.html",
       "author": { "@type": "Person", "name": "Pace1337", "url": "https://github.com/Pace1337" },
@@ -482,13 +511,18 @@
         },
         {
           "@type": "Question",
+          "name": "What is a ClickFix DLL sideload staging folder?",
+          "acceptedAnswer": { "@type": "Answer", "text": "A user-writable folder such as %TEMP% or ProgramData that holds a signed Windows or third-party executable next to an unsigned DLL it loads, for example CertEnrollCtrl.exe with a fake CertEnroll.dll, or OptMatrix.exe with tedutil.dll. Version 2.10.0 reports these folders, known sideload DLL hashes and matching Run values or tasks as report-only findings and never quarantines, stops or deletes them. If a finding is not a program you installed, do not run anything from the folder; remove it yourself, then change passwords and revoke sessions from a clean device." }
+        },
+        {
+          "@type": "Question",
           "name": "Does the remover remove browser extensions or change browser policies?",
           "acceptedAnswer": { "@type": "Answer", "text": "No. The browser hijack guard reports forced extension policies, unpacked or temporary add-ons, family-matching extensions and browser launch flags, and leaves browser profiles, policies and shortcuts alone. If you did not set the extension or policy, remove it on the browser Extensions page, remove the matching policy, then reset browser settings and revoke sessions from a clean device." }
         },
         {
           "@type": "Question",
           "name": "Does the remover change my hosts file?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Only after you answer yes to quarantine, and only in an administrator window. It keeps every existing line and adds a marked MrBeastScamRemover C2 block section mapping 27 known C2 domains to 0.0.0.0. Delete that section to undo the block. The 2026 fake AI domain names, the ClickFix AI agent domain and the TerminalFix domains are not added to the hosts file." }
+          "acceptedAnswer": { "@type": "Answer", "text": "Only after you answer yes to quarantine, and only in an administrator window. It keeps every existing line and adds a marked MrBeastScamRemover C2 block section mapping 27 known C2 domains to 0.0.0.0. Delete that section to undo the block. The 2026 fake AI domain names, the ClickFix AI agent domain, the TerminalFix domains and the ClickFix DLL-sideload staging paths and hashes are not added to the hosts file." }
         },
         {
           "@type": "Question",

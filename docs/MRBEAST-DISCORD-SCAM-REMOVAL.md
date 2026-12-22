@@ -4,7 +4,7 @@ The short version: check for the fake giveaway malware, quarantine it, read the 
 
 ## 1. Get the tool
 
-Download the latest `MrBeast-Discord-Scam-Remover-2.9.0.zip` from the Releases page and extract it. Inside the folder you get four files; two of them are the tool.
+Download the latest `MrBeast-Discord-Scam-Remover-2.10.0.zip` from the Releases page and extract it. Inside the folder you get four files; two of them are the tool.
 
 ## 2. Unblock it, if Windows asks
 
@@ -20,7 +20,7 @@ Double-click **`MrBeast-Discord-Scam-Remover.cmd`**. Accept the administrator pr
 
 The tool prints what it is checking. A line that ends with `clean` means nothing was found in that section. `1 finding` means something was found, and the details are printed underneath with the full path.
 
-Read the findings. `HIGH` is this family, a fake AI editor extension, a browser hijack-guard finding, an AI agent abuse-guard finding, a TerminalFix guard finding (all report-only) or a Discord client loader that looks like a token stealer. `MEDIUM` matches the profile, an unknown client change, a browser policy, unpacked or temporary add-on, launch flag, clipboard lure or AI agent review note: look at the path before agreeing. `LOW` and `INFO` are traces and context.
+Read the findings. `HIGH` is this family, a fake AI editor extension, a browser hijack-guard finding, an AI agent abuse-guard finding, a TerminalFix guard finding, a ClickFix DLL-sideload guard finding (all report-only) or a Discord client loader that looks like a token stealer. `MEDIUM` matches the profile, an unknown client change, a browser policy, unpacked or temporary add-on, launch flag, clipboard lure, AI agent review note or sideload review note: look at the path before agreeing. `LOW` and `INFO` are traces and context.
 
 The scan also reads the Discord client loader, `discord_desktop_core\index.js`, in Discord, Discord PTB, Canary and Development. A stock file is one line. A modified loader with token, webhook, network or code-evaluation indicators is reported as `HIGH`; known client mods such as BetterDiscord and Vencord are `INFO`, and an unknown change is `MEDIUM`. A `profapi.dll` inside a Discord `app-*` folder is `HIGH` too: that system DLL does not belong there. The tool never changes those files. If the finding is a stealer indicator, reinstall Discord from discord.com, then change the password and revoke sessions.
 
@@ -59,6 +59,14 @@ Version 2.9.0 adds a report-only TerminalFix guard for the December 2026 ClickFi
 
 The guard never removes, stops, edits or blocks anything for TerminalFix findings, and the three TerminalFix domains are not added to the hosts block or firewall rules. Stop the matching process in Task Manager, remove the Run value in Registry Editor, delete the task in Task Scheduler and delete the staging folders yourself, then change passwords and revoke sessions from a clean device.
 
+Version 2.10.0 adds a report-only ClickFix DLL-sideload staging guard for the 2026 chains that copy a signed executable into a user-writable folder beside a rogue DLL (Huntress, 2026-11-10; Elastic Security Labs, 2026-08-28; Deception.Pro, 2026-12-15):
+
+- **Known hosts and hashes.** `CertEnrollCtrl.exe` (original name `EnrollComServer.exe`) or `LockScreenContentServer.exe` in a user-writable staging folder, even without a DLL; a renamed signed third-party host such as `topoedit.exe` as `OptMatrix.exe`, `HearthstoneDeckTracker.exe` as `SignExplorer32.exe` or `vb7to8.exe`; and the known malicious `dui70.dll` (`ed37c12fc4beea98722f6f308cec45e6440c3089e1a002c837bed147fbeb0c52`) or `tedutil.dll` (`041111392197f7d3b868b2cc03da05ef2900d419e5684aa49b7e24a173d77956`) hashes are `HIGH` report-only findings (`SIDELOAD-STAGING`).
+- **Sideload pairs.** A signed executable beside an unsigned DLL is `HIGH` when the DLL copies a Windows system DLL name or the executable was renamed and the folder has a random staging name (16-character hex folder under `ProgramData`, `DutekBot`, 13-digit or random alphanumeric Temp folder). An ordinary-named folder, or an unsigned Windows-named DLL alone, is a `MEDIUM` review note (`SIDELOAD-REVIEW`). `Update.exe`, common bundled runtime DLLs, Electron/Chromium-style app bundles and folders with more than eight DLLs are skipped by the pair heuristic.
+- **Persistence.** Run values and scheduled tasks named `CertEnrollCtrl_Y0db6oZq9` or `LockScreenContentServer_qQrRrJiHX`, or pointing at the known staging paths (`ProgramData` hex folders, `DutekBot`, 13-digit Temp folders, `%TEMP%\<random>\vb7to8.exe`), are `HIGH` report-only findings (`SIDELOAD-RUN`, `SIDELOAD-TASK`).
+
+The guard reads `%TEMP%`, Windows Temp, `C:\Users\Public`, `ProgramData`, Downloads, non-standard profile folders and the `%LOCALAPPDATA%` root. It never quarantines, stops, deletes, edits or blocks anything, and the staging names and hashes are not added to the hosts block or firewall rules. If a finding is not a program you installed, do not run anything from the folder: inspect the path, delete the staging folder and remove the Run value or task yourself, then change passwords and revoke sessions from a clean device.
+
 ## 4. Quarantine
 
 At the end it prints the list of files it can quarantine and asks:
@@ -95,7 +103,7 @@ If you delete it, there is no undo.
 Restart-Computer
 ```
 
-Then run the tool again. The high findings must be zero. Report-only High findings (editor extension, browser guard, AI agent guard, TerminalFix guard) need manual removal first. If a file could not be moved because it was in use, the verification result says `STILL PRESENT`: reboot and run the tool again, and it will move the file on the second pass.
+Then run the tool again. The high findings must be zero. Report-only High findings (editor extension, browser guard, AI agent guard, TerminalFix guard, ClickFix DLL-sideload guard) need manual removal first. If a file could not be moved because it was in use, the verification result says `STILL PRESENT`: reboot and run the tool again, and it will move the file on the second pass.
 
 ## 7. Change your passwords
 
@@ -113,10 +121,11 @@ Removing the file does not close the session the attacker already has. Revoking 
 - To undo a quarantine you kept, run the tool again and answer `y` to "Put those files back before scanning?" It checks each file against the manifest first and refuses anything that changed. A saved clipboard lure is kept in the folder and is never put back on the clipboard.
 - If the clipboard holds a ClickFix command, do not paste it. Answer yes when the tool asks to clear it: the copy is saved first, then the clipboard is emptied.
 - The scan itself never changes anything. You can close the window before answering the first question.
-- The fake AI domains from 2.6.0, the ClickFix AI agent domain `wln.ink` and the TerminalFix domains are not added to the hosts-file block; it still lists the 27 known C2 domains and the firewall rules cover the five known C2 addresses.
+- The fake AI domains from 2.6.0, the ClickFix AI agent domain `wln.ink`, the TerminalFix domains and the ClickFix DLL-sideload staging names and hashes are not added to the hosts-file block; it still lists the 27 known C2 domains and the firewall rules cover the five known C2 addresses.
 - Browser hijack-guard findings (forced extension policies, unpacked or temporary add-ons, family-matching extensions and launch flags) are report-only. The tool never removes extensions, edits profiles or policy keys, resets browser settings or changes shortcuts.
 - AI agent abuse-guard findings (fake PDF Viewer staging folders and extension, `PDFViewerMaintenance` task, `run-ai.ps1` processes and `OPENCODE_CONFIG` overrides) are report-only. The tool never deletes a folder, uninstalls an extension, removes a task or variable, stops a process or edits a config file.
 - TerminalFix guard findings (backup-vendor staging folders under `ProgramData`, a hidden three-digit profile folder with `bin.exe`, `C:\Users\Public\python\client.py`, matching Run values, tasks and processes) and the PowerShell history or script-block traces are report-only. The tool never deletes a folder, removes a Run value or task, stops a process, edits history or clears an event log.
+- ClickFix DLL-sideload guard findings (signed hosts beside rogue DLLs in staging folders, known `dui70.dll` or `tedutil.dll` hashes, matching Run values and tasks) are report-only. The tool never deletes a folder or file, stops a process, removes a Run value or task or blocks the path.
 - The readable report is `report.html` inside the quarantine folder. It opens offline and runs no scripts. `report.json` carries the same data for scripts.
 - The firewall rules are named `MrBeastScamRemover - C2 block <ip>`. Remove them in Windows Firewall if you want. The hosts block sits between the lines `# MrBeastScamRemover C2 block start` and `# MrBeastScamRemover C2 block end`; delete those lines and the domain lines between them to undo it.
 - A modified Discord client is reported, not repaired. Reinstall Discord from discord.com to replace its files.

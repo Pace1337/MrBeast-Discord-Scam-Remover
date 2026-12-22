@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented here. Maintained by [Pace1337](https://github.com/Pace1337).
 
+## 2.10.0 - 2026-12-22
+
+- ClickFix DLL sideload staging guard (report-only): the scan now checks user-writable staging folders for the 2026 ClickFix DLL-sideloading chains that plant a signed executable beside a rogue DLL (Huntress, 2026-11-10; Elastic Security Labs, 2026-08-28; Deception.Pro, 2026-12-15). Nothing in this guard is quarantined, stopped, deleted, edited or blocked.
+- Staging folders checked: `%TEMP%`, Windows Temp, `C:\Users\Public`, `ProgramData` and Downloads (shallow), non-standard profile folders and the `%LOCALAPPDATA%` root.
+- Known hosts and hashes (High, `SIDELOAD-STAGING`): the Windows hosts `CertEnrollCtrl.exe` (original name `EnrollComServer.exe`) and `LockScreenContentServer.exe` in a user-writable staging folder, even without a DLL; a renamed signed third-party host (`topoedit.exe` as `OptMatrix.exe`, `HearthstoneDeckTracker.exe` as `SignExplorer32.exe`, `vb7to8.exe`); and the known malicious `dui70.dll` hash `ed37c12fc4beea98722f6f308cec45e6440c3089e1a002c837bed147fbeb0c52` or `tedutil.dll` hash `041111392197f7d3b868b2cc03da05ef2900d419e5684aa49b7e24a173d77956`.
+- Sideload pair heuristic: a signed executable beside an unsigned DLL is High when the DLL copies a Windows system DLL name or the executable was renamed, and the folder has a random staging name (16-character hex folder under `ProgramData`, `DutekBot`, 13-digit or random alphanumeric Temp folder). In an ordinary-named folder, or with an unsigned Windows-named DLL alone, it is Medium (`SIDELOAD-REVIEW`). `Update.exe`, common bundled runtime DLLs (`d3dcompiler_47.dll`, `vcruntime140.dll`, `msvcp140*.dll`, `ucrtbase.dll` and similar), Electron/Chromium-style app bundles and folders with more than eight DLLs are skipped by the pair heuristic.
+- Persistence (High, `SIDELOAD-RUN`, `SIDELOAD-TASK`): Run values and scheduled tasks named `CertEnrollCtrl_Y0db6oZq9` or `LockScreenContentServer_qQrRrJiHX`, or pointing at the known staging paths (`ProgramData` 16-hex folders, `DutekBot`, 13-digit Temp folders, `%TEMP%\<random>\vb7to8.exe`), are report-only findings.
+- The staging names and hashes are not added to the hosts block or firewall rules; those stay at 27 domains and five addresses. The post-quarantine verification pass now re-runs 22 removal checks, and 18 new Pester tests cover the guard and its limits.
+
 ## 2.9.0 - 2026-12-21
 
 - TerminalFix guard (report-only): the scan now checks for artifacts from the December 2026 TerminalFix ClickFix variant that tells victims to paste a fake Cloudflare verification script into Windows Terminal (Huntress, 2026-12-15). The chain runs `wt.exe -> WindowsTerminal.exe -> powershell.exe` and can leave the payload in PSReadLine history.

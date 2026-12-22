@@ -166,6 +166,49 @@
     "paste_traces": ["PSReadLine ConsoleHost_history.txt (multi-line windows)", "PowerShell Operational log event ID 4104 (single-part interactive blocks)"],
     "detection": "report-only; nothing is quarantined, removed, stopped or edited"
   },
+  "related_2026_clickfix_dll_sideload": {
+    "name": "2026 ClickFix DLL-sideload staging chains (signed host executables beside rogue DLLs)",
+    "description": "Report-only indicators from 2026 ClickFix DLL-sideloading chains that plant a signed Windows or renamed third-party executable in a user-writable staging folder beside a rogue DLL, for example CertEnrollCtrl.exe with a fake CertEnroll.dll, LockScreenContentServer.exe with dui70.dll, or OptMatrix.exe (renamed topoedit.exe) with tedutil.dll. Detection is report-only; these staging names and hashes are not added to the hosts block or firewall rules, which stay at 27 domains and five addresses.",
+    "sources": [
+      "Huntress, 2026-11-10: ClickFix chain using CertEnrollCtrl.exe with CertEnroll.dll and LockScreenContentServer.exe with dui70.dll in ProgramData staging folders",
+      "Elastic Security Labs, 2026-08-28 (eSentire campaign): signed Microsoft vb7to8.exe beside a malicious mscoree.dll in a Temp staging folder",
+      "Deception.Pro, 2026-12-15: OptMatrix.exe (renamed signed topoedit.exe) with unsigned tedutil.dll in %TEMP%\\1796497580968 and C:\\ProgramData\\DutekBot; SignExplorer32.exe (renamed signed HearthstoneDeckTracker.exe)"
+    ],
+    "staging_folders": [
+      "C:\\ProgramData\\f8f33b09aed97a47",
+      "C:\\ProgramData\\7168f7f870a45fbb",
+      "C:\\ProgramData\\DutekBot",
+      "%TEMP%\\1796497580968",
+      "C:\\Users\\<user>\\<random 8-letter folder>\\Outline.exe"
+    ],
+    "staging_name_shapes": [
+      "16-character hexadecimal folder under C:\\ProgramData",
+      "13-digit folder under %TEMP%",
+      "Random alphanumeric folder under %TEMP%",
+      "Folders or files named DutekBot; 16-character temp folders containing vb7to8.exe"
+    ],
+    "abused_hosts": {
+      "windows_hosts": [
+        { "file": "CertEnrollCtrl.exe", "original_filename": "EnrollComServer.exe" },
+        { "file": "LockScreenContentServer.exe", "original_filename": "LockScreenContentServer.exe" }
+      ],
+      "third_party_hosts_flagged_when_renamed": ["topoedit.exe", "HearthstoneDeckTracker.exe", "vb7to8.exe"],
+      "examples_of_renamed_hosts": ["OptMatrix.exe (topoedit.exe)", "SignExplorer32.exe (HearthstoneDeckTracker.exe)"]
+    },
+    "hashes": [
+      { "file": "dui70.dll", "sha256": "ed37c12fc4beea98722f6f308cec45e6440c3089e1a002c837bed147fbeb0c52", "role": "malicious sideloaded DLL beside LockScreenContentServer.exe; report-only" },
+      { "file": "tedutil.dll", "sha256": "041111392197f7d3b868b2cc03da05ef2900d419e5684aa49b7e24a173d77956", "role": "unsigned rogue DLL beside renamed topoedit.exe (OptMatrix.exe); report-only" }
+    ],
+    "persistence": {
+      "run_value_names": ["CertEnrollCtrl_Y0db6oZq9", "LockScreenContentServer_qQrRrJiHX", "electron.app.Outline"],
+      "scheduled_task_names": ["CertEnrollCtrl_Y0db6oZq9", "LockScreenContentServer_qQrRrJiHX"],
+      "script": "C:\\ProgramData\\ShService\\r.ps1",
+      "run_key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"
+    },
+    "rules": ["SIDELOAD-STAGING (High, report-only)", "SIDELOAD-REVIEW (Medium, report-only)", "SIDELOAD-RUN (High, report-only)", "SIDELOAD-TASK (High, report-only)"],
+    "limits": "Electron/Chromium-style app bundles, folders with more than eight DLLs, Update.exe and common bundled runtime DLLs are skipped by the signed-EXE plus unsigned-DLL pair heuristic. A new host or DLL name in an ordinary-named folder or a validly signed rogue DLL can be missed.",
+    "detection": "report-only; nothing is quarantined, removed, stopped or edited, and the staging names and hashes are not added to the hosts block or firewall"
+  },
   "references": [
     "docs/MRBEAST-DISCORD-SCAM-ANALYSIS.md",
     "docs/MRBEAST-DISCORD-SCAM-VARIANTS.md"

@@ -10,7 +10,7 @@ It is one PowerShell file and one `.cmd` you double-click. No installer, no acco
 
 ```text
   +--------------------------------------------------------------------+
-  |  MrBeast Discord Scam Remover 2.9.0                                |
+  |  MrBeast Discord Scam Remover 2.10.0                               |
   |  MrBeast scam malware and AdobeARM implant: find and remove        |
   +--------------------------------------------------------------------+
 
@@ -36,7 +36,7 @@ It is one PowerShell file and one `.cmd` you double-click. No installer, no acco
   ...
   Verifying the cleanup
   ---------------------
-   Re-ran 21 removal checks: nothing from this family remains.
+   Re-ran 22 removal checks: nothing from this family remains.
   Quarantine folder: C:\Users\you\MrBeastScam_Quarantine\20261214-153000
   Report: C:\Users\you\MrBeastScam_Quarantine\20261214-153000\report.html
   Delete this quarantine folder for good? [y/N]
@@ -81,8 +81,8 @@ So this is the tool I wanted at the start, plus the notes I took along the way. 
 
 You need Windows 10 or 11. PowerShell 5.1 is already installed on both.
 
-1. Open the [Releases](../../releases) page and download the latest `MrBeast-Discord-Scam-Remover-2.9.0.zip`.
-2. Extract the zip anywhere. Desktop is fine. The archive has one top-level folder, so WinRAR and Explorer both unpack everything inside `MrBeast-Discord-Scam-Remover-2.9.0`.
+1. Open the [Releases](../../releases) page and download the latest `MrBeast-Discord-Scam-Remover-2.10.0.zip`.
+2. Extract the zip anywhere. Desktop is fine. The archive has one top-level folder, so WinRAR and Explorer both unpack everything inside `MrBeast-Discord-Scam-Remover-2.10.0`.
 3. Double-click **`MrBeast-Discord-Scam-Remover.cmd`**.
 4. Let Windows ask for administrator rights. Scheduled tasks, services and WMI cannot be read without them. If you refuse, the tool still runs and skips those checks.
 5. Read the findings. When it asks, say yes to quarantine. The tool moves the files, re-checks its removal rules and records whether anything is left, then opens the folder with `report.html`, a readable summary you can open in a browser, plus `README.txt` and `manifest.csv`. Then answer the delete question. The default is no.
@@ -108,6 +108,7 @@ There is no `irm ... | iex` one-liner in this project, on purpose. This tool exi
 | Browser hijack guard | Browser profiles, extension policy keys, running browsers, Start Menu and taskbar shortcuts | Report-only: forced or unpacked extensions, family-matching add-ons and launch flags. The tool never edits profiles, policies or shortcuts |
 | AI agent abuse guard | `%LOCALAPPDATA%\PDFViewer*`, `%TEMP%\PDFViewer*`, browser extension folders, scheduled tasks, processes, OpenCode config | Report-only High/Medium for the 2026 ClickFix campaign's fake PDF Viewer extension, `PDFViewerMaintenance` task, `run-ai.ps1` runner and `wln.ink` config. Nothing is quarantined or changed |
 | TerminalFix guard | `ProgramData` backup-vendor folders, hidden three-digit profile folders, `Public\python`, Run values, scheduled tasks, processes | Report-only High for the December 2026 TerminalFix intrusion: hidden backup-vendor-themed folders with `bin.exe`, `Public\python\client.py`, Run/task/process references and live ClickFix-style command lines. Nothing is quarantined or changed |
+| ClickFix DLL sideload staging | `%TEMP%`, Windows Temp, Public, ProgramData, Downloads, profile folders and LocalAppData staging folders | Report-only High/Medium for a signed executable beside an unsigned DLL, known abused hosts, known malicious DLL hashes and matching Run values or scheduled tasks. Nothing is quarantined or changed |
 | Autorun values | `Run`, `RunOnce`, `Policies\Explorer\Run` | Older variants of the same kit |
 | Scheduled tasks | Task Scheduler | Variants that survive without the Startup folder |
 | WMI consumers | `root\subscription` | Rare, but a classic add-on for this kit |
@@ -152,6 +153,14 @@ The guard never removes, edits or uninstalls anything: no folder, extension, tas
 - **Expanded lure scoring.** The ClickFix verdict now recognises `&('i'+'e'+'x')`-style obfuscated Invoke-Expression, custom request headers, JSON-escaped `http:\/\/` URLs, headless `conhost --headless ... powershell`, fake Cloudflare terminal banners, `cloudredirect.online`, `forest-pet.com`, `qurl.sh`, `get_verify?i=`, `debug_info?i=`, `&runned=`, and a download combined with `attrib +h +s` and a `CurrentVersion\Run` value. A plain `irm ... | iex` install one-liner is still ignored.
 
 Nothing in this guard is quarantined, stopped, deleted or edited. `cloudredirect.online`, `forest-pet.com` and `qurl.sh` are not added to the 27-domain hosts block or the firewall rules. If you find these items, stop the matching process in Task Manager, remove the Run value in Registry Editor, delete the task in Task Scheduler and delete the staging folders, then change passwords and revoke sessions from a clean device.
+
+**ClickFix DLL sideload staging guard.** Version 2.10.0 adds a report-only guard for the 2026 ClickFix DLL-sideloading chains: a signed executable copied into a user-writable folder next to a rogue DLL that it loads instead of the real one (Huntress, 2026-11-10; Elastic Security Labs, 2026-08-28; Deception.Pro, 2026-12-15). Staging folders, Run values and scheduled tasks are checked; nothing in this section is quarantined, stopped, deleted or blocked:
+
+- **Known hosts and hashes (High).** `CertEnrollCtrl.exe` (original name `EnrollComServer.exe`) or `LockScreenContentServer.exe` in a user-writable staging folder, even without a DLL; a renamed signed third-party host (`topoedit.exe` renamed to `OptMatrix.exe`, `HearthstoneDeckTracker.exe` renamed to `SignExplorer32.exe`, `vb7to8.exe`); and the known malicious hashes of `dui70.dll` (`ed37c12fc4beea98722f6f308cec45e6440c3089e1a002c837bed147fbeb0c52`) and `tedutil.dll` (`041111392197f7d3b868b2cc03da05ef2900d419e5684aa49b7e24a173d77956`) are High report-only findings (`SIDELOAD-STAGING`).
+- **Sideload pair heuristic.** A signed executable beside an unsigned DLL is High when the DLL copies a Windows system DLL name, or when the executable was renamed, and the folder has a random staging name such as a 16-character hexadecimal folder under `ProgramData`, a 13-digit folder in `%TEMP%`, `DutekBot` or a random alphanumeric Temp folder. In an ordinary-named folder, or with a Windows-named DLL alone, it is a Medium review note (`SIDELOAD-REVIEW`). `Update.exe`, common bundled runtime DLLs, Electron/Chromium-style app bundles and folders with more than eight DLLs are left out of the pair heuristic so portable apps are not flagged.
+- **Persistence (High).** Run values and scheduled tasks named `CertEnrollCtrl_Y0db6oZq9` or `LockScreenContentServer_qQrRrJiHX`, or pointing at the known staging paths (`ProgramData` hex folders, `DutekBot`, 13-digit Temp folders, `%TEMP%\<random>\vb7to8.exe`), are High report-only findings (`SIDELOAD-RUN`, `SIDELOAD-TASK`).
+
+The guard reads `%TEMP%`, Windows Temp, `C:\Users\Public`, `ProgramData`, Downloads, non-standard profile folders and the `%LOCALAPPDATA%` root. The staging names and hashes are not added to the 27-domain hosts block or the firewall rules. If a finding is not a program you installed, do not run anything from the folder: inspect it and remove it yourself, then change passwords and revoke sessions from a clean device.
 
 Every scan includes the deep sweep: the user profile, `ProgramData`, `Windows\Temp`, `Public`, and a shallow look at the other fixed drives. There is no flag to turn it on.
 
@@ -212,6 +221,7 @@ If you want to know what the tool will do before it does it, read the findings. 
 - **Browser guard stays read-only.** It reads browser profiles, extension policies, process command lines and shortcut targets. It never uninstalls extensions, edits preferences or policy keys, resets browser settings, stops a browser or changes a shortcut.
 - **AI agent guard stays read-only.** It reads staging folders, browser extension folders, scheduled tasks, process command lines and OpenCode config files. It never deletes a folder, uninstalls an extension, removes a task or variable, stops a process or edits a config file. `wln.ink` is not blocked in the hosts file or firewall.
 - **TerminalFix guard stays read-only.** It reads staging folders, Run values, scheduled tasks, process command lines, PowerShell history and the PowerShell script-block log. It never deletes a folder, removes a Run value or task, stops a process, edits history or clears an event log. The TerminalFix domains are not blocked in the hosts file or firewall.
+- **DLL sideload guard stays read-only.** It reads files in user-writable staging folders, file signatures, file hashes, Run values and scheduled tasks. It never deletes a folder or file, stops a process, removes a Run value or task, or edits anything. The sideload staging names and hashes are not blocked in the hosts file or firewall.
 - **No network.** The tool makes no outbound connection. When you confirm quarantine in an elevated window it adds local firewall rules for the five known C2 addresses, named `MrBeastScamRemover - C2 block <ip>`, and a marked `MrBeastScamRemover C2 block` section to the hosts file mapping the 27 known C2 domains to `0.0.0.0`. Existing hosts lines are kept. Remove the firewall rules or the marked hosts section if you want to undo the block.
 - **Never runs a sample.** Files are read, hashed and moved. Nothing else.
 
@@ -229,7 +239,8 @@ Removing the file does not log the attacker out.
 6. Check your browser's Extensions page and policies. Remove anything you do not recognise, including a fake "PDF Viewer" extension (`kklpcoclpjjfiboodbmcpogicnanoopp`). The browser hijack guard reports forced policies, unpacked or temporary add-ons, family-matching extensions and launch flags, but it never removes or edits them.
 7. Check for the 2026 ClickFix AI agent artifacts: `%LOCALAPPDATA%\PDFViewer`, `PDFViewerExt`, the `PDFViewerMaintenance` task, `run-ai.ps1` and an `OPENCODE_CONFIG` override. The AI agent abuse guard reports them without removing or changing anything, so delete them yourself from Task Manager, Task Scheduler and the folder after reading the paths.
 8. Check for the December 2026 TerminalFix artifacts: a hidden three-digit folder with `bin.exe` in your profile, hidden backup-vendor folders under `ProgramData`, `C:\Users\Public\python\client.py`, a Run value such as `snowflake`, and the hourly `ArcserveUDP` task. The TerminalFix guard reports them without removing or stopping anything, so delete them yourself and run the tool again.
-9. If a wallet extension was open, treat the seed phrase as compromised. New wallet on a clean device, move the funds, revoke approvals.
+9. Check for 2026 ClickFix DLL-sideload folders: a `ProgramData` folder such as `f8f33b09aed97a47` or `7168f7f870a45fbb` (or `DutekBot`), or a random Temp folder, holding a signed executable beside a DLL you did not install. The sideload guard reports them, including matching Run values and tasks, without removing or stopping anything; delete them yourself and run the tool again.
+10. If a wallet extension was open, treat the seed phrase as compromised. New wallet on a clean device, move the funds, revoke approvals.
 
 A password change does not end an open session. Revoking the sessions is the step that matters, and it is the one most people skip.
 
@@ -243,12 +254,13 @@ A password change does not end an open session. Revoking the sessions is the ste
 - It cannot remove a file that is running. Reboot and run it again.
 - Services are reported, never removed automatically. Deleting a service is how you break a machine.
 - A modified Discord client is reported, not repaired. Reinstall Discord from discord.com to replace its files.
-- The hosts-file block, firewall rules and DNS-cache lookup only cover the known C2 list. A variant with new infrastructure is not blocked, and the hosts block is written only when the window is elevated. The fake AI editor domains, the ClickFix AI agent domain and the TerminalFix domains (`cloudredirect.online`, `forest-pet.com`, `qurl.sh`) are reported only and are not added to the hosts block or firewall.
+- The hosts-file block, firewall rules and DNS-cache lookup only cover the known C2 list. A variant with new infrastructure is not blocked, and the hosts block is written only when the window is elevated. The fake AI editor domains, the ClickFix AI agent domain, the TerminalFix domains (`cloudredirect.online`, `forest-pet.com`, `qurl.sh`) and the ClickFix DLL-sideload staging paths and hashes are reported only and are not added to the hosts block or firewall.
 - The ClickFix clipboard, history and script-block checks are pattern heuristics. A plain download-and-run install one-liner without hidden or encoded PowerShell, a remote script host or the browser-cache trick is ignored on purpose. PowerShell history is checked in the last 5,000 lines, with multi-line windows only for strong TerminalFix markers, and is left untouched. Script-block logging is checked for single-part interactive blocks (event ID 4104) from the last 30 days, up to 1,500 newest events; file-backed blocks are skipped, and a host with script-block logging disabled leaves no 4104 events to read.
 - Editor extension findings are report-only and match family brand names or known endpoint strings. A repacked extension with new names and endpoints can be missed, and a same-named extension would be flagged for review. The tool never uninstalls or edits editor files.
 - Browser hijack findings are report-only heuristics. The guard reads policy keys for five Chromium browsers and Firefox `policies.json`, unpacked or temporary add-ons in Chromium and Firefox profiles, family names or markers in installed extension files, and launch flags on the listed browser processes and Start Menu or taskbar shortcuts. A clean repacked extension with new names and markers is missed, and an official store-installed extension is a review note unless it matches the family. The tool never removes extensions, edits policies or profiles, resets browser settings or changes shortcuts.
 - AI agent abuse guard findings are report-only heuristics. The guard matches the known campaign folder names, runner filenames, extension ID, `PDFViewerMaintenance` task name, `wln.ink` and `OPENCODE_CONFIG`. A renamed staging folder, a new extension ID without `wln.ink` in its manifest, or a campaign that abandons those names is missed. A single folder or PDFViewer mention is a Medium review note, and the tool never deletes, uninstalls, unregisters or edits anything for this guard.
 - TerminalFix guard findings are report-only heuristics. The guard matches the four known backup-vendor staging folder names, hidden three-digit profile folders with `bin.exe`, `Public\python\client.py`, Run values and task actions pointing at those paths, and processes from those paths or with ClickFix-style command lines. A renamed staging folder, a different Run value that points elsewhere, a moved client with no matching path or domain, or a task whose action does not touch those paths is missed. Script-block traces are missed when logging is disabled or the block is split across multiple 4104 events, and the tool never removes anything for this guard.
+- ClickFix DLL sideload guard findings are report-only heuristics. The guard matches known abused hosts and hashes, signed executables beside unsigned DLLs in user-writable staging folders, and known staging paths in Run values and scheduled tasks. Electron/Chromium-style app bundles, folders with more than eight DLLs, common bundled runtime DLL names and `Update.exe` are skipped by the pair heuristic. A new host name, a new DLL name in an ordinary-named folder, or a sideloaded DLL that is validly signed can be missed, and the tool never removes anything for this guard.
 - The fake Java sideload check only looks for `jli.dll` in `%TEMP%` folders whose names match the update-style staging pattern. A staged folder with another name is not quarantined automatically.
 - The Edge profile, browser credential-store, DNS-cache and source-code checks are report-only heuristics. A recent write or a single marker can be harmless; read the path before acting.
 - The post-cleanup verification re-runs the same removal checks; it is not a second antivirus.
@@ -287,6 +299,9 @@ They are part of the December 2026 ClickFix campaign that abuses AI coding agent
 **What is TerminalFix and the fake Cloudflare terminal check?**
 TerminalFix is a December 2026 ClickFix variant that tells you to paste a fake Cloudflare verification script into Windows Terminal instead of the Run dialog. The pasted script hides a three-digit folder with `bin.exe`, adds a Run value, registers an hourly backup-vendor scheduled task and stages a Python client in `C:\Users\Public\python`. Version 2.9.0 reports those artifacts, PowerShell history and script-block traces and live ClickFix command lines as report-only findings and never removes them. If you pasted the command, remove the listed items yourself, then change passwords and revoke sessions from a clean device.
 
+**What is a ClickFix DLL sideload staging folder?**
+A user-writable folder such as `%TEMP%` or `ProgramData` that holds a signed Windows or third-party executable next to an unsigned DLL it loads, for example `CertEnrollCtrl.exe` with a fake `CertEnroll.dll`, or `OptMatrix.exe` with `tedutil.dll`. Version 2.10.0 reports these folders, known sideload DLL hashes and matching Run values or tasks as report-only findings and never quarantines, stops or deletes them. If a finding is not a program you installed, do not run anything from the folder; remove it yourself, then change passwords and revoke sessions from a clean device.
+
 **What is a forced or unpacked browser extension?**
 A forced extension is installed by a browser policy you did not set; an unpacked extension is loaded from a folder in developer mode or from a temporary or download path. The browser hijack guard reports both, plus family-matching extensions and launch flags, as report-only notes. Remove an extension you do not recognise on the browser Extensions page, remove any policy you did not set, reset the browser settings, then change passwords and revoke sessions from a clean device.
 
@@ -306,10 +321,10 @@ It is malware, and calling it a virus is close enough. The loader is a PowerShel
 Yes. Windows PowerShell 5.1 is enough; PowerShell 7 also works. No Python, no .NET SDK, no installation.
 
 **Will it remove my own tools or game files?**
-No. It removes only what matches the loader, payload, launcher, persistence and strong family-indicator rules in the usual payload folders. It skips signed binaries and per-user installs under `%LOCALAPPDATA%\Programs`. Files on your Desktop, Downloads or Public folder, generic markers such as `MainStub` or `LoaderFuncs`, and the browser, Edge profile and source-code findings are review notes only, never quarantined automatically.
+No. It removes only what matches the loader, payload, launcher, persistence and strong family-indicator rules in the usual payload folders. It skips signed binaries and per-user installs under `%LOCALAPPDATA%\Programs`. Files on your Desktop, Downloads or Public folder, generic markers such as `MainStub` or `LoaderFuncs`, and the browser, Edge profile, source-code, editor-extension, AI agent, TerminalFix and ClickFix DLL-sideload findings are review notes only, never quarantined automatically.
 
 **Does it change my hosts file?**
-Only after you answer yes to quarantine, and only when the window is administrator. It keeps every existing line and adds a marked `MrBeastScamRemover C2 block` section that maps 27 known C2 domains to `0.0.0.0`. Running it again replaces only that section, and an unchanged file is not rewritten. Delete the marked section if you want to undo the block. The 2026 fake AI domain names, the ClickFix AI agent domain and the TerminalFix domains are not added to the hosts file.
+Only after you answer yes to quarantine, and only when the window is administrator. It keeps every existing line and adds a marked `MrBeastScamRemover C2 block` section that maps 27 known C2 domains to `0.0.0.0`. Running it again replaces only that section, and an unchanged file is not rewritten. Delete the marked section if you want to undo the block. The 2026 fake AI domain names, the ClickFix AI agent domain, the TerminalFix domains and the ClickFix DLL-sideload staging paths and hashes are not added to the hosts file.
 
 **Why do some articles call this ClickFix?**
 ClickFix is the name the industry gave the "paste this command to prove you are human" trick. The MrBeast Discord scam is one campaign that uses it. Same technique, different bait.

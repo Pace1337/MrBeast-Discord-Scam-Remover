@@ -5,7 +5,7 @@
 #
 # CI passes the version from the tag. Locally, the default is fine.
 param(
-    [string]$Version = '2.9.0'
+    [string]$Version = '2.10.0'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -28,7 +28,7 @@ Copy-Item -LiteralPath (Join-Path $root 'src\MrBeast-Discord-Scam-Remover.ps1') 
 Copy-Item -LiteralPath (Join-Path $root 'docs\MRBEAST-DISCORD-SCAM-REMOVAL.md') -Destination (Join-Path $stage 'MRBEAST-DISCORD-SCAM-REMOVAL.md')
 
 $readme = @'
-MrBeast Discord Scam Remover 2.9.0
+MrBeast Discord Scam Remover 2.10.0
 by Pace1337
 
 Double-click MrBeast-Discord-Scam-Remover.cmd.
@@ -56,9 +56,9 @@ PDFViewerMaintenance task, run-ai.ps1 processes, OPENCODE_CONFIG overrides
 and OpenCode config files that reference wln.ink. A clipboard lure is saved
 in the quarantine folder and then cleared.
 
-Version 2.9.0 adds a report-only TerminalFix guard for the December 2026
-ClickFix variant that targets Windows Terminal: hidden backup-vendor staging
-folders under ProgramData, a hidden three-digit profile folder with bin.exe,
+The report-only TerminalFix guard checks the December 2026 ClickFix variant
+that targets Windows Terminal: hidden backup-vendor staging folders under
+ProgramData, a hidden three-digit profile folder with bin.exe,
 C:\Users\Public\python\client.py, matching Run values, scheduled tasks and
 processes, and live ClickFix-style command lines. PowerShell history is also
 checked for multi-line TerminalFix pastes. TerminalFix findings, script-block
@@ -75,6 +75,19 @@ Editor extension, history, script-block, Edge profile, browser guard, AI
 agent guard, TerminalFix guard, credential-store and source findings are for
 review and are never quarantined automatically. An unsigned or known fake
 jli.dll in a temp staging folder can be quarantined with your confirmation.
+
+Version 2.10.0 adds a report-only ClickFix DLL sideload staging guard for
+signed executables copied next to rogue DLLs in user-writable staging folders.
+It checks known hosts in user-writable staging folders and known DLL hashes
+(for example CertEnrollCtrl.exe with a fake CertEnroll.dll,
+LockScreenContentServer.exe with dui70.dll, a renamed topoedit.exe as
+OptMatrix.exe with tedutil.dll), signed-EXE plus unsigned-DLL pairs in random
+staging folders, and matching Run values or scheduled tasks.
+Electron/Chromium app bundles, folders with more than eight DLLs, Update.exe
+and common bundled runtime DLLs are skipped by the pair heuristic. Sideload
+findings are report-only: nothing is quarantined, stopped, deleted or edited,
+and the staging names and hashes are not added to the hosts block or
+firewall.
 
 There are no switches to remember.
 

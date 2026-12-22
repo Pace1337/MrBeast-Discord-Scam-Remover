@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MrBeast Discord Scam Variants and Detection Limits | Pace1337</title>
-<meta name="description" content="What changes between MrBeast Discord scam variants, how the remover scores loaders, payloads, metadata and Startup persistence, plus ClickFix clipboard lures, fake AI editor extensions, fake Java runtime sideloads, the report-only browser hijack guard, the 2026 ClickFix AI agent abuse guard and what it does not detect.">
+<meta name="description" content="What changes between MrBeast Discord scam variants, how the remover scores loaders, payloads, metadata and Startup persistence, plus ClickFix clipboard lures, fake AI editor extensions, fake Java runtime sideloads, the report-only browser hijack guard, the 2026 ClickFix AI agent abuse guard, the TerminalFix guard, the 2026 ClickFix DLL-sideload staging guard and what it does not detect.">
 <meta name="robots" content="index, follow">
 <meta name="author" content="Pace1337">
 <link rel="canonical" href="https://pace1337.github.io/MrBeast-Discord-Scam-Remover/mrbeast-discord-scam-variants.html">
@@ -45,7 +45,7 @@
     <a class="btn btn-primary" href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/releases/latest">Download the remover</a>
     <a class="btn btn-ghost" href="remove-mrbeast-discord-scam.html">Step-by-step removal guide</a>
   </div>
-  <p class="meta">By <a href="https://github.com/Pace1337">Pace1337</a> · Published <time datetime="2026-12-14">December 14, 2026</time> · Updated <time datetime="2026-12-21">December 21, 2026</time> · Detection notes</p>
+  <p class="meta">By <a href="https://github.com/Pace1337">Pace1337</a> · Published <time datetime="2026-12-14">December 14, 2026</time> · Updated <time datetime="2026-12-22">December 22, 2026</time> · Detection notes</p>
 
   <section>
     <h2>What changes between variants</h2>
@@ -103,6 +103,7 @@
           <tr><td>Browser artifacts</td><td>Edge profile <code>domain_actions.dll</code> and <code>well_known_domains.dll</code>; recent browser saved-password or Discord token-store writes</td><td>Reported only</td></tr>
           <tr><td>Browser hijack guard</td><td>Forced extension policies in five Chromium browsers and Firefox, unpacked or temporary add-ons, family markers or brands in installed extension files, and browser launch flags on processes and shortcuts</td><td>Report-only: Medium for policies, unpacked add-ons and launch flags; High for a non-store policy URL, a family match or an extension path in Temp or Downloads. Nothing in a browser profile, policy or shortcut is changed</td></tr>
           <tr><td>AI agent abuse guard</td><td>Fake PDF Viewer staging folders and runner files (<code>run-ai.ps1</code>, <code>prompt.md</code>, <code>prompt-default.json</code>), the known <code>kklpcoclpjjfiboodbmcpogicnanoopp</code> extension or a <code>wln.ink</code> extension manifest, the <code>PDFViewerMaintenance</code> task, processes referencing <code>wln.ink</code>/<code>run-ai.ps1</code> or PDFViewer, <code>OPENCODE_CONFIG</code> overrides and OpenCode config markers</td><td>Report-only: High for runner files, known extension ID or <code>wln.ink</code> manifest, known task, process and <code>wln.ink</code>/runner config; Medium for a staging folder alone or a PDFViewer-only config mention. Nothing is removed or edited, and <code>wln.ink</code> is not added to hosts or firewall</td></tr>
+          <tr><td>ClickFix DLL sideload guard</td><td>Known abused Windows hosts (<code>CertEnrollCtrl.exe</code>/<code>EnrollComServer.exe</code>, <code>LockScreenContentServer.exe</code>) beside unsigned DLLs, renamed third-party hosts (<code>topoedit.exe</code> as <code>OptMatrix.exe</code>, <code>HearthstoneDeckTracker.exe</code> as <code>SignExplorer32.exe</code>, <code>vb7to8.exe</code>), known <code>dui70.dll</code> and <code>tedutil.dll</code> hashes, signed EXE plus unsigned DLL pairs in user-writable staging folders, and matching Run values or scheduled tasks</td><td>Report-only: High for known hosts and hashes and for pairs in random staging folders, a renamed host or a Windows system-DLL name collision; Medium for pairs or Windows-named DLLs in ordinary folders. Electron/Chromium app bundles, folders with more than eight DLLs, <code>Update.exe</code> and common bundled runtime DLLs are skipped by the pair heuristic. Nothing is removed or blocked</td></tr>
           <tr><td>Source-code infection</td><td>SDK <code>windows.h</code>, <code>.vcxproj</code> <code>PreBuildEvent</code> or <code>imgui_impl_win32.cpp</code> with known markers or a hidden download</td><td>Reported only</td></tr>
         </tbody>
       </table>
@@ -203,6 +204,25 @@
   </section>
 
   <section>
+    <h2>ClickFix DLL sideload staging guard</h2>
+    <p>
+      Version 2.10.0 checks the 2026 ClickFix DLL-sideloading chains that copy
+      a signed executable into a user-writable folder beside a rogue DLL
+      (Huntress, 2026-11-10; Elastic Security Labs, 2026-08-28; Deception.Pro,
+      2026-12-15). Everything in this section is report-only: the tool never
+      deletes a folder or file, stops a process, removes a Run value or
+      scheduled task, edits anything or blocks the path. The staging names and
+      hashes are not added to the hosts block or firewall rules, which stay at
+      27 domains and five addresses.
+    </p>
+    <ul>
+      <li><strong>Known hosts and hashes.</strong> <code>CertEnrollCtrl.exe</code> (original name <code>EnrollComServer.exe</code>) or <code>LockScreenContentServer.exe</code> in a user-writable staging folder, even without a DLL; a renamed signed third-party host such as <code>topoedit.exe</code> as <code>OptMatrix.exe</code>, <code>HearthstoneDeckTracker.exe</code> as <code>SignExplorer32.exe</code> or <code>vb7to8.exe</code>; and the known malicious <code>dui70.dll</code> (<code>ed37c12fc4beea98722f6f308cec45e6440c3089e1a002c837bed147fbeb0c52</code>) or <code>tedutil.dll</code> (<code>041111392197f7d3b868b2cc03da05ef2900d419e5684aa49b7e24a173d77956</code>) hashes are High report-only findings (<code>SIDELOAD-STAGING</code>).</li>
+      <li><strong>Sideload pairs.</strong> A signed executable beside an unsigned DLL is High when the DLL copies a Windows system DLL name or the executable was renamed and the folder has a random staging name: a 16-character hex folder under <code>ProgramData</code>, <code>DutekBot</code>, a 13-digit folder in <code>%TEMP%</code> or a random alphanumeric Temp folder. An ordinary-named folder, or an unsigned Windows-named DLL alone, is a Medium review note (<code>SIDELOAD-REVIEW</code>). <code>Update.exe</code>, common bundled runtime DLLs (<code>d3dcompiler_47.dll</code>, <code>vcruntime140.dll</code>, <code>msvcp140*.dll</code>, <code>ucrtbase.dll</code> and similar), Electron/Chromium-style app bundles and folders with more than eight DLLs are skipped by the pair heuristic.</li>
+      <li><strong>Persistence.</strong> Run values and scheduled tasks named <code>CertEnrollCtrl_Y0db6oZq9</code> or <code>LockScreenContentServer_qQrRrJiHX</code>, or pointing at the known staging paths (<code>ProgramData</code> hex folders, <code>DutekBot</code>, 13-digit Temp folders, <code>%TEMP%\&lt;random&gt;\vb7to8.exe</code>), are High report-only findings (<code>SIDELOAD-RUN</code>, <code>SIDELOAD-TASK</code>).</li>
+    </ul>
+  </section>
+
+  <section>
     <h2>The obfuscation heuristic</h2>
     <p>
       The reference loader stores the real script as pairs of English words.
@@ -239,6 +259,7 @@
       <li><strong>A clean repacked browser extension.</strong> Family matching uses names, manifest metadata and the first and last 128 KB of up to 40 JavaScript files per installed extension. New brands, new endpoints or markers outside those edges are not matched. The policy check covers the listed browser keys and Firefox <code>policies.json</code>, not every Chromium fork, and an official store-installed extension is only a review note unless it matches the family. Browser findings are never removed or repaired automatically.</li>
       <li><strong>A renamed AI agent campaign.</strong> The AI agent abuse guard matches known folder names (<code>PDFViewer</code>, <code>PDFViewerExt</code>), runner filenames, the <code>kklpcoclpjjfiboodbmcpogicnanoopp</code> extension ID, a manifest that references <code>wln.ink</code>, the <code>PDFViewerMaintenance</code> task name, process command lines and <code>OPENCODE_CONFIG</code> values or config markers. A new folder name, extension ID without <code>wln.ink</code> in its manifest, task name or domain is missed. Nothing is removed, and a single staging folder or PDFViewer config mention is only a Medium review note.</li>
       <li><strong>A renamed TerminalFix campaign.</strong> The TerminalFix guard matches the four known backup-vendor staging folder names, hidden three-digit profile folders with <code>bin.exe</code>, <code>Public\python\client.py</code>, Run values and task actions pointing at those paths, and processes from those paths or with ClickFix-style command lines. A renamed staging folder, a moved client with no matching path or domain, or a different Run value that points elsewhere is missed. Nothing is removed or stopped for this guard.</li>
+      <li><strong>A sideload outside the known staging shapes.</strong> The ClickFix DLL-sideload guard matches known hosts and hashes, signed-EXE plus unsigned-DLL pairs in user-writable staging folders, and known staging paths in Run values and scheduled tasks. Electron/Chromium-style app bundles, folders with more than eight DLLs, common bundled runtime DLLs and <code>Update.exe</code> are skipped by the pair heuristic, so a new host or DLL name in an ordinary-named folder or a validly signed rogue DLL can be missed. Nothing is removed or blocked for this guard.</li>
     </ul>
   </section>
 
@@ -295,9 +316,9 @@
     {
       "@type": "Article",
       "headline": "MrBeast Discord scam variants and what the remover detects",
-      "description": "What changes between MrBeast Discord scam variants, how the remover scores loaders, payloads, metadata and Startup persistence, plus ClickFix clipboard lures, fake AI editor extensions, fake Java runtime sideloads, the report-only browser hijack guard, the 2026 ClickFix AI agent abuse guard, the TerminalFix guard and paste forensics, and what it does not detect.",
+      "description": "What changes between MrBeast Discord scam variants, how the remover scores loaders, payloads, metadata and Startup persistence, plus ClickFix clipboard lures, fake AI editor extensions, fake Java runtime sideloads, the report-only browser hijack guard, the 2026 ClickFix AI agent abuse guard, the TerminalFix guard, the 2026 ClickFix DLL-sideload staging guard and what it does not detect.",
       "datePublished": "2026-12-14",
-      "dateModified": "2026-12-21",
+      "dateModified": "2026-12-22",
       "inLanguage": "en",
       "mainEntityOfPage": "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/mrbeast-discord-scam-variants.html",
       "author": { "@type": "Person", "name": "Pace1337", "url": "https://github.com/Pace1337" },

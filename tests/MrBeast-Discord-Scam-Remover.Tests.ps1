@@ -795,6 +795,387 @@ Describe 'TerminalFix guard' {
     }
 }
 
+Describe 'ClickFix sideload staging guard' {
+
+    BeforeAll {
+        function New-SideloadFolder {
+            param(
+                [string]$Folder,
+                [object[]]$Executables = @(),
+                [object[]]$Libraries = @()
+            )
+            return [pscustomobject]@{
+                Folder      = $Folder
+                Executables = $Executables
+                Libraries   = $Libraries
+            }
+        }
+    }
+
+    BeforeEach {
+        $script:Findings    = New-Object System.Collections.Generic.List[object]
+        $script:Targets     = @{}
+        $script:CheckBuffer = New-Object System.Collections.Generic.List[object]
+        $script:CheckOpen   = $false
+        $script:CheckName   = ''
+        $script:CheckCount  = 0
+        $script:SilentScan  = $true
+    }
+
+    It 'flags a known Windows host beside an unsigned Windows-named DLL as report-only High' {
+        $folder = Join-Path $TestDrive 'ProgramData\7168f7f870a45fbb'
+        $data = New-SideloadFolder -Folder $folder -Executables @(
+            [pscustomobject]@{
+                Name = 'LockScreenContentServer.exe'; Signed = $true
+                OriginalFilename = 'LockScreenContentServer.exe'; Company = 'Microsoft Corporation'
+            }
+        ) -Libraries @(
+            [pscustomobject]@{ Name = 'dui70.dll'; Signed = $false; SystemName = $true; Sha256 = '' }
+        )
+
+        Test-SideloadStaging -FolderData @($data) -RunValues @() -Tasks @()
+
+        $script:Findings.Count | Should -Be 1
+        $script:Findings[0].Rule | Should -Be 'SIDELOAD-STAGING'
+        $script:Findings[0].Severity | Should -Be 'High'
+        $script:Findings[0].Removable | Should -BeFalse
+        $script:Findings[0].Target | Should -Be $folder
+        $script:Findings[0].Evidence | Should -Match 'known ClickFix-abused host'
+        $script:Findings[0].Evidence | Should -Match 'LockScreenContentServer\.exe'
+        $script:Findings[0].Evidence | Should -Match 'dui70\.dll'
+        $script:Findings[0].Evidence | Should -Match 'Windows system DLL name'
+        $script:Findings[0].Detail | Should -Match 'Report-only'
+    }
+
+    It 'flags a signed host beside an unsigned Windows-named DLL in a random staging folder' {
+        $folder = Join-Path $TestDrive '1796497580968'
+        $data = New-SideloadFolder -Folder $folder -Executables @(
+            [pscustomobject]@{
+                Name = 'LegitTool.exe'; Signed = $true
+                OriginalFilename = 'LegitTool.exe'; Company = 'Example'
+            }
+        ) -Libraries @(
+            [pscustomobject]@{ Name = 'mscoree.dll'; Signed = $false; SystemName = $true; Sha256 = '' }
+        )
+
+        Test-SideloadStaging -FolderData @($data) -RunValues @() -Tasks @()
+
+        $script:Findings.Count | Should -Be 1
+        $script:Findings[0].Rule | Should -Be 'SIDELOAD-STAGING'
+        $script:Findings[0].Severity | Should -Be 'High'
+        $script:Findings[0].Removable | Should -BeFalse
+        $script:Findings[0].Evidence | Should -Match 'signed EXE: LegitTool\.exe'
+        $script:Findings[0].Evidence | Should -Match 'mscoree\.dll'
+    }
+
+    It 'flags a renamed signed host beside an unsigned non-system DLL in a random Temp folder' {
+        $folder = Join-Path $TestDrive 'i43ywgRqjOLKBriR'
+        $data = New-SideloadFolder -Folder $folder -Executables @(
+            [pscustomobject]@{
+                Name = 'DisplayHelper.exe'; Signed = $true
+                OriginalFilename = 'RealTool.exe'; Company = 'Contoso'
+            }
+        ) -Libraries @(
+            [pscustomobject]@{ Name = 'vendor42.dll'; Signed = $false; SystemName = $false; Sha256 = '' }
+        )
+
+        Test-SideloadStaging -FolderData @($data) -RunValues @() -Tasks @()
+
+        $script:Findings.Count | Should -Be 1
+        $script:Findings[0].Rule | Should -Be 'SIDELOAD-STAGING'
+        $script:Findings[0].Severity | Should -Be 'High'
+        $script:Findings[0].Removable | Should -BeFalse
+        $script:Findings[0].Evidence | Should -Match 'renamed signed EXE'
+        $script:Findings[0].Evidence | Should -Match 'RealTool\.exe'
+        $script:Findings[0].Evidence | Should -Match 'vendor42\.dll'
+    }
+
+    It 'matches CertEnrollCtrl.exe by file name even though its original name is EnrollComServer.exe' {
+        $folder = Join-Path $TestDrive ('stage-' + [guid]::NewGuid().ToString('N'))
+        $data = New-SideloadFolder -Folder $folder -Executables @(
+            [pscustomobject]@{
+                Name = 'CertEnrollCtrl.exe'; Signed = $true
+                OriginalFilename = 'EnrollComServer.exe'; Company = 'Microsoft Corporation'
+            }
+        )
+
+        Test-SideloadStaging -FolderData @($data) -RunValues @() -Tasks @()
+
+        $script:Findings.Count | Should -Be 1
+        $script:Findings[0].Rule | Should -Be 'SIDELOAD-STAGING'
+        $script:Findings[0].Severity | Should -Be 'High'
+        $script:Findings[0].Removable | Should -BeFalse
+        $script:Findings[0].Evidence | Should -Match 'known ClickFix-abused host'
+        $script:Findings[0].Evidence | Should -Match 'CertEnrollCtrl\.exe'
+    }
+
+    It 'does not flag a third-party abused host by name unless it was renamed' {
+        $folder = Join-Path $TestDrive ('stage-' + [guid]::NewGuid().ToString('N'))
+        $data = New-SideloadFolder -Folder $folder -Executables @(
+            [pscustomobject]@{
+                Name = 'topoedit.exe'; Signed = $true
+                OriginalFilename = 'topoedit.exe'; Company = 'Microsoft Corporation'
+            }
+        )
+
+        Test-SideloadStaging -FolderData @($data) -RunValues @() -Tasks @()
+
+        $script:Findings.Count | Should -Be 0
+    }
+
+    It 'flags a known ClickFix-abused signed host even without a DLL' {
+        $folder = Join-Path $TestDrive ('stage-' + [guid]::NewGuid().ToString('N'))
+        $data = New-SideloadFolder -Folder $folder -Executables @(
+            [pscustomobject]@{
+                Name = 'OptMatrix.exe'; Signed = $true
+                OriginalFilename = 'topoedit.exe'; Company = 'Microsoft Corporation'
+            }
+        )
+
+        Test-SideloadStaging -FolderData @($data) -RunValues @() -Tasks @()
+
+        $script:Findings.Count | Should -Be 1
+        $script:Findings[0].Rule | Should -Be 'SIDELOAD-STAGING'
+        $script:Findings[0].Severity | Should -Be 'High'
+        $script:Findings[0].Removable | Should -BeFalse
+        $script:Findings[0].Evidence | Should -Match 'known ClickFix-abused host'
+        $script:Findings[0].Evidence | Should -Match 'topoedit\.exe'
+    }
+
+    It 'flags a known ClickFix sideload DLL hash on its own' {
+        $folder = Join-Path $TestDrive ('stage-' + [guid]::NewGuid().ToString('N'))
+        $known = '041111392197f7d3b868b2cc03da05ef2900d419e5684aa49b7e24a173d77956'
+        $data = New-SideloadFolder -Folder $folder -Libraries @(
+            [pscustomobject]@{ Name = 'tedutil.dll'; Signed = $false; SystemName = $false; Sha256 = $known }
+        )
+
+        Test-SideloadStaging -FolderData @($data) -RunValues @() -Tasks @()
+
+        $script:Findings.Count | Should -Be 1
+        $script:Findings[0].Rule | Should -Be 'SIDELOAD-STAGING'
+        $script:Findings[0].Severity | Should -Be 'High'
+        $script:Findings[0].Removable | Should -BeFalse
+        $script:Findings[0].Evidence | Should -Match 'known ClickFix sideload DLL hash'
+        $script:Findings[0].Evidence | Should -Match 'tedutil\.dll'
+    }
+
+    It 'reviews an unsigned Windows-named DLL alone as Medium report-only' {
+        $folder = Join-Path $TestDrive ('stage-' + [guid]::NewGuid().ToString('N'))
+        $data = New-SideloadFolder -Folder $folder -Libraries @(
+            [pscustomobject]@{ Name = 'winmm.dll'; Signed = $false; SystemName = $true; Sha256 = '' }
+        )
+
+        Test-SideloadStaging -FolderData @($data) -RunValues @() -Tasks @()
+
+        $script:Findings.Count | Should -Be 1
+        $script:Findings[0].Rule | Should -Be 'SIDELOAD-REVIEW'
+        $script:Findings[0].Severity | Should -Be 'Medium'
+        $script:Findings[0].Removable | Should -BeFalse
+        $script:Findings[0].Evidence | Should -Match 'winmm\.dll'
+        $script:Findings[0].Detail | Should -Match 'Report-only'
+    }
+
+    It 'excludes Update.exe from host matching' {
+        $normal = Join-Path $TestDrive ('stage-' + [guid]::NewGuid().ToString('N'))
+        $system = Join-Path $TestDrive ('stage-' + [guid]::NewGuid().ToString('N'))
+        $data = @(
+            (New-SideloadFolder -Folder $normal -Executables @(
+                [pscustomobject]@{ Name = 'Update.exe'; Signed = $true; OriginalFilename = 'updater.exe'; Company = 'Squirrel' }
+            ) -Libraries @(
+                [pscustomobject]@{ Name = 'helper.dll'; Signed = $false; SystemName = $false; Sha256 = '' }
+            )),
+            (New-SideloadFolder -Folder $system -Executables @(
+                [pscustomobject]@{ Name = 'Update.exe'; Signed = $true; OriginalFilename = 'Update.exe'; Company = 'Squirrel' }
+            ) -Libraries @(
+                [pscustomobject]@{ Name = 'winmm.dll'; Signed = $false; SystemName = $true; Sha256 = '' }
+            ))
+        )
+
+        Test-SideloadStaging -FolderData $data -RunValues @() -Tasks @()
+
+        $script:Findings.Count | Should -Be 1
+        @($script:Findings | Where-Object { $_.Rule -eq 'SIDELOAD-STAGING' }).Count | Should -Be 0
+        $script:Findings[0].Rule | Should -Be 'SIDELOAD-REVIEW'
+        $script:Findings[0].Target | Should -Be $system
+        $script:Findings[0].Evidence | Should -Not -Match 'Update\.exe'
+    }
+
+    It 'leaves normal portable app pairs and signed DLLs alone' {
+        $portable = Join-Path $TestDrive ('stage-' + [guid]::NewGuid().ToString('N'))
+        $signedDll = Join-Path $TestDrive ('stage-' + [guid]::NewGuid().ToString('N'))
+        $data = @(
+            (New-SideloadFolder -Folder $portable -Executables @(
+                [pscustomobject]@{ Name = 'PortableApp.exe'; Signed = $true; OriginalFilename = 'PortableApp.exe'; Company = 'Example' }
+            ) -Libraries @(
+                [pscustomobject]@{ Name = 'vendor.dll'; Signed = $false; SystemName = $false; Sha256 = '' }
+            )),
+            (New-SideloadFolder -Folder $signedDll -Executables @(
+                [pscustomobject]@{ Name = 'PortableApp.exe'; Signed = $true; OriginalFilename = 'PortableApp.exe'; Company = 'Example' }
+            ) -Libraries @(
+                [pscustomobject]@{ Name = 'dui70.dll'; Signed = $true; SystemName = $true; Sha256 = '' }
+            ))
+        )
+
+        Test-SideloadStaging -FolderData $data -RunValues @() -Tasks @()
+
+        $script:Findings.Count | Should -Be 0
+    }
+
+    It 'scans roots for an unsigned Windows-named DLL and ignores ordinary files' {
+        $root = Join-Path $TestDrive ('sideload-root-' + [guid]::NewGuid().ToString('N'))
+        $bad = Join-Path $root 'stage1'
+        $good = Join-Path $root 'stage2'
+        New-Item -ItemType Directory -Path $bad -Force | Out-Null
+        New-Item -ItemType Directory -Path $good -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $bad 'winmm.dll') -Value 'MZ fake'
+        Set-Content -LiteralPath (Join-Path $good 'notes.txt') -Value 'hello'
+        Set-Content -LiteralPath (Join-Path $good 'vendor.dll') -Value 'MZ fake'
+
+        Test-SideloadStaging -Roots @([pscustomobject]@{ Path = $root; Depth = 2 }) -RunValues @() -Tasks @()
+
+        $script:Findings.Count | Should -Be 1
+        $script:Findings[0].Rule | Should -Be 'SIDELOAD-REVIEW'
+        $script:Findings[0].Severity | Should -Be 'Medium'
+        $script:Findings[0].Removable | Should -BeFalse
+        $script:Findings[0].Target | Should -Be $bad
+        $script:Findings[0].Evidence | Should -Match 'winmm\.dll'
+    }
+
+    It 'reviews a sideload pair in a normal-named folder as Medium report-only' {
+        $folder = Join-Path $TestDrive 'MyPortableApp'
+        $data = New-SideloadFolder -Folder $folder -Executables @(
+            [pscustomobject]@{
+                Name = 'LegitTool.exe'; Signed = $true
+                OriginalFilename = 'LegitTool.exe'; Company = 'Example'
+            }
+        ) -Libraries @(
+            [pscustomobject]@{ Name = 'winmm.dll'; Signed = $false; SystemName = $true; Sha256 = '' }
+        )
+
+        Test-SideloadStaging -FolderData @($data) -RunValues @() -Tasks @()
+
+        $script:Findings.Count | Should -Be 1
+        $script:Findings[0].Rule | Should -Be 'SIDELOAD-REVIEW'
+        $script:Findings[0].Severity | Should -Be 'Medium'
+        $script:Findings[0].Removable | Should -BeFalse
+        $script:Findings[0].Target | Should -Be $folder
+        $script:Findings[0].Evidence | Should -Match 'signed EXE: LegitTool\.exe'
+        $script:Findings[0].Evidence | Should -Match 'Windows system DLL name'
+        $script:Findings[0].Detail | Should -Match 'portable app or game mod'
+    }
+
+    It 'leaves an Electron-style app bundle in a random folder alone' {
+        $folder = Join-Path $TestDrive 'A1b2C3d4E5f6G7h8'
+        New-Item -ItemType Directory -Path (Join-Path $folder 'locales') -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $folder 'resources.pak') -Value 'pak'
+        $data = New-SideloadFolder -Folder $folder -Executables @(
+            [pscustomobject]@{
+                Name = 'App.exe'; Signed = $true
+                OriginalFilename = 'App.exe'; Company = 'Example'
+            }
+        ) -Libraries @(
+            [pscustomobject]@{ Name = 'winmm.dll'; Signed = $false; SystemName = $true; Sha256 = '' },
+            [pscustomobject]@{ Name = 'd3dcompiler_47.dll'; Signed = $false; SystemName = $true; Sha256 = '' }
+        )
+
+        Test-SideloadStaging -FolderData @($data) -RunValues @() -Tasks @()
+
+        $script:Findings.Count | Should -Be 0
+    }
+
+    It 'leaves folders with many DLLs alone' {
+        $folder = Join-Path $TestDrive 'B2c3D4e5F6g7H8i9'
+        New-Item -ItemType Directory -Path $folder -Force | Out-Null
+        $libraries = @()
+        for ($index = 1; $index -le 8; $index++) {
+            $libraries += [pscustomobject]@{ Name = ('vendor{0}.dll' -f $index); Signed = $false; SystemName = $false; Sha256 = '' }
+        }
+        $libraries += [pscustomobject]@{ Name = 'winmm.dll'; Signed = $false; SystemName = $true; Sha256 = '' }
+        $data = New-SideloadFolder -Folder $folder -Executables @(
+            [pscustomobject]@{
+                Name = 'App.exe'; Signed = $true
+                OriginalFilename = 'App.exe'; Company = 'Example'
+            }
+        ) -Libraries $libraries
+
+        Test-SideloadStaging -FolderData @($data) -RunValues @() -Tasks @()
+
+        $script:Findings.Count | Should -Be 0
+    }
+
+    It 'ignores common bundled runtime DLL names in the system-name check' {
+        $folder = Join-Path $TestDrive 'Z9y8X7w6V5u4T3s2'
+        $data = New-SideloadFolder -Folder $folder -Executables @(
+            [pscustomobject]@{
+                Name = 'App.exe'; Signed = $true
+                OriginalFilename = 'App.exe'; Company = 'Example'
+            }
+        ) -Libraries @(
+            [pscustomobject]@{ Name = 'd3dcompiler_47.dll'; Signed = $false; SystemName = $true; Sha256 = '' },
+            [pscustomobject]@{ Name = 'vcruntime140.dll'; Signed = $false; SystemName = $true; Sha256 = '' }
+        )
+
+        Test-SideloadStaging -FolderData @($data) -RunValues @() -Tasks @()
+
+        $script:Findings.Count | Should -Be 0
+    }
+
+    It 'recognises random staging folder names only' {
+        Test-SideloadStagingName -Folder 'C:\ProgramData\f8f33b09aed97a47' | Should -BeTrue
+        Test-SideloadStagingName -Folder 'C:\Users\Test\AppData\Local\Temp\1796497580968' | Should -BeTrue
+        Test-SideloadStagingName -Folder 'C:\Users\Test\AppData\Local\Temp\i43ywgRqjOLKBriR' | Should -BeTrue
+        Test-SideloadStagingName -Folder 'C:\ProgramData\DutekBot' | Should -BeTrue
+        Test-SideloadStagingName -Folder 'C:\Users\Test\Downloads\MyPortableApp' | Should -BeFalse
+        Test-SideloadStagingName -Folder 'C:\Users\Test\Downloads\stage1' | Should -BeFalse
+    }
+
+    It 'flags known persistence names and staging paths in Run values' {
+        $runValues = @(
+            [pscustomobject]@{ Key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'; Name = 'CertEnrollCtrl_Y0db6oZq9'; Value = 'C:\Users\Test\AppData\Local\Temp\CertEnrollCtrl.exe' },
+            [pscustomobject]@{ Key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'; Name = 'Updater'; Value = 'C:\ProgramData\f8f33b09aed97a47\CertEnrollCtrl.exe' },
+            [pscustomobject]@{ Key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'; Name = 'Stage'; Value = '%TEMP%\1796497580968\OptMatrix.exe' },
+            [pscustomobject]@{ Key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'; Name = 'Helper'; Value = 'C:\Users\Test\AppData\Local\Temp\i43ywgRqjOLKBriR\vb7to8.exe' },
+            [pscustomobject]@{ Key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'; Name = 'Normal'; Value = 'C:\Program Files\App\app.exe' }
+        )
+
+        Test-SideloadStaging -FolderData @() -RunValues $runValues -Tasks @()
+
+        $script:Findings.Count | Should -Be 4
+        @($script:Findings | Where-Object { $_.Rule -ne 'SIDELOAD-RUN' }).Count | Should -Be 0
+        @($script:Findings | Where-Object { $_.Removable }).Count | Should -Be 0
+        @($script:Findings | Where-Object { $_.Severity -eq 'High' }).Count | Should -Be 4
+        ($script:Findings | Where-Object { $_.Evidence -match 'persistence name' }).Target | Should -Match 'CertEnrollCtrl_Y0db6oZq9'
+        ($script:Findings | Where-Object { $_.Evidence -match '16-character hex' }).Evidence | Should -Match 'Huntress'
+        ($script:Findings | Where-Object { $_.Evidence -match '13-digit' }).Target | Should -Match 'Stage'
+        ($script:Findings | Where-Object { $_.Evidence -match 'Elastic' }).Target | Should -Match 'Helper'
+    }
+
+    It 'flags scheduled tasks by known name or staging path without removing them' {
+        $tasks = @(
+            [pscustomobject]@{
+                TaskName = 'LockScreenContentServer_qQrRrJiHX'; TaskPath = '\'
+                Actions = @([pscustomobject]@{ Execute = 'C:\Windows\System32\cmd.exe'; Arguments = '/c echo hi' })
+            },
+            [pscustomobject]@{
+                TaskName = 'UpdaterCheck'; TaskPath = '\Vendor\'
+                Actions = @([pscustomobject]@{ Execute = 'C:\ProgramData\DutekBot\SignExplorer32.exe'; Arguments = '' })
+            },
+            [pscustomobject]@{
+                TaskName = 'DailyBackup'; TaskPath = '\'
+                Actions = @([pscustomobject]@{ Execute = 'C:\Program Files\Backup\b.exe'; Arguments = '--run' })
+            }
+        )
+
+        Test-SideloadStaging -FolderData @() -RunValues @() -Tasks $tasks
+
+        $script:Findings.Count | Should -Be 2
+        @($script:Findings | Where-Object { $_.Rule -ne 'SIDELOAD-TASK' }).Count | Should -Be 0
+        @($script:Findings | Where-Object { $_.Removable }).Count | Should -Be 0
+        ($script:Findings | Where-Object { $_.Evidence -match 'task name' }).Target | Should -Be '\LockScreenContentServer_qQrRrJiHX'
+        ($script:Findings | Where-Object { $_.Evidence -match 'DutekBot' }).Target | Should -Be '\Vendor\UpdaterCheck'
+    }
+}
+
 Describe 'Editor extensions and Java sideload' {
 
     BeforeEach {
@@ -2316,9 +2697,10 @@ Describe 'Cleanup verification' {
     }
 
     It 'includes the new removal checks in the verification pass' {
-        $script:VerificationChecks.Count | Should -Be 21
+        $script:VerificationChecks.Count | Should -Be 22
         $script:VerificationChecks | Should -Contain 'Test-EditorExtensions'
         $script:VerificationChecks | Should -Contain 'Test-AiAgentAbuse'
+        $script:VerificationChecks | Should -Contain 'Test-SideloadStaging'
         $script:VerificationChecks | Should -Contain 'Test-JavaSideload'
         $script:VerificationChecks | Should -Contain 'Test-ClipboardLure'
         $script:VerificationChecks | Should -Contain 'Test-BrowserHijack'

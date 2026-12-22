@@ -11,16 +11,17 @@ that folder for good. The folder gets report.html and report.json alongside
 the manifest, and restore checks each file hash before putting it back.
 After a quarantine it runs the removal checks again and records whether
 anything is still there. It also checks browser extensions, policies and
-launch flags for hijacks, and looks for ClickFix and TerminalFix paste
-traces in PowerShell history and script-block logs.
+launch flags for hijacks, looks for ClickFix and TerminalFix paste
+traces in PowerShell history and script-block logs, and checks
+user-writable folders for ClickFix DLL-sideload staging pairs.
 
-Version 2.9.0. MIT. Built by Pace1337.
+Version 2.10.0. MIT. Built by Pace1337.
 #>
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference    = 'SilentlyContinue'
 
-$script:Version = '2.9.0'
+$script:Version = '2.10.0'
 $script:RunId   = Get-Date -Format 'yyyyMMdd-HHmmss'
 
 $script:QuarantineRoot = Join-Path $env:USERPROFILE 'MrBeastScam_Quarantine'
@@ -60,6 +61,7 @@ $script:VerificationChecks = @(
     'Test-DiscordClient',
     'Test-EditorExtensions',
     'Test-AiAgentAbuse',
+    'Test-SideloadStaging',
     'Test-FamilySignatures',
     'Test-JavaSideload',
     'Test-MaliciousProcesses',
@@ -220,6 +222,45 @@ $script:TerminalFixDomains = @(
     'cloudredirect.online',
     'forest-pet.com',
     'qurl.sh'
+)
+
+# 2026 ClickFix DLL-sideload staging campaigns (Huntress 2026-11-10,
+# Elastic Security Labs 2026-08-28, Deception.Pro 2026-12-15). Report-only:
+# these recognise sideloading folders in user-writable staging locations.
+# No domains or names are added to the hosts block or firewall.
+$script:SideloadSystemHosts = @(
+    'certenrollctrl.exe',
+    'enrollcomserver.exe',
+    'lockscreencontentserver.exe'
+)
+$script:SideloadNamedHosts = @(
+    'topoedit.exe',
+    'hearthstonedecktracker.exe',
+    'vb7to8.exe'
+)
+$script:SideloadKnownHashes = @{
+    'ED37C12FC4BEEA98722F6F308CEC45E6440C3089E1A002C837BED147FBEB0C52' = 'dui70.dll (Huntress ClickFix sideload chain)'
+    '041111392197F7D3B868B2CC03DA05EF2900D419E5684AA49B7E24A173D77956' = 'tedutil.dll (Deception.Pro SnappyClient chain)'
+}
+$script:SideloadKnownPersistence = @(
+    'certenrollctrl_y0db6ozq9',
+    'lockscreencontentserver_qqrrrjihx'
+)
+$script:SideloadStagingFolderNames = @('dutekbot')
+# Random-looking folder names seen in the reports: 16 hex characters
+# (ProgramData), 13 digits (Temp) and mixed-case alphanumeric with digits
+# (Temp). Normal app folders do not match.
+$script:SideloadStagingNamePattern = '^(?:[0-9a-f]{12,32}|[0-9]{8,20}|(?=[a-z0-9]{10,32}$)(?=.*[0-9])[a-z0-9]{10,32})$'
+$script:SideloadIgnoredDllPattern = '^(msvcp|msvcr|vcruntime|concrt|vccorlib|vcomp|ucrtbase|d3dcompiler)[a-z0-9_]*\.dll$'
+$script:SideloadAppMarkers = @(
+    '*.pak', 'icudtl.dat', 'ffmpeg.dll', 'libEGL.dll', 'libGLESv2.dll',
+    'vk_swiftshader.dll', 'v8_context_snapshot.bin', 'snapshot_blob.bin'
+)
+$script:SideloadAppDirs = @('locales', 'resources')
+$script:SideloadStandardProfileNames = @(
+    '3D Objects', 'AppData', 'Contacts', 'Desktop', 'Documents', 'Downloads',
+    'Favorites', 'Links', 'Music', 'Pictures', 'Saved Games', 'Searches',
+    'SendTo', 'Videos'
 )
 
 $script:FamilyNeedles      = @($script:KnownC2Domains) + @($script:FamilyMarkers)
@@ -2809,6 +2850,457 @@ function Test-TerminalFix {
 
 #endregion
 
+#region ClickFix sideload staging guard
+
+function Test-SideloadStagingName {
+    param([string]$Folder)
+
+    if (-not $Folder) { return $false }
+    $leaf = ''
+    try { $leaf = [IO.Path]::GetFileName($Folder.TrimEnd('\')) } catch { $leaf = '' }
+    if (-not $leaf) { return $false }
+    if ($script:SideloadStagingFolderNames -contains $leaf.ToLowerInvariant()) { return $true }
+    return ($leaf -match $script:SideloadStagingNamePattern)
+}
+
+function Test-SideloadAppFolder {
+    param(
+        [string]$Folder,
+        [object[]]$Libraries = @()
+    )
+
+    if ($Libraries.Count -gt 8) { return $true }
+    if (-not $Folder) { return $false }
+    if (-not (Test-Path -LiteralPath $Folder -PathType Container)) { return $false }
+
+    foreach ($marker in $script:SideloadAppMarkers) {
+        if (Test-Path -LiteralPath (Join-Path $Folder $marker) -PathType Leaf) { return $true }
+    }
+    foreach ($dir in $script:SideloadAppDirs) {
+        if (Test-Path -LiteralPath (Join-Path $Folder $dir) -PathType Container) { return $true }
+    }
+    return $false
+}
+
+function Get-SideloadPathHit {
+    param([string]$Text)
+
+    if (-not $Text) { return '' }
+    $expanded = $Text
+    try { $expanded = [Environment]::ExpandEnvironmentVariables($Text) } catch { }
+    $lower = $expanded.ToLowerInvariant()
+
+    if ($lower -match '\\programdata\\[0-9a-f]{16}\\') {
+        return '16-character hex staging folder under ProgramData from the 2026 Huntress ClickFix report'
+    }
+    if ($lower -match '\\programdata\\dutekbot\\') {
+        return 'DutekBot staging folder under ProgramData from the 2026 Deception.Pro report'
+    }
+    if ($lower -match '\\temp\\\d{13}\\') {
+        return '13-digit staging folder in Temp from the 2026 Deception.Pro report'
+    }
+    if ($lower -match '\\temp\\[a-z0-9]{16}\\vb7to8\.exe') {
+        return 'random Temp staging folder from the 2026 Elastic ClickFix report'
+    }
+    return ''
+}
+
+function Get-SideloadFolderVerdict {
+    param(
+        [string]$Folder,
+        [object[]]$Executables = @(),
+        [object[]]$Libraries = @()
+    )
+
+    $results = New-Object System.Collections.Generic.List[object]
+    if (-not $Folder) { return $results.ToArray() }
+
+    $signedHosts = New-Object System.Collections.Generic.List[object]
+    $renamedHosts = New-Object System.Collections.Generic.List[object]
+    $knownHosts = New-Object System.Collections.Generic.List[object]
+
+    foreach ($exe in @($Executables)) {
+        if (-not $exe) { continue }
+        $name = [string]$exe.Name
+        if (-not $name) { continue }
+
+        # Update.exe is a normal helper in many app folders and is excluded
+        # from this guard so updater folders never look like a sideload host.
+        if ($name -ieq 'Update.exe') { continue }
+        if (-not [bool]$exe.Signed) { continue }
+
+        $original = ''
+        try { $original = ([string]$exe.OriginalFilename).Trim() } catch { $original = '' }
+        $originalName = ''
+        if ($original) {
+            try { $originalName = [IO.Path]::GetFileName($original) } catch { $originalName = $original }
+        }
+        $company = ''
+        try { $company = ([string]$exe.Company).Trim() } catch { $company = '' }
+
+        $label = $name
+        if ($company) { $label = '{0} ({1})' -f $name, $company }
+
+        $nameLower = $name.ToLowerInvariant()
+        $origLower = $originalName.ToLowerInvariant()
+        $isRenamed = ($originalName -match '(?i)\.(exe|dll)$' -and ($originalName -ine $name))
+
+        $signedHosts.Add($exe) | Out-Null
+        if ($isRenamed) {
+            $renamedHosts.Add([pscustomobject]@{ Name = $name; Label = $label; Original = $originalName }) | Out-Null
+        }
+
+        $knownReason = ''
+        if (($script:SideloadSystemHosts -contains $nameLower) -or ($origLower -and ($script:SideloadSystemHosts -contains $origLower))) {
+            $knownReason = 'known Windows host binary'
+        } elseif ($isRenamed -and (($script:SideloadNamedHosts -contains $origLower) -or ($script:SideloadNamedHosts -contains $nameLower))) {
+            $knownReason = 'renamed known sideload host'
+        }
+        if ($knownReason) {
+            $knownHosts.Add([pscustomobject]@{ Name = $name; Label = $label; Original = $originalName; Reason = $knownReason }) | Out-Null
+        }
+    }
+
+    $unsignedNames = New-Object System.Collections.Generic.List[string]
+    $systemNames = New-Object System.Collections.Generic.List[string]
+    $knownHashNames = New-Object System.Collections.Generic.List[string]
+
+    foreach ($dll in @($Libraries)) {
+        if (-not $dll) { continue }
+        $name = [string]$dll.Name
+        if (-not $name) { continue }
+        $signed = [bool]$dll.Signed
+        $isSystemName = [bool]$dll.SystemName
+        $hash = ''
+        try { $hash = ([string]$dll.Sha256).ToUpperInvariant() } catch { $hash = '' }
+
+        if (-not $signed) {
+            if ($unsignedNames -notcontains $name) { $unsignedNames.Add($name) | Out-Null }
+            $isIgnoredName = ($name.ToLowerInvariant() -match $script:SideloadIgnoredDllPattern)
+            if ($isSystemName -and -not $isIgnoredName) {
+                if ($systemNames -notcontains $name) { $systemNames.Add($name) | Out-Null }
+            }
+        }
+        if ($hash -and $script:SideloadKnownHashes.ContainsKey($hash)) {
+            $knownHashNames.Add(('{0} ({1})' -f $name, $script:SideloadKnownHashes[$hash])) | Out-Null
+        }
+    }
+
+    $appLike = $false
+    if ($unsignedNames.Count -gt 0) {
+        $appLike = Test-SideloadAppFolder -Folder $Folder -Libraries $Libraries
+    }
+
+    $pairSystem  = (-not $appLike) -and ($signedHosts.Count -gt 0 -and $unsignedNames.Count -gt 0 -and $systemNames.Count -gt 0)
+    $pairRenamed = (-not $appLike) -and ($signedHosts.Count -gt 0 -and $unsignedNames.Count -gt 0 -and $renamedHosts.Count -gt 0)
+    $pairSignal  = ($pairSystem -or $pairRenamed)
+    $stagingName = Test-SideloadStagingName -Folder $Folder
+    $hasHigh     = (($knownHosts.Count -gt 0) -or ($knownHashNames.Count -gt 0) -or ($pairSignal -and $stagingName))
+    $hasReview   = ((-not $appLike) -and ($pairSignal -or ($systemNames.Count -gt 0)))
+    if (-not ($hasHigh -or $hasReview)) { return $results.ToArray() }
+
+    $evidence = New-Object System.Collections.Generic.List[string]
+    if ($pairSignal) {
+        $shownHosts = @($signedHosts | ForEach-Object { [string]$_.Name } | Select-Object -Unique | Select-Object -First 4) -join ', '
+        $shownDlls = @($unsignedNames | Select-Object -First 4) -join ', '
+        $evidence.Add(('signed EXE: {0}; unsigned DLL: {1}' -f $shownHosts, $shownDlls)) | Out-Null
+        if ($pairSystem) {
+            $evidence.Add(('DLL copies a Windows system DLL name: {0}' -f ((@($systemNames | Select-Object -Unique)) -join ', '))) | Out-Null
+        }
+        if ($pairRenamed) {
+            $evidence.Add(('renamed signed EXE: {0}' -f ((@($renamedHosts | ForEach-Object { '{0} (original {1})' -f $_.Name, $_.Original } | Select-Object -Unique)) -join ', '))) | Out-Null
+        }
+    }
+    if ($knownHosts.Count -gt 0) {
+        $evidence.Add(('known ClickFix-abused host: {0}' -f ((@($knownHosts | ForEach-Object { '{0} (original {1}; {2})' -f $_.Label, $_.Original, $_.Reason } | Select-Object -Unique)) -join ', '))) | Out-Null
+    }
+    if ($knownHashNames.Count -gt 0) {
+        $evidence.Add(('known ClickFix sideload DLL hash: {0}' -f ((@($knownHashNames | Select-Object -Unique)) -join ', '))) | Out-Null
+    }
+    if (-not $pairSignal -and $systemNames.Count -gt 0) {
+        $evidence.Add(('unsigned DLL with a Windows system DLL name: {0}' -f ((@($systemNames | Select-Object -Unique)) -join ', '))) | Out-Null
+    }
+
+    if ($hasHigh) {
+        $results.Add([pscustomobject]@{
+            Rule     = 'SIDELOAD-STAGING'
+            Severity = 'High'
+            Title    = 'ClickFix DLL sideload staging folder'
+            Detail   = 'Report-only: this folder matches the 2026 ClickFix DLL-sideloading pattern (a signed host with an unsigned DLL in a staging folder, a known abused signed executable, or a known malicious DLL hash). Do not run anything from it; inspect the folder and remove it yourself only if it is not a program you installed.'
+            Evidence = ($evidence -join '; ')
+        }) | Out-Null
+    } elseif ($pairSignal) {
+        $results.Add([pscustomobject]@{
+            Rule     = 'SIDELOAD-REVIEW'
+            Severity = 'Medium'
+            Title    = 'Possible DLL sideload pair worth checking'
+            Detail   = 'Report-only: a signed executable sits beside an unsigned DLL, but the folder name does not look like a staging folder. It may be a portable app or game mod; check the folder and do not run anything you did not install.'
+            Evidence = ($evidence -join '; ')
+        }) | Out-Null
+    } else {
+        $results.Add([pscustomobject]@{
+            Rule     = 'SIDELOAD-REVIEW'
+            Severity = 'Medium'
+            Title    = 'Unsigned Windows-named DLL in a user-writable folder'
+            Detail   = 'Report-only: an unsigned DLL has the same name as a Windows system DLL. It may be a leftover from a DLL-sideloading chain; check the folder before running anything from it.'
+            Evidence = ($evidence -join '; ')
+        }) | Out-Null
+    }
+
+    return $results.ToArray()
+}
+
+function Test-SideloadStaging {
+    param(
+        [object[]]$Roots = $null,
+        [object[]]$FolderData = $null,
+        [string]$SystemDir = '',
+        [string]$SystemDirX86 = '',
+        [object[]]$Tasks = $null,
+        [object[]]$RunValues = $null
+    )
+
+    Start-Check 'ClickFix DLL sideload staging'
+
+    $folders = @()
+
+    if ($null -ne $FolderData) {
+        $folders = @($FolderData)
+    } else {
+        if ($null -eq $Roots) {
+            $defaultRoots = New-Object System.Collections.ArrayList
+            [void]$defaultRoots.Add(@{ Path = $env:TEMP; Depth = 2 })
+            [void]$defaultRoots.Add(@{ Path = (Join-Path $env:SystemRoot 'Temp'); Depth = 2 })
+            [void]$defaultRoots.Add(@{ Path = $env:PUBLIC; Depth = 2 })
+            [void]$defaultRoots.Add(@{ Path = $env:ProgramData; Depth = 2 })
+            [void]$defaultRoots.Add(@{ Path = (Join-Path $env:USERPROFILE 'Downloads'); Depth = 1 })
+            [void]$defaultRoots.Add(@{ Path = $env:USERPROFILE; Depth = 0 })
+            [void]$defaultRoots.Add(@{ Path = $env:LOCALAPPDATA; Depth = 0 })
+
+            # One-off folders in the profile root, where the Deception.Pro
+            # chain unpacked its trojanized client. Standard shell folders
+            # and junctions are skipped so Desktop games and libraries are
+            # not walked.
+            $profilePath = [string]$env:USERPROFILE
+            if ($profilePath -and (Test-Path -LiteralPath $profilePath -PathType Container)) {
+                $knownPaths = @()
+                foreach ($special in @('Desktop', 'DesktopDirectory', 'MyDocuments', 'MyPictures', 'MyMusic', 'MyVideos', 'Favorites', 'ApplicationData', 'LocalApplicationData', 'StartMenu', 'Startup', 'SendTo', 'Recent', 'Templates', 'Programs')) {
+                    $known = ''
+                    try { $known = [Environment]::GetFolderPath($special) } catch { $known = '' }
+                    if ($known) { $knownPaths += $known.TrimEnd('\') }
+                }
+                $profileDirs = @()
+                try { $profileDirs = @(Get-ChildItem -LiteralPath $profilePath -Directory -Force -ErrorAction SilentlyContinue) } catch { $profileDirs = @() }
+                foreach ($dir in $profileDirs) {
+                    if (($dir.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { continue }
+                    if ($script:SideloadStandardProfileNames -contains $dir.Name) { continue }
+                    if ($dir.Name -like 'OneDrive*') { continue }
+                    $full = $dir.FullName.TrimEnd('\')
+                    $isKnown = $false
+                    foreach ($known in $knownPaths) {
+                        if ($full -ieq $known) { $isKnown = $true; break }
+                    }
+                    if ($isKnown) { continue }
+                    [void]$defaultRoots.Add(@{ Path = $dir.FullName; Depth = 0 })
+                }
+            }
+            $Roots = $defaultRoots.ToArray()
+        }
+        if (-not $SystemDir) { $SystemDir = Join-Path $env:SystemRoot 'System32' }
+        if (-not $SystemDirX86) { $SystemDirX86 = Join-Path $env:SystemRoot 'SysWOW64' }
+
+        $systemNames = @{}
+        foreach ($dir in @($SystemDir, $SystemDirX86)) {
+            if (-not $dir -or -not (Test-Path -LiteralPath $dir -PathType Container)) { continue }
+            try {
+                foreach ($item in @(Get-ChildItem -LiteralPath $dir -Filter '*.dll' -File -Force -ErrorAction SilentlyContinue)) {
+                    $systemNames[$item.Name.ToLowerInvariant()] = $true
+                }
+            } catch { }
+        }
+
+        $seen = @{}
+        $byFolder = @{}
+        foreach ($root in @($Roots)) {
+            if (-not $root) { continue }
+            $rootPath = ''
+            $rootDepth = 1
+            if ($root -is [string]) {
+                $rootPath = $root
+            } else {
+                try { $rootPath = [string]$root.Path } catch { $rootPath = '' }
+                try { if ($null -ne $root.Depth) { $rootDepth = [int]$root.Depth } } catch { }
+            }
+            if (-not $rootPath -or -not (Test-Path -LiteralPath $rootPath -PathType Container)) { continue }
+            if (Test-QuietPath $rootPath) { continue }
+
+            $files = @()
+            try {
+                $files = @(Get-ChildItem -LiteralPath $rootPath -File -Recurse -Depth $rootDepth -Force -ErrorAction SilentlyContinue |
+                    Where-Object { $_.Extension -ieq '.exe' -or $_.Extension -ieq '.dll' })
+            } catch {
+                $files = @()
+            }
+
+            foreach ($file in $files) {
+                if (Test-QuietPath $file.FullName) { continue }
+                if ($file.Name -ieq 'Update.exe') { continue }
+
+                $key = $file.FullName.ToLowerInvariant()
+                if ($seen.ContainsKey($key)) { continue }
+                $seen[$key] = $true
+
+                $folderKey = $file.DirectoryName.ToLowerInvariant()
+                if (-not $byFolder.ContainsKey($folderKey)) {
+                    $byFolder[$folderKey] = [pscustomobject]@{
+                        Folder      = $file.DirectoryName
+                        Executables = New-Object System.Collections.Generic.List[object]
+                        Libraries   = New-Object System.Collections.Generic.List[object]
+                    }
+                }
+
+                if ($file.Extension -ieq '.exe') {
+                    $version = $null
+                    try { $version = [Diagnostics.FileVersionInfo]::GetVersionInfo($file.FullName) } catch { }
+                    $original = ''
+                    $company = ''
+                    if ($version) {
+                        $original = [string]$version.OriginalFilename
+                        $company = ([string]$version.CompanyName).Trim()
+                    }
+                    $byFolder[$folderKey].Executables.Add([pscustomobject]@{
+                        Name             = $file.Name
+                        Path             = $file.FullName
+                        Signed           = (Test-IsSigned $file.FullName)
+                        OriginalFilename = $original
+                        Company          = $company
+                    }) | Out-Null
+                } else {
+                    $signed = Test-IsSigned $file.FullName
+                    $nameLower = $file.Name.ToLowerInvariant()
+                    $hash = ''
+                    if (-not $signed) { $hash = Get-FileSha256 $file.FullName }
+                    $byFolder[$folderKey].Libraries.Add([pscustomobject]@{
+                        Name       = $file.Name
+                        Path       = $file.FullName
+                        Signed     = $signed
+                        SystemName = $systemNames.ContainsKey($nameLower)
+                        Sha256     = $hash
+                    }) | Out-Null
+                }
+            }
+        }
+        $folders = @($byFolder.Values)
+    }
+
+    foreach ($folder in @($folders)) {
+        if (-not $folder) { continue }
+        $folderPath = [string]$folder.Folder
+        if (-not $folderPath) { continue }
+        if (Test-QuietPath $folderPath) { continue }
+
+        $executables = @($folder.Executables | ForEach-Object { $_ })
+        $libraries = @($folder.Libraries | ForEach-Object { $_ })
+        if ($executables.Count -eq 0 -and $libraries.Count -eq 0) { continue }
+
+        $verdicts = @(Get-SideloadFolderVerdict -Folder $folderPath -Executables $executables -Libraries $libraries)
+        foreach ($verdict in $verdicts) {
+            if (-not $verdict) { continue }
+            Add-Finding -Rule $verdict.Rule -Severity $verdict.Severity -Category 'Sideload' `
+                -Title $verdict.Title -Target $folderPath `
+                -Detail $verdict.Detail -Evidence $verdict.Evidence
+        }
+    }
+
+    # Autorun values and scheduled tasks from the same reports. The paths and
+    # value names are report-only and are not added to the hosts block.
+    if ($null -eq $RunValues) {
+        $RunValues = @()
+        $keys = @(
+            'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run',
+            'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce',
+            'HKLM:\Software\Microsoft\Windows\CurrentVersion\Run',
+            'HKLM:\Software\Microsoft\Windows\CurrentVersion\RunOnce',
+            'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run',
+            'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\RunOnce',
+            'HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer\Run',
+            'HKLM:\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer\Run'
+        )
+        foreach ($key in $keys) {
+            if (-not (Test-Path -LiteralPath $key)) { continue }
+            $item = $null
+            try { $item = Get-Item -LiteralPath $key -ErrorAction Stop } catch { continue }
+            foreach ($name in $item.GetValueNames()) {
+                $value = [string]$item.GetValue($name)
+                if (-not $value) { continue }
+                $RunValues += [pscustomobject]@{ Key = $key; Name = $name; Value = $value }
+            }
+        }
+    }
+
+    foreach ($entry in @($RunValues)) {
+        if (-not $entry) { continue }
+        $keyName = [string]$entry.Key
+        $valueName = [string]$entry.Name
+        $value = [string]$entry.Value
+        if (-not $valueName -or -not $value) { continue }
+
+        $hit = ''
+        if ($script:SideloadKnownPersistence -contains $valueName.ToLowerInvariant()) {
+            $hit = ('known {0} persistence name from the 2026 ClickFix sideload reports' -f $valueName)
+        }
+        if (-not $hit) { $hit = Get-SideloadPathHit -Text $value }
+        if (-not $hit) { continue }
+
+        Add-Finding -Rule 'SIDELOAD-RUN' -Severity High -Category 'Sideload' `
+            -Title 'Autorun value from a 2026 ClickFix DLL-sideload chain' `
+            -Target ('{0} :: {1}' -f (Format-ShortPath $keyName), $valueName) `
+            -Detail ('{0}. Report-only: check the value in Registry Editor and remove it yourself if it is not yours.' -f (Format-ShortPath $value)) `
+            -Evidence $hit
+    }
+
+    if ($null -eq $Tasks) {
+        $Tasks = @()
+        try { $Tasks = @(Get-ScheduledTask -ErrorAction Stop) } catch { $Tasks = @() }
+    }
+    foreach ($task in @($Tasks)) {
+        if (-not $task) { continue }
+        $taskName = ''
+        $taskPath = ''
+        try { $taskName = [string]$task.TaskName; $taskPath = [string]$task.TaskPath } catch { }
+        if (-not $taskName) { continue }
+
+        $hit = ''
+        if ($script:SideloadKnownPersistence -contains $taskName.ToLowerInvariant()) {
+            $hit = ('known {0} task name from the 2026 ClickFix sideload reports' -f $taskName)
+        }
+        $shownLine = ''
+        if (-not $hit) {
+            $actions = @()
+            try { $actions = @($task.Actions) } catch { $actions = @() }
+            foreach ($action in $actions) {
+                if (-not $action) { continue }
+                $line = ('{0} {1}' -f $action.Execute, $action.Arguments).Trim()
+                if (-not $line) { continue }
+                $lineHit = Get-SideloadPathHit -Text $line
+                if ($lineHit) { $hit = $lineHit; $shownLine = $line; break }
+            }
+        }
+        if (-not $hit) { continue }
+
+        $fullName = ('{0}{1}' -f $taskPath, $taskName)
+        $detail = 'Report-only: review the task in Task Scheduler and remove it yourself if it is not yours.'
+        if ($shownLine) { $detail = ('{0}. {1}' -f (Format-ShortPath $shownLine), $detail) }
+        Add-Finding -Rule 'SIDELOAD-TASK' -Severity High -Category 'Sideload' `
+            -Title 'Scheduled task from a 2026 ClickFix DLL-sideload chain' `
+            -Target $fullName -Detail $detail -Evidence $hit
+    }
+
+    Stop-Check
+}
+
+#endregion
+
 #region browser hijack guard
 
 function Test-BrowserStoreUpdateUrl {
@@ -5277,6 +5769,7 @@ function Invoke-Main {
     Test-EditorExtensions
     Test-AiAgentAbuse
     Test-TerminalFix
+    Test-SideloadStaging
     Test-FamilySignatures
     Test-JavaSideload
     Test-MaliciousProcesses

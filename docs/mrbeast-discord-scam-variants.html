@@ -4,18 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MrBeast Discord Scam Variants and Detection Limits | Pace1337</title>
-<meta name="description" content="What changes between MrBeast Discord scam variants, how the remover scores loaders, payloads, metadata and Startup persistence, plus ClickFix clipboard lures, fake AI editor extensions, fake Java runtime sideloads, the browser hijack guard, the 2026 ClickFix AI agent abuse guard, the TerminalFix guard, the 2026 ClickFix DLL-sideload staging guard and what it does not detect.">
+<meta name="description" content="Which variants of the MrBeast Discord scam malware and the 2026 ClickFix campaigns the remover detects, how it decides, and what it does not catch.">
 <meta name="robots" content="index, follow">
 <meta name="author" content="Pace1337">
 <link rel="canonical" href="https://pace1337.github.io/MrBeast-Discord-Scam-Remover/mrbeast-discord-scam-variants.html">
 <meta property="og:type" content="article">
 <meta property="og:title" content="MrBeast Discord Scam Variants and Detection Limits">
-<meta property="og:description" content="The kit is rebuilt per victim. This page explains what is matched, why, and where the limits are.">
+<meta property="og:description" content="How the remover recognises variants, what it removes, and what it does not catch.">
 <meta property="og:url" content="https://pace1337.github.io/MrBeast-Discord-Scam-Remover/mrbeast-discord-scam-variants.html">
 <meta property="og:site_name" content="MrBeast Discord Scam Remover">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="MrBeast Discord Scam Variants and Detection">
-<meta name="twitter:description" content="What changes between variants, the detection layers, and what the remover does not catch.">
+<meta name="twitter:description" content="How the remover recognises variants, what it removes, and what it does not catch.">
 <link rel="stylesheet" href="site.css">
 </head>
 <body>
@@ -45,7 +45,7 @@
     <a class="btn btn-primary" href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/releases/latest">Download the remover</a>
     <a class="btn btn-ghost" href="remove-mrbeast-discord-scam.html">Step-by-step removal guide</a>
   </div>
-  <p class="meta">By <a href="https://github.com/Pace1337">Pace1337</a> · Published <time datetime="2026-12-14">December 14, 2026</time> · Updated <time datetime="2026-12-24">December 24, 2026</time> · Detection notes</p>
+  <p class="meta">By <a href="https://github.com/Pace1337">Pace1337</a> · Published <time datetime="2026-12-14">December 14, 2026</time> · Updated <time datetime="2026-12-25">December 25, 2026</time> · Detection notes</p>
 
   <section>
     <h2>What changes between variants</h2>
@@ -105,6 +105,8 @@
           <tr><td>AI agent abuse guard</td><td>Fake PDF Viewer staging folders and runner files (<code>run-ai.ps1</code>, <code>prompt.md</code>, <code>prompt-default.json</code>), the known <code>kklpcoclpjjfiboodbmcpogicnanoopp</code> extension or a <code>wln.ink</code> extension manifest, the <code>PDFViewerMaintenance</code> task, processes referencing <code>wln.ink</code>/<code>run-ai.ps1</code> or PDFViewer, <code>OPENCODE_CONFIG</code> overrides and OpenCode config markers</td><td>High for runner files, known extension ID or <code>wln.ink</code> manifest, known task, process and <code>wln.ink</code>/runner config: removed. Medium for a staging folder alone or a PDFViewer-only config mention: asked about. <code>wln.ink</code> is not added to hosts or firewall</td></tr>
           <tr><td>ClickFix DLL sideload guard</td><td>Known abused Windows hosts (<code>CertEnrollCtrl.exe</code>/<code>EnrollComServer.exe</code>, <code>LockScreenContentServer.exe</code>) beside unsigned DLLs, renamed third-party hosts (<code>topoedit.exe</code> as <code>OptMatrix.exe</code>, <code>HearthstoneDeckTracker.exe</code> as <code>SignExplorer32.exe</code>, <code>vb7to8.exe</code>), known <code>dui70.dll</code> and <code>tedutil.dll</code> hashes, signed EXE plus unsigned DLL pairs in user-writable staging folders, and matching Run values or scheduled tasks</td><td>High for known hosts and hashes and for pairs in random staging folders, a renamed host or a Windows system-DLL name collision: quarantined. Medium for pairs or Windows-named DLLs in ordinary folders: asked about. Electron/Chromium app bundles, folders with more than eight DLLs, <code>Update.exe</code> and common bundled runtime DLLs are skipped by the pair heuristic</td></tr>
           <tr><td>KongTuke and CrashFix guard</td><td>SUOMIRAT files in <code>%APPDATA%\Microsoft\Windows\Themes</code> or Public, worm markers in scripts, the hidden <code>Explorer\b0</code> browser profile, the NexShield extension ID, ModeloRAT in <code>WPy64-*</code>, renamed <code>finger.exe</code>, matching Run values, tasks and processes</td><td>High, removed; changed scripts are repaired and kept</td></tr>
+          <tr><td>Fake cheat and GTA 6 guard</td><td>Fake <code>RuntimeBroker.exe</code>, loader folders, <code>pkg.cache</code> product folders, 126 hashes, hidden task names, registry modules</td><td>High, removed; a signed program or an unknown layout is asked about</td></tr>
+          <tr><td>Weakened security settings</td><td>Defender exclusions, cloud protection, SmartScreen, blocked Windows tools</td><td>Known malware exclusions are removed; everything else is asked about</td></tr>
           <tr><td>Hidden logon hooks</td><td><code>UserInitMprLogonScript</code>, Command Processor <code>AutoRun</code>, legacy <code>Load</code> and <code>Run</code>, screen saver path, local Group Policy scripts, batch files in Startup</td><td>High with a known pattern: removed. Otherwise asked about</td></tr>
           <tr><td>Source-code infection</td><td>SDK <code>windows.h</code>, <code>.vcxproj</code> <code>PreBuildEvent</code> or <code>imgui_impl_win32.cpp</code> with known markers or a hidden download</td><td>A malicious <code>PreBuildEvent</code> is emptied. SDK and ImGui files are asked about; restore a clean copy</td></tr>
         </tbody>
@@ -139,12 +141,12 @@
 
   <section>
     <h2>What happens to each finding</h2>
-    <p>Version 3.0.0 resolves what it finds instead of only listing it. Every finding falls into one of these groups:</p>
+    <p>Since version 3.0.0 the tool resolves what it finds instead of only listing it. Every finding falls into one of these groups:</p>
     <ul>
       <li><strong>Confirmed infection, one question.</strong> Files and folders move to quarantine. Running malware is stopped. Run values, scheduled tasks, WMI consumers, logon hooks and forced extensions are removed. Changed Windows settings such as <code>Winlogon\Shell</code> go back to their default.</li>
       <li><strong>Repaired, not deleted.</strong> A modified Discord loader gets its original line back. The worm block is cut out of your scripts. A malicious <code>PreBuildEvent</code> is emptied and the project stays. A bad launch flag is taken off a browser shortcut. C2 lines are removed from the hosts file. These are part of the same question.</li>
-      <li><strong>Could be yours, asked one by one.</strong> Unsigned programs, unknown tasks, a service in a user folder, unpacked extensions, debugger entries, your own logon script, or Windows Defender turned off. The default is no.</li>
-      <li><strong>Leftover traces, one question.</strong> The pasted command in Run dialog and PowerShell history, and bad domains in the DNS cache.</li>
+      <li><strong>Could be yours, asked one by one.</strong> Unsigned programs, unknown tasks, a service in a user folder, unpacked extensions, debugger entries, your own logon script, broad Defender exclusions, SmartScreen or Windows Defender turned off, or a blocked Task Manager. The default is no.</li>
+      <li><strong>Leftover traces, one question.</strong> The pasted command in the Run dialog, File Explorer address bar and PowerShell history, and bad domains in the DNS cache.</li>
       <li><strong>Evidence, left alone.</strong> Prefetch, BAM, the PowerShell event log, recent writes to saved-password files, the Discord token store and known Discord mods. They are proof or your own choice, and there is nothing to remove.</li>
     </ul>
     <p>Files, folders, registry values, tasks and repaired files are backed up first and can be put back on the next run. A stopped process, the DNS cache and Windows Defender have nothing to put back, a clipboard copy is never put back, and a WMI consumer is saved as text and has to be re-created by hand.</p>
@@ -242,6 +244,18 @@
   </section>
 
   <section>
+    <h2>Fake game cheats and GTA 6 installers</h2>
+    <p>Version 3.1.0 adds detection for the December 2026 campaigns against players. Four signals are used, and a file name alone is never one of them.</p>
+    <ul>
+      <li><strong>Location.</strong> A program with a Windows name outside System32, or <code>Application.exe</code> in a folder with one of four fixed prefixes.</li>
+      <li><strong>Hash.</strong> 126 known hashes, 104 of them archives from fake GitHub projects.</li>
+      <li><strong>Task and registry names.</strong> Huntress saw these stay the same while the program was rebuilt for every download.</li>
+      <li><strong>Command shape.</strong> <code>curl</code> piped into PowerShell, letters cut out of Windows variables, or 40 or more spaces before a harmless-looking path.</li>
+    </ul>
+    <p><a href="fake-gta-6-game-cheat-malware.html">Fake GTA 6 downloads and game cheats: how to check your PC</a> has the file list, the manual checks and the clean-up steps.</p>
+  </section>
+
+  <section>
     <h2>Hidden logon hooks and policy scripts</h2>
     <p>Version 2.11.0 also reads the places that start a program at logon without showing up in the Startup folder or in Task Manager. SUOMIRAT looks through these same places when it installs itself. A confirmed hook is removed after one yes; any other is asked about first:</p>
     <ul>
@@ -290,6 +304,7 @@
       <li><strong>A renamed AI agent campaign.</strong> The AI agent abuse guard matches known folder names (<code>PDFViewer</code>, <code>PDFViewerExt</code>), runner filenames, the <code>kklpcoclpjjfiboodbmcpogicnanoopp</code> extension ID, a manifest that references <code>wln.ink</code>, the <code>PDFViewerMaintenance</code> task name, process command lines and <code>OPENCODE_CONFIG</code> values or config markers. A new folder name, extension ID without <code>wln.ink</code> in its manifest, task name or domain is missed. A single staging folder or PDFViewer config mention is Medium, and the tool asks about it.</li>
       <li><strong>A renamed TerminalFix campaign.</strong> The TerminalFix guard matches the four known backup-vendor staging folder names, hidden three-digit profile folders with <code>bin.exe</code>, <code>Public\python\client.py</code>, Run values and task actions pointing at those paths, and processes from those paths or with ClickFix-style command lines. A renamed staging folder, a moved client with no matching path or domain, or a different Run value that points elsewhere  is missed.</li>
       <li><strong>A sideload outside the known staging shapes.</strong> The ClickFix DLL-sideload guard matches known hosts and hashes, signed-EXE plus unsigned-DLL pairs in user-writable staging folders, and known staging paths in Run values and scheduled tasks. Electron/Chromium-style app bundles, folders with more than eight DLLs, common bundled runtime DLLs and <code>Update.exe</code> are skipped by the pair heuristic, so a new host or DLL name in an ordinary-named folder or a validly signed rogue DLL can be missed.</li>
+      <li><strong>A rebuilt fake cheat.</strong> Fake cheat findings match the folders, task names, registry entries and hashes reported in December 2026. The programs are rebuilt for every download, so a new archive in Downloads can be missed until it runs. Defender exclusions can only be read in an administrator window and while Defender is on.</li>
       <li><strong>A renamed KongTuke campaign.</strong> KongTuke guard findings match known file names, hashes, markers and the NexShield extension ID. SUOMIRAT changes its domains by algorithm, so only a few fixed names are looked up in the DNS cache. A renamed file or a new marker is missed, and changed scripts on other PCs or network drives are not checked: run the tool on each PC.</li>
       <li><strong>Domain-managed logon scripts.</strong> The logon hook check reads the current user and the local policy files. Scripts pushed by a company domain are not listed, and a hook you or your administrator set is Medium: the tool asks, and the default is no.</li>
     </ul>
@@ -325,6 +340,7 @@
   <section>
     <h2>Keep reading</h2>
     <p>
+      <a href="fake-gta-6-game-cheat-malware.html">Fake GTA 6 downloads and game cheats</a> ·
       <a href="remove-mrbeast-discord-scam.html">How to remove the MrBeast Discord scam malware</a> ·
       <a href="adobearm-s836-removal.html">AdobeARM.exe, S836.ps1 and curandle.txt explained</a> ·
       <a href="mrbeast-discord-scam-analysis.html">Full chain analysis with hashes</a> ·
@@ -336,6 +352,7 @@
 
 <footer>
   <div class="wrap">
+    <p><a href="index.html">Home</a> · <a href="remove-mrbeast-discord-scam.html">Removal guide</a> · <a href="fake-gta-6-game-cheat-malware.html">Fake GTA 6 and cheats</a> · <a href="adobearm-s836-removal.html">AdobeARM files</a> · <a href="mrbeast-discord-scam-analysis.html">Full analysis</a> · <a href="mrbeast-discord-scam-variants.html">Variants</a></p>
     <p>MrBeast Discord Scam Remover · MIT license · 2026 · maintained by <a href="https://github.com/Pace1337">Pace1337</a></p>
     <p>The tool targets one malware family. It is not an antivirus and it cannot clean other infections or restore stolen credentials.</p>
   </div>
@@ -350,7 +367,7 @@
       "headline": "MrBeast Discord scam variants and what the remover detects",
       "description": "What changes between MrBeast Discord scam variants, how the remover scores loaders, payloads, metadata and Startup persistence, plus ClickFix clipboard lures, fake AI editor extensions, fake Java runtime sideloads, the browser hijack guard, the 2026 ClickFix AI agent abuse guard, the TerminalFix guard, the 2026 ClickFix DLL-sideload staging guard and what it does not detect.",
       "datePublished": "2026-12-14",
-      "dateModified": "2026-12-24",
+      "dateModified": "2026-12-25",
       "inLanguage": "en",
       "mainEntityOfPage": "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/mrbeast-discord-scam-variants.html",
       "author": { "@type": "Person", "name": "Pace1337", "url": "https://github.com/Pace1337" },

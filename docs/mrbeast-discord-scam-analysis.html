@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MrBeast Discord Scam Analysis: Fake Cloudflare, PowerShell Loader, AdobeARM Implant | Pace1337</title>
-<meta name="description" content="Static analysis of the MrBeast Discord scam chain: fake Cloudflare page, ClickFix PowerShell loader S836.ps1, unsigned AdobeARM implant in AppData, Startup persistence, hashes and indicators of compromise.">
+<meta name="description" content="Technical analysis of the MrBeast Discord scam malware: fake Cloudflare page, PowerShell loader, AdobeARM implant, persistence, hashes and C2 addresses.">
 <meta name="robots" content="index, follow">
 <meta name="author" content="Pace1337">
 <link rel="canonical" href="https://pace1337.github.io/MrBeast-Discord-Scam-Remover/mrbeast-discord-scam-analysis.html">
@@ -43,7 +43,7 @@
     <a class="btn btn-primary" href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/releases/latest">Download the remover</a>
     <a class="btn btn-ghost" href="remove-mrbeast-discord-scam.html">Step-by-step removal guide</a>
   </div>
-  <p class="meta">By <a href="https://github.com/Pace1337">Pace1337</a> · Published <time datetime="2026-12-14">December 14, 2026</time> · Updated <time datetime="2026-12-24">December 24, 2026</time> · Static analysis only, no sample executed</p>
+  <p class="meta">By <a href="https://github.com/Pace1337">Pace1337</a> · Published <time datetime="2026-12-14">December 14, 2026</time> · Updated <time datetime="2026-12-25">December 25, 2026</time> · Static analysis only, no sample executed</p>
 
   <p class="note">
     Date of infection: <strong>2026-12-13</strong>. Analysis: static only, no
@@ -163,6 +163,7 @@ SHA-256 : 732CB4ED71E84810C4EFFC9AD84734B67AF0D590E217EDE06C710E7B79200F46</pre>
 
     <h3>Metadata</h3>
     <p>The version resource is fabricated:</p>
+    <div class="table-scroll">
     <table class="table">
       <thead>
         <tr><th>Field</th><th>Value</th></tr>
@@ -175,6 +176,7 @@ SHA-256 : 732CB4ED71E84810C4EFFC9AD84734B67AF0D590E217EDE06C710E7B79200F46</pre>
         <tr><td>InternalName</td><td><code>cleanmgr</code></td></tr>
       </tbody>
     </table>
+    </div>
     <p>
       Enough to survive a casual look in Task Manager, not enough to survive
       <code>Get-AuthenticodeSignature</code>.
@@ -475,6 +477,7 @@ Get-NetTCPConnection -ErrorAction SilentlyContinue |
   <section>
     <h2>Keep reading</h2>
     <p>
+      <a href="fake-gta-6-game-cheat-malware.html">Fake GTA 6 downloads and game cheats</a> ·
       <a href="remove-mrbeast-discord-scam.html">How to remove the MrBeast Discord scam malware</a> ·
       <a href="adobearm-s836-removal.html">AdobeARM.exe, S836.ps1 and curandle.txt explained</a> ·
       <a href="mrbeast-discord-scam-variants.html">Variants and detection limits</a> ·
@@ -486,6 +489,7 @@ Get-NetTCPConnection -ErrorAction SilentlyContinue |
 
 <footer>
   <div class="wrap">
+    <p><a href="index.html">Home</a> · <a href="remove-mrbeast-discord-scam.html">Removal guide</a> · <a href="fake-gta-6-game-cheat-malware.html">Fake GTA 6 and cheats</a> · <a href="adobearm-s836-removal.html">AdobeARM files</a> · <a href="mrbeast-discord-scam-analysis.html">Full analysis</a> · <a href="mrbeast-discord-scam-variants.html">Variants</a></p>
     <p>MrBeast Discord Scam Remover · MIT license · 2026 · maintained by <a href="https://github.com/Pace1337">Pace1337</a></p>
     <p>The tool targets one malware family. It is not an antivirus and it cannot clean other infections or restore stolen credentials.</p>
   </div>
@@ -500,7 +504,7 @@ Get-NetTCPConnection -ErrorAction SilentlyContinue |
       "headline": "MrBeast Discord scam analysis: fake Cloudflare, PowerShell loader, AdobeARM implant",
       "description": "Static analysis of the MrBeast Discord scam chain: fake Cloudflare page, ClickFix PowerShell loader S836.ps1, unsigned AdobeARM implant in AppData, Startup persistence, hashes and indicators of compromise.",
       "datePublished": "2026-12-14",
-      "dateModified": "2026-12-24",
+      "dateModified": "2026-12-25",
       "inLanguage": "en",
       "mainEntityOfPage": "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/mrbeast-discord-scam-analysis.html",
       "author": { "@type": "Person", "name": "Pace1337", "url": "https://github.com/Pace1337" },

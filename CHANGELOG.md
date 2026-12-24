@@ -2,6 +2,22 @@
 
 All notable changes to this project are documented here. Maintained by [Pace1337](https://github.com/Pace1337).
 
+## 3.1.0 - 2026-12-25
+
+The Christmas update. It covers the malware aimed at players in December 2026 and repairs the security settings that malware switches off.
+
+- **Fake game cheats and GTA 6 installers.** Finds and removes Mops Stealer (Socket, 2026-12-07; Huntress, 2026-12-10), the infostealer from fake GitHub release pages (SafeDep, 2026-12-09; JFrog, 2026-12-01), REVSTEALER and the AutoIt loader from fake GTA 6 downloads (Huntress), and the every-minute task from fake install pages for AI coding tools (Push Security, 2026-12-18). Files, tasks, Run values, registry entries and processes are handled after one yes. Rules: `FAKECHEAT-*`.
+- **Downloads are checked by hash.** Campaign file names in Downloads, on the Desktop and in Temp are compared with 126 known hashes, 104 of them fake cheat archives. A matching name alone is ignored.
+- **Tasks hidden below `\Microsoft\`.** The general task check skips the Windows folders. Four exact names used by Mops Stealer are now looked up there.
+- **Defender exclusions.** Exclusions added by the malware are removed, together with the broad ones next to them. Other broad exclusions are asked about one by one. Single program folders are ignored. Rule: `DEFENDER-EXCLUSION`.
+- **More repairs, always asked first:** Defender cloud protection and sample submission, SmartScreen, and a blocked Task Manager, Registry Editor or Command Prompt. When Defender exclusions from the malware are present, cloud protection is part of the confirmed items. Rules: `DEFENDER-CLOUD-OFF`, `SMARTSCREEN-OFF`, `SMARTSCREEN-POLICY`, `TOOL-LOCKED`.
+- **FileFix.** Commands pasted into the File Explorer address bar are found and can be cleaned like the Run dialog history. Rule: `FILEFIX`.
+- ClickFix scoring recognises `curl` piped into PowerShell, program names spelled with `%PUBLIC:~-1%` and long runs of spaces that hide the command.
+- Restore puts removed exclusions, cloud settings and registry entries back.
+- 13 campaign domains and the DuckDNS fallback names are looked up in the DNS cache as Low traces. Two addresses are compared with open connections. The hosts block and firewall rules stay at 27 domains and five addresses.
+- New page: [fake GTA 6 downloads and game cheats](https://pace1337.github.io/MrBeast-Discord-Scam-Remover/fake-gta-6-game-cheat-malware.html), with checks you can do by hand. All pages now link to each other and have short, accurate descriptions.
+- The verification pass now re-runs 29 removal checks. 23 new Pester tests cover the new checks, the repairs, the restore and the limits, 253 in total.
+
 ## 3.0.0 - 2026-12-24
 
 The tool now resolves what it detects. Earlier versions found the 2026 campaigns but only listed them. This version removes or repairs them after you say yes, with a backup of everything first.

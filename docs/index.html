@@ -4,19 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MrBeast Discord Scam Remover — MrBeast Malware &amp; Hack Removal for Windows</title>
-<meta name="description" content="Finds, removes and repairs the MrBeast Discord scam malware on Windows: the fake giveaway loader, the AdobeARM implant, its Startup persistence, a modified Discord client, hijacked browser extensions and the 2026 ClickFix campaigns. Everything is backed up first and can be restored.">
+<meta name="description" content="Free Windows tool that finds, removes and repairs the MrBeast Discord scam malware, fake GTA 6 installers and ClickFix infections. Every change can be undone.">
 <meta name="robots" content="index, follow">
 <meta name="author" content="Pace1337">
 <meta name="google-site-verification" content="0MFXaJdMx6Dq0XVj2AwihKd5j5_cU7tNOkybjR92uck">
 <link rel="canonical" href="https://pace1337.github.io/MrBeast-Discord-Scam-Remover/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="MrBeast Discord Scam Remover — Malware &amp; Hack Removal for Windows">
-<meta property="og:description" content="Checks whether the fake MrBeast giveaway installed anything, shows every file and registry entry, and removes it only after you say yes.">
+<meta property="og:description" content="Checks whether a fake giveaway, cheat or installer infected your PC, shows every file, and removes it only after you say yes.">
 <meta property="og:url" content="https://pace1337.github.io/MrBeast-Discord-Scam-Remover/">
 <meta property="og:site_name" content="MrBeast Discord Scam Remover">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="MrBeast Discord Scam Remover">
-<meta name="twitter:description" content="Find and remove the MrBeast Discord scam malware on Windows. Quarantine first, inspect the folder, then decide. No switches.">
+<meta name="twitter:description" content="Checks whether a fake giveaway, cheat or installer infected your PC, shows every file, and removes it only after you say yes.">
 <link rel="stylesheet" href="site.css">
 </head>
 <body>
@@ -39,7 +39,7 @@
     The check is a PowerShell command. If you pasted it, this tool finds
     the loader, the 5.9 MB payload disguised as Adobe ARM, and the Startup
     shortcut that keeps it alive, and removes them after you say yes.
-    Version 3.0.0 resolves what it detects: it stops the malware, removes
+    It resolves what it detects: it stops the malware, removes
     its tasks, Run values and extensions, and repairs what was changed, such
     as the Discord loader, your scripts, browser shortcuts and Windows
     settings. Everything is backed up in a quarantine folder first, anything
@@ -51,7 +51,7 @@
     <a class="btn btn-primary" href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/releases/latest">Download for Windows</a>
     <a class="btn btn-ghost" href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover">Read the source</a>
   </div>
-  <p class="meta">By <a href="https://github.com/Pace1337">Pace1337</a> · Last updated <time datetime="2026-12-24">December 24, 2026</time> · Free · no installer · no account · no network connection · no switches</p>
+  <p class="meta">By <a href="https://github.com/Pace1337">Pace1337</a> · Last updated <time datetime="2026-12-25">December 25, 2026</time> · Free · no installer · no account · no network connection · no switches</p>
 
   <section>
     <h2>Am I infected?</h2>
@@ -70,7 +70,7 @@
       <div class="card"><span class="num">01</span><h3>Scam loader</h3><p>The obfuscated PowerShell script in <code>%TEMP%</code> that downloads and decrypts the second stage.</p></div>
       <div class="card"><span class="num">02</span><h3>AdobeARM implant</h3><p>The unsigned 5.9 MB executable, plus its VBS launcher and its forged version information.</p></div>
       <div class="card"><span class="num">03</span><h3>Persistence</h3><p>The Startup shortcut, Run values, scheduled tasks, WMI consumers and COM hijacks used by variants.</p></div>
-      <div class="card"><span class="num">04</span><h3>Traces</h3><p>The pasted command in Run dialog and PowerShell history, and C2 domains in the DNS cache, are cleaned after one yes. Prefetch, BAM and the event log stay as evidence.</p></div>
+      <div class="card"><span class="num">04</span><h3>Traces</h3><p>The pasted command in the Run dialog, File Explorer address bar and PowerShell history, and C2 domains in the DNS cache, are cleaned after one yes. Prefetch, BAM and the event log stay as evidence.</p></div>
       <div class="card"><span class="num">05</span><h3>Family indicators</h3><p>Known payload names such as <code>Berok.exe</code> and <code>Retev.exe</code>, the <code>PokerFace</code> and <code>Luckyware</code> markers and 27 C2 domains. Files on your Desktop or in Downloads, generic markers and signed files are asked about one by one.</p></div>
       <div class="card"><span class="num">06</span><h3>Local C2 block</h3><p>When you confirm the cleanup, five firewall rules and a marked hosts-file block for the 27 known C2 domains, mapped to <code>0.0.0.0</code>. Your other hosts lines are kept.</p></div>
       <div class="card"><span class="num">07</span><h3>ClickFix clipboard guard</h3><p>A fake verification command on your clipboard is saved to quarantine, then cleared. Restore never puts the text back. Hidden PowerShell, remote <code>mshta</code>/<code>msiexec</code> and the browser-cache batch trick are matched.</p></div>
@@ -82,17 +82,19 @@
       <div class="card"><span class="num">13</span><h3>ClickFix DLL sideload guard</h3><p>Removes 2026 ClickFix DLL-sideloading chains: known Windows or renamed host executables in user-writable staging folders, signed executables beside unsigned DLLs, known malicious <code>dui70.dll</code> and <code>tedutil.dll</code> hashes, and matching Run values or scheduled tasks.</p></div>
       <div class="card"><span class="num">14</span><h3>KongTuke worm guard</h3><p>Removes the SUOMIRAT backdoor from the Windows Themes folder, the NexShield fake ad blocker and ModeloRAT, and repairs scripts changed by the worm.</p></div>
       <div class="card"><span class="num">15</span><h3>Hidden logon hooks</h3><p>Finds logon scripts, <code>AutoRun</code>, screen savers, local Group Policy scripts and batch files in Startup. Known patterns are removed; your own are asked about.</p></div>
+      <div class="card"><span class="num">16</span><h3>Fake cheats and GTA 6</h3><p>Removes Mops Stealer, REVSTEALER and other infostealers hidden in fake game cheats, script executors and <a href="fake-gta-6-game-cheat-malware.html">GTA 6 installers</a>, including infected downloads you have not opened.</p></div>
+      <div class="card"><span class="num">17</span><h3>Security settings repair</h3><p>Removes Windows Defender exclusions added by malware and offers to turn SmartScreen, cloud protection and a blocked Task Manager back on.</p></div>
     </div>
   </section>
 
   <section>
     <h2>What happens to each finding</h2>
-    <p>Version 3.0.0 resolves what it finds instead of only listing it. Every finding falls into one of these groups:</p>
+    <p>Since version 3.0.0 the tool resolves what it finds instead of only listing it. Every finding falls into one of these groups:</p>
     <ul>
       <li><strong>Confirmed infection, one question.</strong> Files and folders move to quarantine. Running malware is stopped. Run values, scheduled tasks, WMI consumers, logon hooks and forced extensions are removed. Changed Windows settings such as <code>Winlogon\Shell</code> go back to their default.</li>
       <li><strong>Repaired, not deleted.</strong> A modified Discord loader gets its original line back. The worm block is cut out of your scripts. A malicious <code>PreBuildEvent</code> is emptied and the project stays. A bad launch flag is taken off a browser shortcut. C2 lines are removed from the hosts file. These are part of the same question.</li>
-      <li><strong>Could be yours, asked one by one.</strong> Unsigned programs, unknown tasks, a service in a user folder, unpacked extensions, debugger entries, your own logon script, or Windows Defender turned off. The default is no.</li>
-      <li><strong>Leftover traces, one question.</strong> The pasted command in Run dialog and PowerShell history, and bad domains in the DNS cache.</li>
+      <li><strong>Could be yours, asked one by one.</strong> Unsigned programs, unknown tasks, a service in a user folder, unpacked extensions, debugger entries, your own logon script, broad Defender exclusions, SmartScreen or Windows Defender turned off, or a blocked Task Manager. The default is no.</li>
+      <li><strong>Leftover traces, one question.</strong> The pasted command in the Run dialog, File Explorer address bar and PowerShell history, and bad domains in the DNS cache.</li>
       <li><strong>Evidence, left alone.</strong> Prefetch, BAM, the PowerShell event log, recent writes to saved-password files, the Discord token store and known Discord mods. They are proof or your own choice, and there is nothing to remove.</li>
     </ul>
     <p>Files, folders, registry values, tasks and repaired files are backed up first and can be put back on the next run. A stopped process, the DNS cache and Windows Defender have nothing to put back, a clipboard copy is never put back, and a WMI consumer is saved as text and has to be re-created by hand.</p>
@@ -357,6 +359,18 @@
   </section>
 
   <section>
+    <h2>Fake game cheats and GTA 6 installers</h2>
+    <p>Version 3.1.0 is the Christmas update. It covers the malware that went after players in December 2026: fake cheats, Roblox script executors and "GTA 6 for PC" installers that carry Mops Stealer, REVSTEALER and other infostealers.</p>
+    <ul>
+      <li>Stops and removes the fake <code>RuntimeBroker.exe</code>, its hidden scheduled tasks and its loader folders.</li>
+      <li>Finds infected archives in Downloads by hash before you open them.</li>
+      <li>Removes the Windows Defender exclusions the malware added, and asks about broad ones that could be yours.</li>
+      <li>Offers to turn SmartScreen, Defender cloud protection and a blocked Task Manager back on.</li>
+    </ul>
+    <p><a href="fake-gta-6-game-cheat-malware.html">Fake GTA 6 downloads and game cheats: how to check your PC</a> has the file list, the manual checks and the clean-up steps.</p>
+  </section>
+
+  <section>
     <h2>Hidden logon hooks and policy scripts</h2>
     <p>Version 2.11.0 also reads the places that start a program at logon without showing up in the Startup folder or in Task Manager. SUOMIRAT looks through these same places when it installs itself. A confirmed hook is removed after one yes; any other is asked about first:</p>
     <ul>
@@ -370,7 +384,7 @@
   <section>
     <h2>How it works</h2>
     <pre>  +--------------------------------------------------------------------+
-  |  MrBeast Discord Scam Remover 3.0.0                                |
+  |  MrBeast Discord Scam Remover 3.1.0                                |
   |  MrBeast scam malware and AdobeARM implant: find and remove        |
   +--------------------------------------------------------------------+
 
@@ -386,7 +400,7 @@
   ...
   Verifying the cleanup
   ---------------------
-   Re-ran 27 removal checks: nothing from this family remains.
+   Re-ran 29 removal checks: nothing from this family remains.
   Quarantine folder: C:\Users\you\MrBeastScam_Quarantine\20261214-153000
   Report: C:\Users\you\MrBeastScam_Quarantine\20261214-153000\report.html
   Delete this quarantine folder for good? [y/N]</pre>
@@ -454,19 +468,23 @@
     </details>
     <details>
       <summary>What is the fake PDF Viewer extension and PDFViewerMaintenance?</summary>
-      <p>They are part of the December 2026 ClickFix campaign that abuses AI coding agents such as OpenCode as a task runner. The page drops a fake "PDF Viewer" extension (ID <code>kklpcoclpjjfiboodbmcpogicnanoopp</code>) into the browser and a staging folder <code>%LOCALAPPDATA%\PDFViewer</code> with <code>run-ai.ps1</code>, <code>prompt.md</code> and <code>prompt-default.json</code>; a <code>PDFViewerMaintenance</code> task refreshes it hourly and communicates with <code>wln.ink</code>. After one yes, version 3.0.0 stops the process, removes the task and the <code>OPENCODE_CONFIG</code> override, and moves the staging folder and the extension to quarantine. Then change passwords and revoke sessions from a clean device.</p>
+      <p>They are part of the December 2026 ClickFix campaign that abuses AI coding agents such as OpenCode as a task runner. The page drops a fake "PDF Viewer" extension (ID <code>kklpcoclpjjfiboodbmcpogicnanoopp</code>) into the browser and a staging folder <code>%LOCALAPPDATA%\PDFViewer</code> with <code>run-ai.ps1</code>, <code>prompt.md</code> and <code>prompt-default.json</code>; a <code>PDFViewerMaintenance</code> task refreshes it hourly and communicates with <code>wln.ink</code>. After one yes, the tool stops the process, removes the task and the <code>OPENCODE_CONFIG</code> override, and moves the staging folder and the extension to quarantine. Then change passwords and revoke sessions from a clean device.</p>
     </details>
     <details>
       <summary>What is TerminalFix and the fake Cloudflare terminal check?</summary>
-      <p>TerminalFix is a December 2026 ClickFix variant that tells you to paste a fake Cloudflare verification script into Windows Terminal instead of the Run dialog. The pasted script hides a three-digit folder with <code>bin.exe</code>, adds a Run value, registers an hourly backup-vendor scheduled task and stages a Python client in <code>C:\Users\Public\python</code>. After one yes, version 3.0.0 stops the matching processes, removes the Run value and the task, and moves the folders to quarantine. It also offers to clean the pasted command from PowerShell history. Then change passwords and revoke sessions from a clean device.</p>
+      <p>TerminalFix is a December 2026 ClickFix variant that tells you to paste a fake Cloudflare verification script into Windows Terminal instead of the Run dialog. The pasted script hides a three-digit folder with <code>bin.exe</code>, adds a Run value, registers an hourly backup-vendor scheduled task and stages a Python client in <code>C:\Users\Public\python</code>. After one yes, the tool stops the matching processes, removes the Run value and the task, and moves the folders to quarantine. It also offers to clean the pasted command from PowerShell history. Then change passwords and revoke sessions from a clean device.</p>
     </details>
     <details>
       <summary>What is a ClickFix DLL sideload staging folder?</summary>
-      <p>A user-writable folder such as <code>%TEMP%</code> or <code>ProgramData</code> that holds a signed Windows or third-party executable next to an unsigned DLL it loads, for example <code>CertEnrollCtrl.exe</code> with a fake <code>CertEnroll.dll</code>, or <code>OptMatrix.exe</code> with <code>tedutil.dll</code>. After one yes, version 3.0.0 moves a confirmed pair to quarantine and removes the matching Run value or task. A pair that is only suspicious is asked about, and the default is no. If you did not install the program, say yes and do not run anything from the folder.</p>
+      <p>A user-writable folder such as <code>%TEMP%</code> or <code>ProgramData</code> that holds a signed Windows or third-party executable next to an unsigned DLL it loads, for example <code>CertEnrollCtrl.exe</code> with a fake <code>CertEnroll.dll</code>, or <code>OptMatrix.exe</code> with <code>tedutil.dll</code>. After one yes, the tool moves a confirmed pair to quarantine and removes the matching Run value or task. A pair that is only suspicious is asked about, and the default is no. If you did not install the program, say yes and do not run anything from the folder.</p>
     </details>
     <details>
       <summary>Can a ClickFix infection spread to other PCs on my network?</summary>
       <p>Some can. SUOMIRAT, reported by Elastic Security Labs in December 2026, has a worm that its operators can start by hand. It copies the backdoor to shared folders and inserts a launch block into scripts it can write to. The tool removes those files and cuts the block out of your scripts, but only on the PC where it runs. If it finds any, disconnect that PC from the network and run the tool on every PC that shares folders with it.</p>
+    </details>
+    <details>
+      <summary>Can a fake game cheat or a GTA 6 download infect my PC?</summary>
+      <p>Yes. There is no official PC version of GTA 6, and in December 2026 fake installers, cheats and Roblox executors were used to spread infostealers. They copy browser passwords and open Steam, Roblox and Discord sessions. Since version 3.1.0 the tool finds the known ones, stops them, removes their tasks and files after one yes, and repairs the Defender settings they changed. Then change passwords and revoke sessions from a clean device.</p>
     </details>
     <details>
       <summary>What is CrashFix and the NexShield extension?</summary>
@@ -478,7 +496,7 @@
     </details>
     <details>
       <summary>Does it change my hosts file?</summary>
-      <p>Only after you say yes to a confirmed infection, and only in an administrator window. The tool removes lines that point at the known C2 addresses or domains and keeps every other line. Then it adds a marked <code>MrBeastScamRemover C2 block</code> section that maps 27 known C2 domains to <code>0.0.0.0</code>. Running it again replaces only that section. Delete the marked section to undo the block. The 2026 fake AI domain names, the ClickFix AI agent domain, the TerminalFix and KongTuke domains and the ClickFix DLL-sideload staging paths and hashes are not added to the hosts file.</p>
+      <p>Only after you say yes to a confirmed infection, and only in an administrator window. The tool removes lines that point at the known C2 addresses or domains and keeps every other line. Then it adds a marked <code>MrBeastScamRemover C2 block</code> section that maps 27 known C2 domains to <code>0.0.0.0</code>. Running it again replaces only that section. Delete the marked section to undo the block. The 2026 fake AI domain names, the ClickFix AI agent domain, the TerminalFix, KongTuke and fake cheat domains and the ClickFix DLL-sideload staging paths and hashes are not added to the hosts file.</p>
     </details>
     <details>
       <summary>Is this tool safe?</summary>
@@ -496,6 +514,7 @@
     <h2>Documentation</h2>
     <ul>
       <li><a href="remove-mrbeast-discord-scam.html">Removal guide: how to remove the MrBeast Discord scam malware</a></li>
+      <li><a href="fake-gta-6-game-cheat-malware.html">Fake GTA 6 downloads and game cheats: check and clean your PC</a></li>
       <li><a href="adobearm-s836-removal.html">AdobeARM.exe, S836.ps1 and curandle.txt explained</a></li>
       <li><a href="mrbeast-discord-scam-analysis.html">Full chain analysis: fake Cloudflare, PowerShell loader, AdobeARM implant</a></li>
       <li><a href="mrbeast-discord-scam-variants.html">Variants, detection layers and what is not detected</a></li>
@@ -507,6 +526,7 @@
 
 <footer>
   <div class="wrap">
+    <p><a href="index.html">Home</a> · <a href="remove-mrbeast-discord-scam.html">Removal guide</a> · <a href="fake-gta-6-game-cheat-malware.html">Fake GTA 6 and cheats</a> · <a href="adobearm-s836-removal.html">AdobeARM files</a> · <a href="mrbeast-discord-scam-analysis.html">Full analysis</a> · <a href="mrbeast-discord-scam-variants.html">Variants</a></p>
     <p>MrBeast Discord Scam Remover · MIT license · 2026 · maintained by <a href="https://github.com/Pace1337">Pace1337</a></p>
     <p>The tool targets one malware family. It is not an antivirus and it cannot clean other infections or restore stolen credentials.</p>
   </div>
@@ -521,9 +541,9 @@
       "name": "MrBeast Discord Scam Remover",
       "operatingSystem": "Windows 10, Windows 11",
       "applicationCategory": "SecurityApplication",
-      "softwareVersion": "3.0.0",
+      "softwareVersion": "3.1.0",
       "description": "Finds and removes the MrBeast Discord scam malware, the fake AdobeARM implant and its Startup persistence on Windows. Stops the malware, removes its scheduled tasks, Run values, logon hooks and browser or editor extensions, and repairs what it changed: the Discord loader, scripts, project files, browser shortcuts, the hosts file and Windows settings. Covers the 2026 ClickFix campaigns: fake AI coding extensions, fake Java runtime DLLs, the fake PDF Viewer agent, TerminalFix, DLL sideloading, KongTuke and CrashFix. Every change is backed up first and can be restored, items that could be yours are asked about one by one, and there are no command-line switches.",
-      "dateModified": "2026-12-24",
+      "dateModified": "2026-12-25",
       "url": "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/",
       "downloadUrl": "https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/releases/latest",
       "codeRepository": "https://github.com/Pace1337/MrBeast-Discord-Scam-Remover",
@@ -587,22 +607,27 @@
         {
           "@type": "Question",
           "name": "What is the fake PDF Viewer extension and PDFViewerMaintenance?",
-          "acceptedAnswer": { "@type": "Answer", "text": "They are part of the December 2026 ClickFix campaign that abuses AI coding agents such as OpenCode as a task runner. The page drops a fake \"PDF Viewer\" extension (ID kklpcoclpjjfiboodbmcpogicnanoopp) into the browser and a staging folder %LOCALAPPDATA%\\PDFViewer with run-ai.ps1, prompt.md and prompt-default.json; a PDFViewerMaintenance task refreshes it hourly and communicates with wln.ink. After one yes, version 3.0.0 stops the process, removes the task and the OPENCODE_CONFIG override, and moves the staging folder and the extension to quarantine. Then change passwords and revoke sessions from a clean device." }
+          "acceptedAnswer": { "@type": "Answer", "text": "They are part of the December 2026 ClickFix campaign that abuses AI coding agents such as OpenCode as a task runner. The page drops a fake \"PDF Viewer\" extension (ID kklpcoclpjjfiboodbmcpogicnanoopp) into the browser and a staging folder %LOCALAPPDATA%\\PDFViewer with run-ai.ps1, prompt.md and prompt-default.json; a PDFViewerMaintenance task refreshes it hourly and communicates with wln.ink. After one yes, the tool stops the process, removes the task and the OPENCODE_CONFIG override, and moves the staging folder and the extension to quarantine. Then change passwords and revoke sessions from a clean device." }
         },
         {
           "@type": "Question",
           "name": "What is TerminalFix and the fake Cloudflare terminal check?",
-          "acceptedAnswer": { "@type": "Answer", "text": "TerminalFix is a December 2026 ClickFix variant that tells you to paste a fake Cloudflare verification script into Windows Terminal instead of the Run dialog. The pasted script hides a three-digit folder with bin.exe, adds a Run value, registers an hourly backup-vendor scheduled task and stages a Python client in C:\\Users\\Public\\python. After one yes, version 3.0.0 stops the matching processes, removes the Run value and the task, and moves the folders to quarantine. It also offers to clean the pasted command from PowerShell history. Then change passwords and revoke sessions from a clean device." }
+          "acceptedAnswer": { "@type": "Answer", "text": "TerminalFix is a December 2026 ClickFix variant that tells you to paste a fake Cloudflare verification script into Windows Terminal instead of the Run dialog. The pasted script hides a three-digit folder with bin.exe, adds a Run value, registers an hourly backup-vendor scheduled task and stages a Python client in C:\\Users\\Public\\python. After one yes, the tool stops the matching processes, removes the Run value and the task, and moves the folders to quarantine. It also offers to clean the pasted command from PowerShell history. Then change passwords and revoke sessions from a clean device." }
         },
         {
           "@type": "Question",
           "name": "What is a ClickFix DLL sideload staging folder?",
-          "acceptedAnswer": { "@type": "Answer", "text": "A user-writable folder such as %TEMP% or ProgramData that holds a signed Windows or third-party executable next to an unsigned DLL it loads, for example CertEnrollCtrl.exe with a fake CertEnroll.dll, or OptMatrix.exe with tedutil.dll. After one yes, version 3.0.0 moves a confirmed pair to quarantine and removes the matching Run value or task. A pair that is only suspicious is asked about, and the default is no. If you did not install the program, say yes and do not run anything from the folder." }
+          "acceptedAnswer": { "@type": "Answer", "text": "A user-writable folder such as %TEMP% or ProgramData that holds a signed Windows or third-party executable next to an unsigned DLL it loads, for example CertEnrollCtrl.exe with a fake CertEnroll.dll, or OptMatrix.exe with tedutil.dll. After one yes, the tool moves a confirmed pair to quarantine and removes the matching Run value or task. A pair that is only suspicious is asked about, and the default is no. If you did not install the program, say yes and do not run anything from the folder." }
         },
         {
           "@type": "Question",
           "name": "Can a ClickFix infection spread to other PCs on my network?",
           "acceptedAnswer": { "@type": "Answer", "text": "Some can. SUOMIRAT, reported by Elastic Security Labs in December 2026, has a worm that its operators can start by hand. It copies the backdoor to shared folders and inserts a launch block into scripts it can write to. The tool removes those files and cuts the block out of your scripts, but only on the PC where it runs. If it finds any, disconnect that PC from the network and run the tool on every PC that shares folders with it." }
+        },
+        {
+          "@type": "Question",
+          "name": "Can a fake game cheat or a GTA 6 download infect my PC?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes. There is no official PC version of GTA 6, and in December 2026 fake installers, cheats and Roblox executors were used to spread infostealers. They copy browser passwords and open Steam, Roblox and Discord sessions. Since version 3.1.0 the tool finds the known ones, stops them, removes their tasks and files after one yes, and repairs the Defender settings they changed. Then change passwords and revoke sessions from a clean device." }
         },
         {
           "@type": "Question",
@@ -617,7 +642,7 @@
         {
           "@type": "Question",
           "name": "Does it change my hosts file?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Only after you say yes to a confirmed infection, and only in an administrator window. The tool removes lines that point at the known C2 addresses or domains and keeps every other line. Then it adds a marked MrBeastScamRemover C2 block section that maps 27 known C2 domains to 0.0.0.0. Running it again replaces only that section. Delete the marked section to undo the block. The 2026 fake AI domain names, the ClickFix AI agent domain, the TerminalFix and KongTuke domains and the ClickFix DLL-sideload staging paths and hashes are not added to the hosts file." }
+          "acceptedAnswer": { "@type": "Answer", "text": "Only after you say yes to a confirmed infection, and only in an administrator window. The tool removes lines that point at the known C2 addresses or domains and keeps every other line. Then it adds a marked MrBeastScamRemover C2 block section that maps 27 known C2 domains to 0.0.0.0. Running it again replaces only that section. Delete the marked section to undo the block. The 2026 fake AI domain names, the ClickFix AI agent domain, the TerminalFix, KongTuke and fake cheat domains and the ClickFix DLL-sideload staging paths and hashes are not added to the hosts file." }
         },
         {
           "@type": "Question",

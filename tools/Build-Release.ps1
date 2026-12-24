@@ -5,7 +5,7 @@
 #
 # CI passes the version from the tag. Locally, the default is fine.
 param(
-    [string]$Version = '3.0.0'
+    [string]$Version = '3.1.0'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -28,7 +28,7 @@ Copy-Item -LiteralPath (Join-Path $root 'src\MrBeast-Discord-Scam-Remover.ps1') 
 Copy-Item -LiteralPath (Join-Path $root 'docs\MRBEAST-DISCORD-SCAM-REMOVAL.md') -Destination (Join-Path $stage 'MRBEAST-DISCORD-SCAM-REMOVAL.md')
 
 $readme = @'
-MrBeast Discord Scam Remover 3.0.0
+MrBeast Discord Scam Remover 3.1.0
 by Pace1337
 
 Double-click MrBeast-Discord-Scam-Remover.cmd.
@@ -63,8 +63,10 @@ client, ClickFix lures on the clipboard and in your history, fake AI coding
 editor extensions, fake Java runtime DLLs, hijacked browser extensions,
 policies and shortcuts, and the 2026 campaigns that use the same trick: the
 fake PDF Viewer AI agent, TerminalFix, ClickFix DLL sideloading, the KongTuke
-worm (SUOMIRAT) and CrashFix (NexShield, ModeloRAT). It also reads hidden logon
-hooks such as logon scripts, AutoRun and local Group Policy scripts.
+worm (SUOMIRAT), CrashFix (NexShield, ModeloRAT), and the fake game cheats and
+GTA 6 installers that carry Mops Stealer or REVSTEALER. It also reads hidden
+logon hooks such as logon scripts, AutoRun and local Group Policy scripts, and
+repairs Windows Defender exclusions and other settings that malware weakens.
 
 In an administrator window, the cleanup also blocks five known C2 addresses in
 Windows Firewall and 27 known C2 domains in a marked section of the hosts file.

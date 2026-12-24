@@ -44,7 +44,7 @@
     <a class="btn btn-primary" href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/releases/latest">Download the remover</a>
     <a class="btn btn-ghost" href="adobearm-s836-removal.html">AdobeARM and S836.ps1 details</a>
   </div>
-  <p class="meta">By <a href="https://github.com/Pace1337">Pace1337</a> · Last updated <time datetime="2026-12-22">December 22, 2026</time> · No installer · no account · no switches · Windows PowerShell 5.1</p>
+  <p class="meta">By <a href="https://github.com/Pace1337">Pace1337</a> · Last updated <time datetime="2026-12-24">December 24, 2026</time> · No installer · no account · no switches · Windows PowerShell 5.1</p>
 
   <section>
     <h2>Three checks that take a minute</h2>
@@ -283,11 +283,34 @@
   </section>
 
   <section>
+    <h2>KongTuke worm and CrashFix guard</h2>
+    <p>Version 2.11.0 adds a report-only guard for two campaigns that reach victims through KongTuke, a network of hacked websites showing fake "verify you are human" pages: the SUOMIRAT backdoor, which carries a worm that can spread to shared folders (Elastic Security Labs, 2026-12-18), and CrashFix, which starts with a fake ad blocker (Huntress, January 2026; Microsoft, 2026-02-05). Nothing found by this guard is moved, stopped, edited or blocked.</p>
+    <ul>
+      <li><strong>SUOMIRAT files (High).</strong> <code>vclreg.exe</code>, <code>vclx370.dat</code>, <code>vclx370.bpl</code> and related files in <code>%APPDATA%\Microsoft\Windows\Themes</code>, or copied to <code>C:\Users\Public</code> by the worm. Any other program or script in the Themes folder is a Medium review note. Some of these names are also real Delphi packages, so a name outside those folders is ignored.</li>
+      <li><strong>Scripts changed by the worm (High).</strong> The worm inserts a launch block into <code>.bat</code>, <code>.cmd</code>, <code>.ps1</code>, <code>.vbs</code> and <code>.js</code> files it can write to, between two marker comments. Startup, Desktop, Documents and Public are checked for that block, up to four levels deep. Your script is left as it is, so you can restore a copy or delete the block.</li>
+      <li><strong>Hidden browser profile (High).</strong> The folder <code>%LOCALAPPDATA%\Microsoft\Windows\Explorer\b0</code>, where the backdoor stores captured browser activity.</li>
+      <li><strong>CrashFix (High).</strong> The NexShield extension (<code>cpcdkmjddocikjdkbbeiaafnpdbdafmi</code>), ModeloRAT scripts such as <code>modes.py</code> in a <code>WPy64-*</code> folder in AppData, and <code>finger.exe</code> renamed to <code>ct.exe</code> in <code>%TEMP%</code>.</li>
+      <li><strong>Persistence and processes.</strong> The <code>ThemeCache</code> and <code>MonitoringService</code> Run values, matching scheduled tasks, and running processes.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Hidden logon hooks and policy scripts</h2>
+    <p>Version 2.11.0 also reads the places that start a program at logon without showing up in the Startup folder or in Task Manager. SUOMIRAT looks through these same places when it installs itself. All of them are report-only:</p>
+    <ul>
+      <li><strong>Logon hooks.</strong> <code>UserInitMprLogonScript</code>, the Command Processor <code>AutoRun</code> value, the legacy Windows <code>Load</code> and <code>Run</code> values, and a screen saver stored outside the Windows and Program Files folders.</li>
+      <li><strong>Group Policy scripts.</strong> Startup, shutdown, logon and logoff scripts in the local <code>scripts.ini</code> and <code>psscripts.ini</code> files.</li>
+      <li><strong>Batch and PowerShell files in Startup.</strong> Earlier versions skipped <code>.bat</code>, <code>.cmd</code> and <code>.ps1</code> files there. One that contains a known pattern is High; your own batch file is a Low note.</li>
+      <li><strong>How they are rated.</strong> A hook is High only when its command, or the script it starts, matches a known pattern. Anything else is a Medium note for you to recognise. Common shell add-ons such as Clink and Conda are skipped.</li>
+    </ul>
+  </section>
+
+  <section>
     <h2>Automatic removal, no command line</h2>
     <ol class="steps">
-      <li>Download <code>MrBeast-Discord-Scam-Remover-2.10.0.zip</code> from the Releases page and extract it. The archive opens as one folder.</li>
+      <li>Download <code>MrBeast-Discord-Scam-Remover-2.11.0.zip</code> from the Releases page and extract it. The archive opens as one folder.</li>
       <li>Double-click <code>MrBeast-Discord-Scam-Remover.cmd</code>. Let Windows ask for administrator rights. If you refuse, it still scans and skips the checks that need elevation.</li>
-      <li>Read the findings. <code>HIGH</code> is this family, a fake AI editor extension, a browser hijack-guard finding, an AI agent abuse-guard finding, a TerminalFix guard finding, a ClickFix DLL-sideload guard finding (all report-only) or a Discord client loader that looks like a token stealer. <code>MEDIUM</code> matches the profile, an unknown client change, a browser policy, unpacked or temporary add-on, launch flag, clipboard lure, AI agent review note or sideload review note, so check the path. <code>LOW</code> and <code>INFO</code> are traces and context.</li>
+      <li>Read the findings. <code>HIGH</code> is this family, a fake AI editor extension, a browser hijack-guard finding, an AI agent abuse-guard finding, a TerminalFix guard finding, a ClickFix DLL-sideload guard finding, a KongTuke guard finding (all report-only) or a Discord client loader that looks like a token stealer. <code>MEDIUM</code> matches the profile, an unknown client change, a browser policy, unpacked or temporary add-on, launch flag, clipboard lure, AI agent review note or sideload review note, so check the path. <code>LOW</code> and <code>INFO</code> are traces and context.</li>
       <li>Answer <code>y</code> to quarantine. The files move to <code>%USERPROFILE%\MrBeastScam_Quarantine\&lt;run&gt;</code>; a ClickFix clipboard lure is saved there as <code>clipboard_lure.txt</code> and then cleared. In an elevated window the tool also adds local firewall rules for the five known C2 addresses and a marked <code>MrBeastScamRemover C2 block</code> section to the hosts file mapping the 27 known C2 domains to <code>0.0.0.0</code>, keeping every existing hosts line. If the clipboard is the only finding, no hosts or firewall changes are made. The tool then re-runs its removal checks and prints <code>Verifying the cleanup</code>: if anything removable is still present, it names the item. Then the folder opens.</li>
       <li>Open <code>report.html</code> in a browser for the readable summary: what was found, what was moved or cleared, the cleanup verification result, and each backup file. <code>README.txt</code> and <code>manifest.csv</code> are in the same folder. The files keep a <code>.quarantine</code> extension, so they cannot run from there.</li>
       <li>Answer the second question, <code>Delete this quarantine folder for good? [y/N]</code>. The default is no. If you are not sure, press Enter and keep the folder. The next run offers to restore the file backups after checking each file against the manifest. A clipboard copy is kept in the folder and never put back.</li>
@@ -350,9 +373,11 @@
       <li>It reports AI agent abuse-guard findings and never removes a folder, uninstalls an extension, deletes a scheduled task, stops a process, changes an environment variable or edits an OpenCode config file. A renamed staging folder, a new extension ID without <code>wln.ink</code> in its manifest, or a campaign that abandons the known names is missed, and a single folder or PDFViewer mention is only a Medium review note.</li>
       <li>It reports TerminalFix guard findings and never removes a folder, removes a Run value or scheduled task, stops a process, edits PowerShell history or clears an event log. A renamed staging folder, a moved client with no matching path or domain, or script-block logging that is disabled or split across multiple 4104 events is missed.</li>
       <li>It reports ClickFix DLL-sideload guard findings and never removes a folder or file, stops a process, removes a Run value or scheduled task or blocks a staging path. Electron/Chromium-style app bundles, folders with more than eight DLLs, common bundled runtime DLLs and <code>Update.exe</code> are skipped by the pair heuristic, so a new host or DLL name in an ordinary-named folder can be missed.</li>
+      <li>KongTuke guard findings match known file names, hashes, markers and the NexShield extension ID. SUOMIRAT changes its domains by algorithm, so only a few fixed names are looked up in the DNS cache. A renamed file or a new marker is missed, and changed scripts on other PCs or network drives are not checked: run the tool on each PC.</li>
+      <li>The logon hook check reads the current user and the local policy files. Scripts pushed by a company domain are not listed, and a hook you or your administrator set shows up as a Medium note.</li>
       <li>It quarantines a fake <code>jli.dll</code> only in <code>%TEMP%</code> folders with an update-style name. A signed DLL and the other files in the folder are review notes only.</li>
       <li>The browser, Edge profile, browser hijack guard, AI agent abuse guard, TerminalFix guard, ClickFix DLL-sideload guard, DNS-cache, editor-extension, ClickFix-history, script-block and source-code checks are heuristics; a recent write or a single marker can be harmless. A plain download-and-run install one-liner without another ClickFix signal is ignored on purpose.</li>
-      <li>The hosts-file block and firewall rules cover the known C2 list only. A variant with new infrastructure is not blocked, and the hosts block is written only in an elevated window. The fake AI domains, the ClickFix AI agent domain <code>wln.ink</code>, the TerminalFix domains and the ClickFix DLL-sideload staging paths and hashes are not added to the block.</li>
+      <li>The hosts-file block and firewall rules cover the known C2 list only. A variant with new infrastructure is not blocked, and the hosts block is written only in an elevated window. The fake AI domains, the ClickFix AI agent domain <code>wln.ink</code>, the TerminalFix and KongTuke domains and the ClickFix DLL-sideload staging paths and hashes are not added to the block.</li>
     </ul>
     <p>
       The <a href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/blob/main/docs/MRBEAST-DISCORD-SCAM-VARIANTS.md">variants document</a>
@@ -403,12 +428,20 @@
       <p>A user-writable folder such as <code>%TEMP%</code> or <code>ProgramData</code> that holds a signed Windows or third-party executable next to an unsigned DLL it loads, for example <code>CertEnrollCtrl.exe</code> with a fake <code>CertEnroll.dll</code>, or <code>OptMatrix.exe</code> with <code>tedutil.dll</code>. Version 2.10.0 reports these folders, known sideload DLL hashes and matching Run values or tasks as report-only findings and never quarantines, stops or deletes them. If a finding is not a program you installed, do not run anything from the folder; remove it yourself, then change passwords and revoke sessions from a clean device.</p>
     </details>
     <details>
+      <summary>Can a ClickFix infection spread to other PCs on my network?</summary>
+      <p>Some can. SUOMIRAT, reported by Elastic Security Labs in December 2026, has a worm that its operators can start by hand. It copies the backdoor to shared folders and inserts a launch block into scripts it can write to. Version 2.11.0 reports those files and the changed scripts without touching them. If it finds any, disconnect the PC from the network and scan every PC that shares folders with it.</p>
+    </details>
+    <details>
+      <summary>What is CrashFix and the NexShield extension?</summary>
+      <p>CrashFix starts with NexShield, a fake ad blocker for Chrome. It crashes the browser on purpose, then shows a repair message that asks you to paste a command. The tool reports the extension, the <code>ModeloRAT</code> Python folder and the renamed <code>ct.exe</code> it leaves behind. Remove the extension yourself, then change passwords from a clean device.</p>
+    </details>
+    <details>
       <summary>Does the remover remove browser extensions or change browser policies?</summary>
       <p>No. The browser hijack guard reports forced extension policies, unpacked or temporary add-ons, family-matching extensions and browser launch flags, and leaves browser profiles, policies and shortcuts alone. If you did not set the extension or policy, remove it on the browser Extensions page, remove the matching policy, then reset browser settings and revoke sessions from a clean device.</p>
     </details>
     <details>
       <summary>Does the remover change my hosts file?</summary>
-      <p>Only after you answer yes to quarantine, and only in an administrator window. It keeps every existing line and adds a marked <code>MrBeastScamRemover C2 block</code> section mapping 27 known C2 domains to <code>0.0.0.0</code>. Delete that section to undo the block. The 2026 fake AI domain names, the ClickFix AI agent domain, the TerminalFix domains and the ClickFix DLL-sideload staging paths and hashes are not added to the hosts file.</p>
+      <p>Only after you answer yes to quarantine, and only in an administrator window. It keeps every existing line and adds a marked <code>MrBeastScamRemover C2 block</code> section mapping 27 known C2 domains to <code>0.0.0.0</code>. Delete that section to undo the block. The 2026 fake AI domain names, the ClickFix AI agent domain, the TerminalFix and KongTuke domains and the ClickFix DLL-sideload staging paths and hashes are not added to the hosts file.</p>
     </details>
     <details>
       <summary>Why are there no command-line options?</summary>
@@ -454,7 +487,7 @@
       "headline": "How to remove the MrBeast Discord scam malware",
       "description": "Step-by-step removal of the MrBeast Discord scam malware on Windows. Check the fake AdobeARM folder, Startup shortcut and Discord client loader, clear a ClickFix clipboard lure, check fake AI editor extensions and fake jli.dll sideloads, review browser extension policies, add-ons and launch flags without changing browser files, review the 2026 ClickFix AI agent campaign artifacts (fake PDF Viewer extension, PDFViewerMaintenance task, run-ai.ps1 folders, OPENCODE_CONFIG), the TerminalFix staging, persistence and paste traces, and the 2026 ClickFix DLL-sideload staging folders, known DLL hashes and matching Run values or tasks without removing them, quarantine the loader, block the known C2 domains, verify the cleanup, then delete it.",
       "datePublished": "2026-12-14",
-      "dateModified": "2026-12-22",
+      "dateModified": "2026-12-24",
       "inLanguage": "en",
       "mainEntityOfPage": "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/remove-mrbeast-discord-scam.html",
       "author": { "@type": "Person", "name": "Pace1337", "url": "https://github.com/Pace1337" },
@@ -516,13 +549,23 @@
         },
         {
           "@type": "Question",
+          "name": "Can a ClickFix infection spread to other PCs on my network?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Some can. SUOMIRAT, reported by Elastic Security Labs in December 2026, has a worm that its operators can start by hand. It copies the backdoor to shared folders and inserts a launch block into scripts it can write to. Version 2.11.0 reports those files and the changed scripts without touching them. If it finds any, disconnect the PC from the network and scan every PC that shares folders with it." }
+        },
+        {
+          "@type": "Question",
+          "name": "What is CrashFix and the NexShield extension?",
+          "acceptedAnswer": { "@type": "Answer", "text": "CrashFix starts with NexShield, a fake ad blocker for Chrome. It crashes the browser on purpose, then shows a repair message that asks you to paste a command. The tool reports the extension, the ModeloRAT Python folder and the renamed ct.exe it leaves behind. Remove the extension yourself, then change passwords from a clean device." }
+        },
+        {
+          "@type": "Question",
           "name": "Does the remover remove browser extensions or change browser policies?",
           "acceptedAnswer": { "@type": "Answer", "text": "No. The browser hijack guard reports forced extension policies, unpacked or temporary add-ons, family-matching extensions and browser launch flags, and leaves browser profiles, policies and shortcuts alone. If you did not set the extension or policy, remove it on the browser Extensions page, remove the matching policy, then reset browser settings and revoke sessions from a clean device." }
         },
         {
           "@type": "Question",
           "name": "Does the remover change my hosts file?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Only after you answer yes to quarantine, and only in an administrator window. It keeps every existing line and adds a marked MrBeastScamRemover C2 block section mapping 27 known C2 domains to 0.0.0.0. Delete that section to undo the block. The 2026 fake AI domain names, the ClickFix AI agent domain, the TerminalFix domains and the ClickFix DLL-sideload staging paths and hashes are not added to the hosts file." }
+          "acceptedAnswer": { "@type": "Answer", "text": "Only after you answer yes to quarantine, and only in an administrator window. It keeps every existing line and adds a marked MrBeastScamRemover C2 block section mapping 27 known C2 domains to 0.0.0.0. Delete that section to undo the block. The 2026 fake AI domain names, the ClickFix AI agent domain, the TerminalFix and KongTuke domains and the ClickFix DLL-sideload staging paths and hashes are not added to the hosts file." }
         },
         {
           "@type": "Question",

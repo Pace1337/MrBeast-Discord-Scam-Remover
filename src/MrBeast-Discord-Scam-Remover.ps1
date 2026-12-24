@@ -13,15 +13,17 @@ After a quarantine it runs the removal checks again and records whether
 anything is still there. It also checks browser extensions, policies and
 launch flags for hijacks, looks for ClickFix and TerminalFix paste
 traces in PowerShell history and script-block logs, and checks
-user-writable folders for ClickFix DLL-sideload staging pairs.
+user-writable folders for ClickFix DLL-sideload staging pairs. It looks
+for the KongTuke worm and CrashFix files, and reads the logon hooks and
+policy scripts that never show up in the Startup folder.
 
-Version 2.10.0. MIT. Built by Pace1337.
+Version 2.11.0. MIT. Built by Pace1337.
 #>
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference    = 'SilentlyContinue'
 
-$script:Version = '2.10.0'
+$script:Version = '2.11.0'
 $script:RunId   = Get-Date -Format 'yyyyMMdd-HHmmss'
 
 $script:QuarantineRoot = Join-Path $env:USERPROFILE 'MrBeastScam_Quarantine'
@@ -61,6 +63,7 @@ $script:VerificationChecks = @(
     'Test-DiscordClient',
     'Test-EditorExtensions',
     'Test-AiAgentAbuse',
+    'Test-KongTuke',
     'Test-SideloadStaging',
     'Test-FamilySignatures',
     'Test-JavaSideload',
@@ -72,6 +75,7 @@ $script:VerificationChecks = @(
     'Test-WmiPersistence',
     'Test-ComHijacks',
     'Test-SystemTampering',
+    'Test-LogonHooks',
     'Test-BrowserArtifacts',
     'Test-BrowserHijack',
     'Test-SourceInfection',
@@ -261,6 +265,35 @@ $script:SideloadStandardProfileNames = @(
     '3D Objects', 'AppData', 'Contacts', 'Desktop', 'Documents', 'Downloads',
     'Favorites', 'Links', 'Music', 'Pictures', 'Saved Games', 'Searches',
     'SendTo', 'Videos'
+)
+
+# 2026 KongTuke campaigns: the SUOMIRAT backdoor and worm (Elastic Security
+# Labs, 2026-12-18) and CrashFix with ModeloRAT (Huntress 2026-01, Microsoft
+# 2026-02-05). Report-only. The domains are only looked up in the DNS cache
+# and stay out of the hosts block and firewall.
+$script:KongTukeFileNames = @(
+    'vclreg.exe', 'vclx370.dat', 'vclx370.bpl', 'vclimg370.bpl',
+    'vclimg370-host.exe', '.vclimg370.tmp', 'wx.ps1'
+)
+$script:KongTukeCodeExtensions = @('.exe', '.dll', '.bpl', '.bat', '.cmd', '.ps1', '.vbs', '.js', '.scr')
+$script:KongTukeScriptExtensions = @('.bat', '.cmd', '.ps1', '.vbs', '.vbe', '.js', '.jse')
+$script:KongTukeScriptMarker = 'vclimg370'
+$script:KongTukeExtensionId  = 'cpcdkmjddocikjdkbbeiaafnpdbdafmi'
+$script:KongTukeKnownHashes = @{
+    '2E6D1FBB7B63F4F284931D61A4FE8D7CA796812D14350289E5CAB82E9862B48F' = 'SUOMIRAT module'
+    '8232E7C54717DD64532A0942A2E16D59C9713BA73AD4028922B039527515D0B1' = 'SUOMIRAT module'
+    '182464195B349309998C3EB07AE16E5FCAA12867F16089C6D946880C9A3EA87C' = 'SUOMIRAT module'
+    'ED3C5DE5A9A9A3082B3E66D3138E866D26435B3A9EB518EBC05D4242EA77CFA0' = 'SUOMIRAT module'
+    'CC35A8C69DEC2140C8DF50C95BA3B0FAA2B83E794846C067265F619966086372' = 'SUOMIRAT batch file'
+    '84B732858159DE26BA44B079870CDEA0E90583C0165E85A840108EC8039ED775' = 'SUOMIRAT batch file'
+    '101415CCDB892B1D2B567FC719AFC063F7844CA517A919A2452989B74F138B1E' = 'SUOMIRAT batch file'
+    '0A24F3799389010FFE3DCCBCA13FA9D4A91C429D1E7DB5F25A9293263D546DC5' = 'SUOMIRAT batch file'
+    'AA0507D4629F1D74A13BC9B78D486322B9EDE87C48D925BFF6C4044589E8D43A' = 'SUOMIRAT batch file'
+    '0FA6F0913269FA1390EC1EE288D023B336C2D87BA0B1C06CC5806AE39931ED81' = 'SUOMIRAT batch file'
+}
+$script:KongTukeDomains = @(
+    'cdnbox7258.com', 'syncjob4080.com', 'webupdate6281.net', 'authmail8781.net',
+    'syncservice9638.com', 'linktrust1611.com', 'glegchner.com', 'nexsnield.com'
 )
 
 $script:FamilyNeedles      = @($script:KnownC2Domains) + @($script:FamilyMarkers)
@@ -815,6 +848,43 @@ function Get-ClickFixVerdict {
     if ($downloads -and $hasUrl -and ($c -match 'attrib\s+\+h\s+\+s') -and ($n -match 'currentversion\\run')) {
         $score += 4
         $signals.Add('downloads, hides a folder and adds a Run key')
+    }
+
+    # KongTuke pastes: curl saves a batch file and the same line runs it, or
+    # a copy of finger.exe pipes the reply into cmd. One-line curl installers
+    # do the first part too, so that alone stays below the threshold.
+    if (($n -match '\bcurl(\.exe)?\b') -and $hasUrl) {
+        $saved = [regex]::Match($n, '\s(?:-o|--output)\s*([^\s&|;<>]+\.(?:bat|cmd|vbs|js|ps1|hta))\b')
+        if ($saved.Success) {
+            $leaf = ($saved.Groups[1].Value -split '[\\/]')[-1]
+            $rest = $n.Substring($saved.Index + $saved.Length)
+            if ($rest.Contains($leaf)) {
+                $score += 3
+                $signals.Add('curl saves a script and the same command runs it')
+            }
+        }
+        if ($n -match '\|\s*\S*curl(\.exe)?\s+-k-') {
+            $score += 3
+            $signals.Add('hides the curl address behind a pipe')
+        }
+        if ($n -match 'microsoft\\windows\\themes') {
+            $score += 3
+            $signals.Add('downloads into the Windows Themes folder')
+        }
+        if ($n -match '\bstart\b[^&|]*\s/min\b') {
+            $score += 2
+            $signals.Add('starts a minimized command window')
+        }
+    }
+
+    if (($n -match '\bcopy\b[^&|]*\\finger\.exe\b') -or ($n -match '\bfinger(\.exe)?\s+\S*@\S+\s*\|\s*cmd\b')) {
+        $score += 6
+        $signals.Add('uses the Windows finger tool to fetch commands')
+    }
+
+    if ($n -match '\bvclreg(\.exe)?\s+-q\b') {
+        $score += 6
+        $signals.Add('starts the SUOMIRAT loader')
     }
 
     if ($n -match '-enc(odedcommand)?\b') {
@@ -1500,12 +1570,16 @@ function Test-FamilySignatures {
 #region persistence checks
 
 function Test-StartupFolders {
+    param([string[]]$Folders = $null)
+
     Start-Check 'Startup folders'
 
-    $folders = @(
-        [Environment]::GetFolderPath('Startup'),
-        (Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\Startup')
-    )
+    if ($null -eq $Folders) {
+        $Folders = @(
+            [Environment]::GetFolderPath('Startup'),
+            (Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\Startup')
+        )
+    }
 
     $shell = $null
     try { $shell = New-Object -ComObject WScript.Shell } catch { }
@@ -1584,6 +1658,23 @@ function Test-StartupFolders {
                     Add-Finding -Rule 'STARTUP-SCRIPT-REVIEW' -Severity Medium -Category File `
                         -Title 'Script in a Startup folder' -Target $file.FullName `
                         -Detail 'uncommon, review the content'
+                }
+                continue
+            }
+
+            # People do keep their own batch files here, so these are never
+            # moved. Only a known pattern inside the file makes it High.
+            if (@('.bat', '.cmd', '.ps1') -contains $extension) {
+                $why = Get-ScriptFileVerdict -Path $file.FullName
+                if ($why) {
+                    Add-Finding -Rule 'STARTUP-BATCH' -Severity High -Category File `
+                        -Title 'Startup script with a paste-and-run command' -Target $file.FullName `
+                        -Detail 'runs on every logon. Report-only: open it in Notepad and remove it yourself if it is not yours' `
+                        -Evidence $why -Sha256 (Get-FileSha256 $file.FullName)
+                } else {
+                    Add-Finding -Rule 'STARTUP-BATCH-REVIEW' -Severity Low -Category File `
+                        -Title 'Batch or PowerShell script in a Startup folder' -Target $file.FullName `
+                        -Detail 'runs on every logon; fine if you put it there'
                 }
                 continue
             }
@@ -2171,6 +2262,12 @@ function Test-Network {
         Add-Finding -Rule 'EXT-DNS' -Severity Low -Category Trace `
             -Title 'Fake AI extension domain in the DNS cache' -Target $domain `
             -Detail 'recent lookup; the Geaix/Alpme stealer family and its delivery sites use this name'
+    }
+
+    foreach ($domain in @(Get-DnsCacheC2Hits -Text $DnsText -Domains $script:KongTukeDomains)) {
+        Add-Finding -Rule 'KONGTUKE-DNS' -Severity Low -Category Trace `
+            -Title 'KongTuke campaign domain in the DNS cache' -Target $domain `
+            -Detail 'recent lookup; the SUOMIRAT and CrashFix campaigns used this name'
     }
 
     Stop-Check
@@ -2843,6 +2940,528 @@ function Test-TerminalFix {
         Add-Finding -Rule 'TERMINALFIX-PROCESS' -Severity High -Category 'TerminalFix' `
             -Title 'Process matches the 2026 TerminalFix or ClickFix intrusion' -Target ('{0} (PID {1})' -f $name, $processId) `
             -Detail $detail -Evidence $hit
+    }
+
+    Stop-Check
+}
+
+#endregion
+
+#region KongTuke guard
+
+function Test-KongTukeScriptBlock {
+    param([string]$Text)
+
+    # The worm wraps its launch block in two comment lines. Matching whole
+    # comment lines keeps notes, reports and source code that only mention
+    # the marker out of the result.
+    if (-not $Text) { return $false }
+    $marker = [regex]::Escape($script:KongTukeScriptMarker)
+    $prefix = '(?im)^[ \t]*(?:#|rem\b|::|//|'')[ \t]*'
+    return (($Text -match ($prefix + $marker + '[ \t]*\r?$')) -and
+            ($Text -match ($prefix + $marker + '-end[ \t]*\r?$')))
+}
+
+function Get-KongTukePathHit {
+    param([string]$Text)
+
+    if (-not $Text) { return '' }
+    $expanded = $Text
+    try { $expanded = [Environment]::ExpandEnvironmentVariables($Text) } catch { }
+    $lower = $expanded.ToLowerInvariant()
+
+    # vclx370.bpl and vclimg370.bpl are also real Delphi package names, so a
+    # name only counts inside the Themes folder or with the loader switch.
+    if ($lower -match '\\microsoft\\windows\\themes\\(?:vclreg\.exe|vclx370\.(?:dat|bpl)|vclimg370(?:\.bpl|-host\.exe)|wx\.ps1)') {
+        return 'SUOMIRAT file in the Windows Themes folder'
+    }
+    if ($lower -match '\bvclreg(?:\.exe)?["'']?\s+-q\s+\S*vclx370\.(?:dat|bpl)') {
+        return 'SUOMIRAT loader command line'
+    }
+    if ($lower -match '\\microsoft\\windows\\explorer\\b0(?:["''\\\s]|$)') {
+        return 'hidden SUOMIRAT browser profile'
+    }
+    if (($lower -match '\\(?:appdata|programdata)\\') -and ($lower -match '\bpython\w*\.exe') -and ($lower -match '\\modes\.py\b')) {
+        return 'ModeloRAT Python script from the CrashFix campaign'
+    }
+    if ($lower -match '\\run\.exe["'']?\s+\S*udp\.pyw\b') {
+        return 'renamed Python running udp.pyw from the CrashFix campaign'
+    }
+    if ($lower -match '\\temp\\ct\.exe["'']?\s+\S*@') {
+        return 'renamed finger.exe from the CrashFix campaign'
+    }
+    return ''
+}
+
+function Test-CloudOnlyFile {
+    param([object]$File)
+
+    # Reading an online-only OneDrive file would download it. The tool stays
+    # offline, so those are skipped.
+    $mask = 0x1000 -bor 0x40000 -bor 0x400000
+    return (([int]$File.Attributes -band $mask) -ne 0)
+}
+
+function Get-AutorunValueList {
+    $values = New-Object System.Collections.Generic.List[object]
+    $keys = @(
+        'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run',
+        'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce',
+        'HKLM:\Software\Microsoft\Windows\CurrentVersion\Run',
+        'HKLM:\Software\Microsoft\Windows\CurrentVersion\RunOnce',
+        'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run',
+        'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\RunOnce',
+        'HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer\Run',
+        'HKLM:\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer\Run'
+    )
+    foreach ($key in $keys) {
+        if (-not (Test-Path -LiteralPath $key)) { continue }
+        $item = $null
+        try { $item = Get-Item -LiteralPath $key -ErrorAction Stop } catch { continue }
+        foreach ($name in $item.GetValueNames()) {
+            $value = [string]$item.GetValue($name)
+            if (-not $value) { continue }
+            $values.Add([pscustomobject]@{ Key = $key; Name = $name; Value = $value }) | Out-Null
+        }
+    }
+    return $values.ToArray()
+}
+
+function Test-KongTuke {
+    param(
+        [string]$AppData = $env:APPDATA,
+        [string]$LocalAppData = $env:LOCALAPPDATA,
+        [string]$TempDir = $env:TEMP,
+        [string]$PublicDir = $env:PUBLIC,
+        [string[]]$ScriptRoots = $null,
+        [object[]]$RunValues = $null,
+        [object[]]$Tasks = $null,
+        [object[]]$Processes = $null
+    )
+
+    Start-Check 'KongTuke worm and CrashFix guard'
+
+    # SUOMIRAT working folder. Windows keeps only wallpaper data and .theme
+    # files here, so any program or script is worth a look.
+    if ($AppData) {
+        $themes = Join-Path $AppData 'Microsoft\Windows\Themes'
+        $files = @()
+        if (Test-Path -LiteralPath $themes -PathType Container) {
+            try { $files = @(Get-ChildItem -LiteralPath $themes -File -Force -ErrorAction Stop) } catch { $files = @() }
+        }
+
+        $known = New-Object System.Collections.Generic.List[string]
+        $other = New-Object System.Collections.Generic.List[string]
+        foreach ($file in $files) {
+            $isKnown = ($script:KongTukeFileNames -contains $file.Name)
+            $isCode = ($script:KongTukeCodeExtensions -contains $file.Extension)
+            if (-not $isKnown -and ($isCode -or $file.Extension -ieq '.dat')) {
+                $hash = Get-FileSha256 $file.FullName
+                if ($hash -and $script:KongTukeKnownHashes.ContainsKey($hash)) { $isKnown = $true }
+            }
+            if ($isKnown) { $known.Add($file.Name) } elseif ($isCode) { $other.Add($file.Name) }
+        }
+
+        if ($known.Count -gt 0) {
+            Add-Finding -Rule 'KONGTUKE-STAGING' -Severity High -Category 'KongTuke' `
+                -Title 'SUOMIRAT backdoor files in the Windows Themes folder' -Target $themes `
+                -Detail 'Elastic reported this folder as the SUOMIRAT working directory in December 2026. Report-only: disconnect from the network, end vclreg.exe in Task Manager, remove the listed files, then check every PC that shares folders with this one.' `
+                -Evidence ('files: ' + (($known | Select-Object -First 6) -join ', '))
+        } elseif ($other.Count -gt 0) {
+            Add-Finding -Rule 'KONGTUKE-THEMES-REVIEW' -Severity Medium -Category 'KongTuke' `
+                -Title 'Program or script in the Windows Themes folder' -Target $themes `
+                -Detail 'Windows keeps wallpaper data here, not programs. Report-only: check where the files came from before removing them.' `
+                -Evidence ('files: ' + (($other | Select-Object -First 6) -join ', '))
+        }
+    }
+
+    # The worm falls back to Users\Public on shares it can write to.
+    if ($PublicDir) {
+        $pair = @('vclreg.exe', 'vclx370.dat', 'vclx370.bpl' | Where-Object {
+            Test-Path -LiteralPath (Join-Path $PublicDir $_) -PathType Leaf
+        })
+        if ($pair.Count -gt 0) {
+            Add-Finding -Rule 'KONGTUKE-STAGING' -Severity High -Category 'KongTuke' `
+                -Title 'SUOMIRAT worm files in the Public folder' -Target (Join-Path $PublicDir $pair[0]) `
+                -Detail 'The SUOMIRAT worm copies itself here from another infected PC on the network. Report-only: do not open the files, remove them, and check the other PCs that can write to this one.' `
+                -Evidence ('files: ' + ($pair -join ', '))
+        }
+    }
+
+    # Hidden browser profile used to run inside the browser and log input.
+    # thumbcache_idx.db is a normal file one level up, never inside b0.
+    if ($LocalAppData) {
+        $hiddenProfile = Join-Path $LocalAppData 'Microsoft\Windows\Explorer\b0'
+        if (Test-Path -LiteralPath $hiddenProfile -PathType Container) {
+            $seen = @('thumbcache_idx.db', 'Local State', 'Default' | Where-Object {
+                Test-Path -LiteralPath (Join-Path $hiddenProfile $_)
+            })
+            $severity = 'Medium'
+            $evidence = 'folder present; no browser data seen'
+            if ($seen.Count -gt 0) {
+                $severity = 'High'
+                $evidence = 'contains ' + ($seen -join ', ')
+            }
+            Add-Finding -Rule 'KONGTUKE-PROFILE' -Severity $severity -Category 'KongTuke' `
+                -Title 'Hidden browser profile used by the SUOMIRAT backdoor' -Target $hiddenProfile `
+                -Detail 'Elastic reported a headless browser profile here, with captured activity in thumbcache_idx.db. Report-only: remove the folder yourself, then change passwords and revoke sessions from a clean device.' `
+                -Evidence $evidence
+        }
+    }
+
+    # CrashFix: portable Python with ModeloRAT, and finger.exe renamed ct.exe.
+    if ($AppData -and (Test-Path -LiteralPath $AppData -PathType Container)) {
+        $folders = @()
+        try { $folders = @(Get-ChildItem -LiteralPath $AppData -Directory -Filter 'WPy64-*' -Force -ErrorAction Stop) } catch { $folders = @() }
+        foreach ($folder in $folders) {
+            $scripts = @()
+            try {
+                $scripts = @(Get-ChildItem -LiteralPath $folder.FullName -File -Recurse -Depth 3 -Force -ErrorAction SilentlyContinue |
+                    Where-Object { @('modes.py', 'extentions.py', 'udp.pyw') -contains $_.Name })
+            } catch { $scripts = @() }
+
+            $severity = 'Medium'
+            $evidence = 'portable Python in AppData; no campaign script seen'
+            if ($scripts.Count -gt 0) {
+                $severity = 'High'
+                $evidence = 'scripts: ' + ((@($scripts | ForEach-Object { $_.Name }) | Select-Object -Unique) -join ', ')
+            }
+            Add-Finding -Rule 'KONGTUKE-PYTHON' -Severity $severity -Category 'KongTuke' `
+                -Title 'Portable Python folder used by the CrashFix campaign' -Target $folder.FullName `
+                -Detail 'Huntress and Microsoft reported ModeloRAT running from a WinPython folder in AppData. Report-only: end pythonw.exe in Task Manager, check the Run keys, then remove the folder yourself if you did not install it.' `
+                -Evidence $evidence
+        }
+    }
+
+    if ($TempDir) {
+        $renamed = Join-Path $TempDir 'ct.exe'
+        if (Test-Path -LiteralPath $renamed -PathType Leaf) {
+            $original = ''
+            try { $original = [string](Get-Item -LiteralPath $renamed -Force -ErrorAction Stop).VersionInfo.OriginalFilename } catch { }
+            if ($original -match '(?i)^finger\.exe') {
+                Add-Finding -Rule 'KONGTUKE-FINGER' -Severity High -Category 'KongTuke' `
+                    -Title 'Renamed finger.exe from the CrashFix campaign' -Target $renamed `
+                    -Detail 'The CrashFix command copies the Windows finger tool to ct.exe and uses it to fetch commands. Report-only: the file itself is a Windows tool, but its presence here means the pasted command ran.' `
+                    -Evidence 'original file name: finger.exe'
+            }
+        }
+    }
+
+    # NexShield, the fake ad blocker that starts CrashFix.
+    if ($LocalAppData) {
+        $browsers = @(
+            @{ Name = 'Edge';     Path = 'Microsoft\Edge\User Data' },
+            @{ Name = 'Chrome';   Path = 'Google\Chrome\User Data' },
+            @{ Name = 'Brave';    Path = 'BraveSoftware\Brave-Browser\User Data' },
+            @{ Name = 'Chromium'; Path = 'Chromium\User Data' },
+            @{ Name = 'Vivaldi';  Path = 'Vivaldi\User Data' }
+        )
+        foreach ($browser in $browsers) {
+            $userData = Join-Path $LocalAppData $browser.Path
+            if (-not (Test-Path -LiteralPath $userData)) { continue }
+            $profiles = @()
+            try { $profiles = @(Get-ChildItem -LiteralPath $userData -Directory -Force -ErrorAction Stop) } catch { $profiles = @() }
+            foreach ($browserProfile in $profiles) {
+                foreach ($area in @('Extensions', 'Local Extension Settings')) {
+                    $path = Join-Path $browserProfile.FullName ($area + '\' + $script:KongTukeExtensionId)
+                    if (-not (Test-Path -LiteralPath $path)) { continue }
+                    Add-Finding -Rule 'KONGTUKE-EXTENSION' -Severity High -Category 'KongTuke' `
+                        -Title 'NexShield fake ad blocker from the CrashFix campaign' -Target $path `
+                        -Detail ('{0} ({1} profile). Report-only: remove the extension on the Extensions page. It crashes the browser on purpose, then asks you to paste a command.' -f $browser.Name, $browserProfile.Name) `
+                        -Evidence ('known extension ID ' + $script:KongTukeExtensionId)
+                }
+            }
+        }
+    }
+
+    # Scripts the worm wrote or changed. Bounded on purpose: common personal
+    # folders, a few levels deep, scripts under 1 MB.
+    if ($null -eq $ScriptRoots) {
+        $ScriptRoots = @(
+            [Environment]::GetFolderPath('Startup'),
+            [Environment]::GetFolderPath('CommonStartup'),
+            [Environment]::GetFolderPath('Desktop'),
+            [Environment]::GetFolderPath('MyDocuments'),
+            $PublicDir
+        )
+    }
+    $checked = 0
+    foreach ($root in @($ScriptRoots | Where-Object { $_ } | Select-Object -Unique)) {
+        if (-not (Test-Path -LiteralPath $root -PathType Container)) { continue }
+        foreach ($file in (Get-ChildItem -LiteralPath $root -File -Recurse -Depth 3 -Force -ErrorAction SilentlyContinue)) {
+            if ($script:KongTukeScriptExtensions -notcontains $file.Extension) { continue }
+            if ($file.Length -gt 1048576 -or (Test-CloudOnlyFile $file)) { continue }
+            if (Test-QuietPath $file.FullName) { continue }
+            $checked++
+            if ($checked -gt 3000) { break }
+
+            if (-not (Test-KongTukeScriptBlock (Get-TextHead -Path $file.FullName -Bytes 1048576))) { continue }
+
+            if ($file.Name -ieq 'ThemeCache.cmd') {
+                Add-Finding -Rule 'KONGTUKE-STARTUP' -Severity High -Category 'KongTuke' `
+                    -Title 'Startup script written by the SUOMIRAT worm' -Target $file.FullName `
+                    -Detail 'This script starts the backdoor at logon. Report-only: remove it, then check the Windows Themes folder and the other PCs on your network.' `
+                    -Evidence 'SUOMIRAT worm markers' -Sha256 (Get-FileSha256 $file.FullName)
+            } else {
+                Add-Finding -Rule 'KONGTUKE-INJECTED' -Severity High -Category 'KongTuke' `
+                    -Title 'Script changed by the SUOMIRAT worm' -Target $file.FullName `
+                    -Detail 'The worm adds a launch block to scripts it can write to and keeps your own code below it. Report-only: do not run the script. Restore a clean copy, or delete the block between the two marker comments.' `
+                    -Evidence 'SUOMIRAT worm markers' -Sha256 (Get-FileSha256 $file.FullName)
+            }
+        }
+        if ($checked -gt 3000) { break }
+    }
+
+    if ($null -eq $RunValues) { $RunValues = @(Get-AutorunValueList) }
+    foreach ($entry in $RunValues) {
+        if (-not $entry) { continue }
+        $value = [string]$entry.Value
+        $valueName = [string]$entry.Name
+
+        $hit = Get-KongTukePathHit -Text $value
+        if (-not $hit -and $valueName -ieq 'ThemeCache') { $hit = 'known SUOMIRAT value name ThemeCache' }
+        if (-not $hit -and $valueName -ieq 'MonitoringService' -and $value -match '(?i)\bpythonw?\.exe') {
+            $hit = 'known ModeloRAT value name MonitoringService'
+        }
+        if (-not $hit) { continue }
+
+        Add-Finding -Rule 'KONGTUKE-RUN' -Severity High -Category 'KongTuke' `
+            -Title 'Autorun value from a KongTuke campaign' `
+            -Target ('{0} :: {1}' -f (Format-ShortPath ([string]$entry.Key)), $valueName) `
+            -Detail ('{0}. Report-only: check the value in Registry Editor and remove it yourself if it is not yours.' -f (Format-ShortPath $value)) `
+            -Evidence $hit
+    }
+
+    if ($null -eq $Tasks) {
+        $Tasks = @()
+        try { $Tasks = @(Get-ScheduledTask -ErrorAction Stop) } catch { $Tasks = @() }
+    }
+    foreach ($task in $Tasks) {
+        if (-not $task) { continue }
+        $taskName = [string]$task.TaskName
+        $taskPath = [string]$task.TaskPath
+        $commands = @(foreach ($action in @($task.Actions)) {
+            if ($action) { ('{0} {1}' -f $action.Execute, $action.Arguments).Trim() }
+        })
+        $line = $commands -join ' ; '
+
+        $severity = 'High'
+        $hit = Get-KongTukePathHit -Text $line
+        if (-not $hit -and $taskName -ieq 'SoftwareProtection' -and $taskPath -notlike '\Microsoft\*') {
+            # The real Windows task lives under \Microsoft\Windows\.
+            $severity = 'Medium'
+            $hit = 'task name reported in the CrashFix campaign'
+        }
+        if (-not $hit) { continue }
+
+        Add-Finding -Rule 'KONGTUKE-TASK' -Severity $severity -Category 'KongTuke' `
+            -Title 'Scheduled task from a KongTuke campaign' -Target ($taskPath + $taskName) `
+            -Detail ('{0}. Report-only: review the task in Task Scheduler and remove it yourself if it is not yours.' -f (Format-ShortPath $line)) `
+            -Evidence $hit
+    }
+
+    if ($null -eq $Processes) {
+        $Processes = @()
+        try { $Processes = @(Get-CimInstance Win32_Process -ErrorAction Stop) } catch { $Processes = @() }
+    }
+    foreach ($process in $Processes) {
+        if (-not $process) { continue }
+        $name = Get-AiAgentProcessField $process @('Name', 'ProcessName')
+        $processId = Get-AiAgentProcessField $process @('ProcessId', 'Id')
+        $path = Get-AiAgentProcessField $process @('ExecutablePath', 'Path')
+        $commandLine = Get-AiAgentProcessField $process @('CommandLine')
+        if ($processId -eq [string]$PID) { continue }
+
+        $hit = Get-KongTukePathHit -Text $path
+        if (-not $hit) { $hit = Get-KongTukePathHit -Text $commandLine }
+        if (-not $hit) { continue }
+
+        $shown = $path
+        if ($commandLine) { $shown = $commandLine }
+        Add-Finding -Rule 'KONGTUKE-PROCESS' -Severity High -Category 'KongTuke' `
+            -Title 'Running process from a KongTuke campaign' -Target ('{0} (PID {1})' -f $name, $processId) `
+            -Detail ('{0}. Report-only: disconnect from the network and end the process in Task Manager.' -f (Get-CommandPreview $shown 140)) `
+            -Evidence $hit
+    }
+
+    Stop-Check
+}
+
+#endregion
+
+#region logon hooks
+
+function Get-ScriptFileVerdict {
+    param([string]$Path)
+
+    # Reads a script that something starts at logon and says why it looks
+    # like part of a paste-and-run infection. Empty means no strong signal.
+    if (-not $Path -or -not (Test-Path -LiteralPath $Path -PathType Leaf)) { return '' }
+    $item = $null
+    try { $item = Get-Item -LiteralPath $Path -Force -ErrorAction Stop } catch { return '' }
+    if (Test-CloudOnlyFile $item) { return '' }
+
+    $text = Get-TextHead -Path $Path -Bytes 65536
+    if (-not $text) { return '' }
+    if ($text -match 'MrBeastScamRemover-Engine-Marker') { return '' }
+
+    if (Test-KongTukeScriptBlock $text) { return 'SUOMIRAT worm markers' }
+    $hit = Get-KongTukePathHit -Text $text
+    if ($hit) { return $hit }
+    $family = Get-FamilyTextHit $text
+    if ($family -and $script:FamilyWeakMarkers -notcontains $family) { return 'matches a known scam indicator: ' + $family }
+
+    # Line by line, so unrelated lines cannot add up to a match.
+    foreach ($line in ($text -split '\r?\n' | Select-Object -First 400)) {
+        $verdict = Get-ClickFixVerdict -Text $line
+        if ($verdict.Match) { return (($verdict.Reasons | Select-Object -First 3) -join '; ') }
+    }
+    return ''
+}
+
+function Get-CommandTargetPath {
+    param([string]$Command)
+
+    if (-not $Command) { return '' }
+    $expanded = $Command.Trim()
+    try { $expanded = [Environment]::ExpandEnvironmentVariables($expanded) } catch { }
+    if ($expanded -match '^"([^"]+)"') { return $Matches[1] }
+    if ($expanded -match '(?i)^(.+?\.(?:exe|com|scr|bat|cmd|ps1|vbs|vbe|js|jse|wsf|hta))(?:\s|$)') { return $Matches[1] }
+    return ($expanded -split '\s+')[0]
+}
+
+function Get-LogonHookVerdict {
+    param([string]$Kind, [string]$Command)
+
+    if ([string]::IsNullOrWhiteSpace($Command)) { return $null }
+    $target = Get-CommandTargetPath $Command
+
+    $why = Get-KongTukePathHit -Text $Command
+    if (-not $why) {
+        $risk = Get-CommandRisk $Command
+        if ($risk.Score -ge 5) {
+            $why = ($risk.Reasons | Select-Object -First 3) -join '; '
+            if (-not $why) { $why = 'command profile' }
+        }
+    }
+    if (-not $why -and $target -match '(?i)\.(bat|cmd|ps1|vbs|vbe|js|jse|wsf|hta)$') {
+        $why = Get-ScriptFileVerdict -Path $target
+    }
+    if ($why) { return [pscustomobject]@{ Severity = 'High'; Evidence = $why } }
+
+    # Shell add-ons that document this value for their own setup.
+    # Every part of a chained command has to be one of them.
+    if ($Kind -eq 'AutoRun') {
+        $foreign = @($Command -split '[&|]+' | Where-Object {
+            $_.Trim(' ', '@', '(', ')') -and $_ -notmatch '(?i)\b(clink|conda_hook|ansicon|doskey|cmder|chcp)\b'
+        })
+        if ($foreign.Count -eq 0) { return $null }
+    }
+
+    if ($Kind -eq 'ScreenSaver') {
+        if ($target -notmatch '\\') { return $null }
+        $writable = ($target -match '(?i)\\windows\\(temp|tasks|tracing)\\')
+        foreach ($root in @($env:SystemRoot, $env:ProgramFiles, ${env:ProgramFiles(x86)})) {
+            if ($root -and -not $writable -and $target -match '(?i)\.scr$' -and
+                $target.StartsWith($root.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)) { return $null }
+        }
+        if (-not (Test-Path -LiteralPath $target)) { return $null }
+        if (Test-IsSigned $target) { return $null }
+    }
+
+    return [pscustomobject]@{ Severity = 'Medium'; Evidence = 'set, but no known scam pattern' }
+}
+
+function Get-GroupPolicyScriptEntries {
+    param([string]$Root)
+
+    $entries = New-Object System.Collections.Generic.List[object]
+    foreach ($scope in @('Machine', 'User')) {
+        foreach ($name in @('scripts.ini', 'psscripts.ini')) {
+            $folder = Join-Path $Root ($scope + '\Scripts')
+            $ini = Join-Path $folder $name
+            if (-not (Test-Path -LiteralPath $ini -PathType Leaf)) { continue }
+
+            $section = ''
+            $commands = [ordered]@{}
+            $parameters = @{}
+            foreach ($line in ((Get-TextHead -Path $ini -Bytes 65536) -split '\r?\n')) {
+                if ($line -match '^\s*\[(\w+)\]') { $section = $Matches[1]; continue }
+                if ($line -match '^\s*(\d+)CmdLine\s*=\s*(.*?)\s*$') {
+                    $commands["$section|$($Matches[1])"] = $Matches[2]
+                } elseif ($line -match '^\s*(\d+)Parameters\s*=\s*(.*?)\s*$') {
+                    $parameters["$section|$($Matches[1])"] = $Matches[2]
+                }
+            }
+
+            foreach ($key in $commands.Keys) {
+                $command = [string]$commands[$key]
+                if (-not $command) { continue }
+                $when, $index = $key -split '\|'
+                # A bare file name is relative to the policy script folder.
+                if ($command -notmatch '[\\/%]') { $command = Join-Path (Join-Path $folder $when) $command }
+                if ($command -match '\s' -and $command -notmatch '^"') { $command = '"' + $command + '"' }
+                $entries.Add([pscustomobject]@{
+                    Kind    = 'GroupPolicy'
+                    Title   = ('Group Policy {0} script' -f $when.ToLowerInvariant())
+                    Target  = ('{0} :: {1} {2}' -f $ini, $when, $index)
+                    Command = ('{0} {1}' -f $command, $parameters[$key]).Trim()
+                }) | Out-Null
+            }
+        }
+    }
+    return $entries.ToArray()
+}
+
+function Get-LogonHookEntries {
+    $sources = @(
+        @{ Kind = 'LogonScript'; Title = 'Logon script set in the user environment'; Path = 'HKCU:\Environment'; Name = 'UserInitMprLogonScript' },
+        @{ Kind = 'AutoRun'; Title = 'Command Processor AutoRun'; Path = 'HKCU:\Software\Microsoft\Command Processor'; Name = 'AutoRun' },
+        @{ Kind = 'AutoRun'; Title = 'Command Processor AutoRun'; Path = 'HKLM:\Software\Microsoft\Command Processor'; Name = 'AutoRun' },
+        @{ Kind = 'AutoRun'; Title = 'Command Processor AutoRun'; Path = 'HKLM:\Software\WOW6432Node\Microsoft\Command Processor'; Name = 'AutoRun' },
+        @{ Kind = 'LegacyLoad'; Title = 'Legacy Windows Load value'; Path = 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Windows'; Name = 'Load' },
+        @{ Kind = 'LegacyLoad'; Title = 'Legacy Windows Run value'; Path = 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Windows'; Name = 'Run' },
+        @{ Kind = 'ScreenSaver'; Title = 'Screen saver outside the Windows folder'; Path = 'HKCU:\Control Panel\Desktop'; Name = 'SCRNSAVE.EXE' }
+    )
+
+    $entries = New-Object System.Collections.Generic.List[object]
+    foreach ($source in $sources) {
+        if (-not (Test-Path -LiteralPath $source.Path)) { continue }
+        $value = ''
+        try { $value = [string](Get-Item -LiteralPath $source.Path -ErrorAction Stop).GetValue($source.Name) } catch { continue }
+        if (-not $value) { continue }
+        $entries.Add([pscustomobject]@{
+            Kind    = $source.Kind
+            Title   = $source.Title
+            Target  = ('{0} :: {1}' -f $source.Path, $source.Name)
+            Command = $value
+        }) | Out-Null
+    }
+    return $entries.ToArray()
+}
+
+function Test-LogonHooks {
+    param(
+        [object[]]$Hooks = $null,
+        [string]$PolicyRoot = (Join-Path $env:SystemRoot 'System32\GroupPolicy')
+    )
+
+    Start-Check 'Hidden logon hooks and policy scripts'
+
+    if ($null -eq $Hooks) { $Hooks = @(Get-LogonHookEntries) }
+    if ($PolicyRoot) { $Hooks = @($Hooks) + @(Get-GroupPolicyScriptEntries -Root $PolicyRoot) }
+
+    foreach ($hook in $Hooks) {
+        if (-not $hook) { continue }
+        $verdict = Get-LogonHookVerdict -Kind $hook.Kind -Command $hook.Command
+        if (-not $verdict) { continue }
+
+        $rule = 'LOGON-HOOK'
+        if ($hook.Kind -eq 'GroupPolicy') { $rule = 'POLICY-SCRIPT' }
+        Add-Finding -Rule $rule -Severity $verdict.Severity -Category 'Logon hook' `
+            -Title $hook.Title -Target $hook.Target `
+            -Detail ('{0}. Report-only: this runs without appearing in the Startup folder or Task Manager. Remove it yourself if you or your administrator did not set it.' -f (Format-ShortPath $hook.Command)) `
+            -Evidence $verdict.Evidence
     }
 
     Stop-Check
@@ -4393,6 +5012,16 @@ function Test-PowerShellScriptBlocks {
     Stop-Check
 }
 
+function Test-ClipboardDocument {
+    param([string]$Text, [string[]]$Reasons)
+
+    # A copied article, ticket or indicator list names these campaigns without
+    # carrying a command. A lure is short, or it has a command of its own.
+    $lines = @($Text -split '\r?\n' | Where-Object { $_.Trim() })
+    if ($lines.Count -lt 12) { return $false }
+    return (@($Reasons | Where-Object { $_ -notlike 'references *' }).Count -eq 0)
+}
+
 function Test-ClipboardLure {
     param([string]$Text)
 
@@ -4405,7 +5034,7 @@ function Test-ClipboardLure {
 
     if ($Text) {
         $verdict = Get-ClickFixVerdict -Text $Text
-        if ($verdict.Match) {
+        if ($verdict.Match -and -not (Test-ClipboardDocument -Text $Text -Reasons $verdict.Reasons)) {
             $why = (($verdict.Reasons | Select-Object -Unique) -join '; ')
             Add-Finding -Rule 'CLIPBOARD-LURE' -Severity Medium -Category Clipboard `
                 -Title 'ClickFix-style command is sitting on the clipboard' -Target 'Windows clipboard' `
@@ -5768,6 +6397,7 @@ function Invoke-Main {
     Test-DiscordClient
     Test-EditorExtensions
     Test-AiAgentAbuse
+    Test-KongTuke
     Test-TerminalFix
     Test-SideloadStaging
     Test-FamilySignatures
@@ -5780,6 +6410,7 @@ function Invoke-Main {
     Test-WmiPersistence
     Test-ComHijacks
     Test-SystemTampering
+    Test-LogonHooks
     Test-BrowserArtifacts
     Test-BrowserHijack
     Test-SourceInfection

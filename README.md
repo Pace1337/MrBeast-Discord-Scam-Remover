@@ -10,7 +10,7 @@ It is one PowerShell file and one `.cmd` you double-click. No installer, no acco
 
 ```text
   +--------------------------------------------------------------------+
-  |  MrBeast Discord Scam Remover 2.10.0                               |
+  |  MrBeast Discord Scam Remover 2.11.0                               |
   |  MrBeast scam malware and AdobeARM implant: find and remove        |
   +--------------------------------------------------------------------+
 
@@ -36,7 +36,7 @@ It is one PowerShell file and one `.cmd` you double-click. No installer, no acco
   ...
   Verifying the cleanup
   ---------------------
-   Re-ran 22 removal checks: nothing from this family remains.
+   Re-ran 24 removal checks: nothing from this family remains.
   Quarantine folder: C:\Users\you\MrBeastScam_Quarantine\20261214-153000
   Report: C:\Users\you\MrBeastScam_Quarantine\20261214-153000\report.html
   Delete this quarantine folder for good? [y/N]
@@ -81,8 +81,8 @@ So this is the tool I wanted at the start, plus the notes I took along the way. 
 
 You need Windows 10 or 11. PowerShell 5.1 is already installed on both.
 
-1. Open the [Releases](../../releases) page and download the latest `MrBeast-Discord-Scam-Remover-2.10.0.zip`.
-2. Extract the zip anywhere. Desktop is fine. The archive has one top-level folder, so WinRAR and Explorer both unpack everything inside `MrBeast-Discord-Scam-Remover-2.10.0`.
+1. Open the [Releases](../../releases) page and download the latest `MrBeast-Discord-Scam-Remover-2.11.0.zip`.
+2. Extract the zip anywhere. Desktop is fine. The archive has one top-level folder, so WinRAR and Explorer both unpack everything inside `MrBeast-Discord-Scam-Remover-2.11.0`.
 3. Double-click **`MrBeast-Discord-Scam-Remover.cmd`**.
 4. Let Windows ask for administrator rights. Scheduled tasks, services and WMI cannot be read without them. If you refuse, the tool still runs and skips those checks.
 5. Read the findings. When it asks, say yes to quarantine. The tool moves the files, re-checks its removal rules and records whether anything is left, then opens the folder with `report.html`, a readable summary you can open in a browser, plus `README.txt` and `manifest.csv`. Then answer the delete question. The default is no.
@@ -109,6 +109,8 @@ There is no `irm ... | iex` one-liner in this project, on purpose. This tool exi
 | AI agent abuse guard | `%LOCALAPPDATA%\PDFViewer*`, `%TEMP%\PDFViewer*`, browser extension folders, scheduled tasks, processes, OpenCode config | Report-only High/Medium for the 2026 ClickFix campaign's fake PDF Viewer extension, `PDFViewerMaintenance` task, `run-ai.ps1` runner and `wln.ink` config. Nothing is quarantined or changed |
 | TerminalFix guard | `ProgramData` backup-vendor folders, hidden three-digit profile folders, `Public\python`, Run values, scheduled tasks, processes | Report-only High for the December 2026 TerminalFix intrusion: hidden backup-vendor-themed folders with `bin.exe`, `Public\python\client.py`, Run/task/process references and live ClickFix-style command lines. Nothing is quarantined or changed |
 | ClickFix DLL sideload staging | `%TEMP%`, Windows Temp, Public, ProgramData, Downloads, profile folders and LocalAppData staging folders | Report-only High/Medium for a signed executable beside an unsigned DLL, known abused hosts, known malicious DLL hashes and matching Run values or scheduled tasks. Nothing is quarantined or changed |
+| KongTuke and CrashFix | Windows Themes folder, Public, hidden browser profile, AppData Python folders, extension folders, personal scripts, Run values, tasks, processes | Report-only: SUOMIRAT backdoor files, scripts changed by its worm, the NexShield extension and ModeloRAT |
+| Hidden logon hooks | `UserInitMprLogonScript`, Command Processor `AutoRun`, legacy `Load`/`Run`, screen saver, local Group Policy scripts | Report-only: programs that start at logon without appearing in the Startup folder |
 | Autorun values | `Run`, `RunOnce`, `Policies\Explorer\Run` | Older variants of the same kit |
 | Scheduled tasks | Task Scheduler | Variants that survive without the Startup folder |
 | WMI consumers | `root\subscription` | Rare, but a classic add-on for this kit |
@@ -161,6 +163,21 @@ Nothing in this guard is quarantined, stopped, deleted or edited. `cloudredirect
 - **Persistence (High).** Run values and scheduled tasks named `CertEnrollCtrl_Y0db6oZq9` or `LockScreenContentServer_qQrRrJiHX`, or pointing at the known staging paths (`ProgramData` hex folders, `DutekBot`, 13-digit Temp folders, `%TEMP%\<random>\vb7to8.exe`), are High report-only findings (`SIDELOAD-RUN`, `SIDELOAD-TASK`).
 
 The guard reads `%TEMP%`, Windows Temp, `C:\Users\Public`, `ProgramData`, Downloads, non-standard profile folders and the `%LOCALAPPDATA%` root. The staging names and hashes are not added to the 27-domain hosts block or the firewall rules. If a finding is not a program you installed, do not run anything from the folder: inspect it and remove it yourself, then change passwords and revoke sessions from a clean device.
+
+**KongTuke worm and CrashFix guard.** Version 2.11.0 adds a report-only guard for two campaigns that reach victims through KongTuke, a network of hacked websites showing fake "verify you are human" pages: the SUOMIRAT backdoor, which carries a worm that can spread to shared folders (Elastic Security Labs, 2026-12-18), and CrashFix, which starts with a fake ad blocker (Huntress, January 2026; Microsoft, 2026-02-05). Nothing found by this guard is moved, stopped, edited or blocked.
+
+- **SUOMIRAT files (High).** `vclreg.exe`, `vclx370.dat`, `vclx370.bpl` and related files in `%APPDATA%\Microsoft\Windows\Themes`, or copied to `C:\Users\Public` by the worm. Any other program or script in the Themes folder is a Medium review note. Some of these names are also real Delphi packages, so a name outside those folders is ignored.
+- **Scripts changed by the worm (High).** The worm inserts a launch block into `.bat`, `.cmd`, `.ps1`, `.vbs` and `.js` files it can write to, between two marker comments. Startup, Desktop, Documents and Public are checked for that block, up to four levels deep. Your script is left as it is, so you can restore a copy or delete the block.
+- **Hidden browser profile (High).** The folder `%LOCALAPPDATA%\Microsoft\Windows\Explorer\b0`, where the backdoor stores captured browser activity.
+- **CrashFix (High).** The NexShield extension (`cpcdkmjddocikjdkbbeiaafnpdbdafmi`), ModeloRAT scripts such as `modes.py` in a `WPy64-*` folder in AppData, and `finger.exe` renamed to `ct.exe` in `%TEMP%`.
+- **Persistence and processes.** The `ThemeCache` and `MonitoringService` Run values, matching scheduled tasks, and running processes.
+
+**Hidden logon hooks and policy scripts.** Version 2.11.0 also reads the places that start a program at logon without showing up in the Startup folder or in Task Manager. SUOMIRAT looks through these same places when it installs itself. All of them are report-only:
+
+- **Logon hooks.** `UserInitMprLogonScript`, the Command Processor `AutoRun` value, the legacy Windows `Load` and `Run` values, and a screen saver stored outside the Windows and Program Files folders.
+- **Group Policy scripts.** Startup, shutdown, logon and logoff scripts in the local `scripts.ini` and `psscripts.ini` files.
+- **Batch and PowerShell files in Startup.** Earlier versions skipped `.bat`, `.cmd` and `.ps1` files there. One that contains a known pattern is High; your own batch file is a Low note.
+- **How they are rated.** A hook is High only when its command, or the script it starts, matches a known pattern. Anything else is a Medium note for you to recognise. Common shell add-ons such as Clink and Conda are skipped.
 
 Every scan includes the deep sweep: the user profile, `ProgramData`, `Windows\Temp`, `Public`, and a shallow look at the other fixed drives. There is no flag to turn it on.
 
@@ -222,6 +239,7 @@ If you want to know what the tool will do before it does it, read the findings. 
 - **AI agent guard stays read-only.** It reads staging folders, browser extension folders, scheduled tasks, process command lines and OpenCode config files. It never deletes a folder, uninstalls an extension, removes a task or variable, stops a process or edits a config file. `wln.ink` is not blocked in the hosts file or firewall.
 - **TerminalFix guard stays read-only.** It reads staging folders, Run values, scheduled tasks, process command lines, PowerShell history and the PowerShell script-block log. It never deletes a folder, removes a Run value or task, stops a process, edits history or clears an event log. The TerminalFix domains are not blocked in the hosts file or firewall.
 - **DLL sideload guard stays read-only.** It reads files in user-writable staging folders, file signatures, file hashes, Run values and scheduled tasks. It never deletes a folder or file, stops a process, removes a Run value or task, or edits anything. The sideload staging names and hashes are not blocked in the hosts file or firewall.
+- **KongTuke and logon hook checks stay read-only.** They read files, registry values, tasks, processes and local policy files. A script changed by the worm is reported, never repaired or moved, and online-only cloud files are skipped so the scan never downloads anything.
 - **No network.** The tool makes no outbound connection. When you confirm quarantine in an elevated window it adds local firewall rules for the five known C2 addresses, named `MrBeastScamRemover - C2 block <ip>`, and a marked `MrBeastScamRemover C2 block` section to the hosts file mapping the 27 known C2 domains to `0.0.0.0`. Existing hosts lines are kept. Remove the firewall rules or the marked hosts section if you want to undo the block.
 - **Never runs a sample.** Files are read, hashed and moved. Nothing else.
 
@@ -240,7 +258,8 @@ Removing the file does not log the attacker out.
 7. Check for the 2026 ClickFix AI agent artifacts: `%LOCALAPPDATA%\PDFViewer`, `PDFViewerExt`, the `PDFViewerMaintenance` task, `run-ai.ps1` and an `OPENCODE_CONFIG` override. The AI agent abuse guard reports them without removing or changing anything, so delete them yourself from Task Manager, Task Scheduler and the folder after reading the paths.
 8. Check for the December 2026 TerminalFix artifacts: a hidden three-digit folder with `bin.exe` in your profile, hidden backup-vendor folders under `ProgramData`, `C:\Users\Public\python\client.py`, a Run value such as `snowflake`, and the hourly `ArcserveUDP` task. The TerminalFix guard reports them without removing or stopping anything, so delete them yourself and run the tool again.
 9. Check for 2026 ClickFix DLL-sideload folders: a `ProgramData` folder such as `f8f33b09aed97a47` or `7168f7f870a45fbb` (or `DutekBot`), or a random Temp folder, holding a signed executable beside a DLL you did not install. The sideload guard reports them, including matching Run values and tasks, without removing or stopping anything; delete them yourself and run the tool again.
-10. If a wallet extension was open, treat the seed phrase as compromised. New wallet on a clean device, move the funds, revoke approvals.
+10. If the tool reports SUOMIRAT files or a script changed by the worm, disconnect the PC from the network first. Then scan every PC that shares folders with it, and replace the changed scripts with clean copies.
+11. If a wallet extension was open, treat the seed phrase as compromised. New wallet on a clean device, move the funds, revoke approvals.
 
 A password change does not end an open session. Revoking the sessions is the step that matters, and it is the one most people skip.
 
@@ -261,6 +280,8 @@ A password change does not end an open session. Revoking the sessions is the ste
 - AI agent abuse guard findings are report-only heuristics. The guard matches the known campaign folder names, runner filenames, extension ID, `PDFViewerMaintenance` task name, `wln.ink` and `OPENCODE_CONFIG`. A renamed staging folder, a new extension ID without `wln.ink` in its manifest, or a campaign that abandons those names is missed. A single folder or PDFViewer mention is a Medium review note, and the tool never deletes, uninstalls, unregisters or edits anything for this guard.
 - TerminalFix guard findings are report-only heuristics. The guard matches the four known backup-vendor staging folder names, hidden three-digit profile folders with `bin.exe`, `Public\python\client.py`, Run values and task actions pointing at those paths, and processes from those paths or with ClickFix-style command lines. A renamed staging folder, a different Run value that points elsewhere, a moved client with no matching path or domain, or a task whose action does not touch those paths is missed. Script-block traces are missed when logging is disabled or the block is split across multiple 4104 events, and the tool never removes anything for this guard.
 - ClickFix DLL sideload guard findings are report-only heuristics. The guard matches known abused hosts and hashes, signed executables beside unsigned DLLs in user-writable staging folders, and known staging paths in Run values and scheduled tasks. Electron/Chromium-style app bundles, folders with more than eight DLLs, common bundled runtime DLL names and `Update.exe` are skipped by the pair heuristic. A new host name, a new DLL name in an ordinary-named folder, or a sideloaded DLL that is validly signed can be missed, and the tool never removes anything for this guard.
+- KongTuke guard findings match known file names, hashes, markers and the NexShield extension ID. SUOMIRAT changes its domains by algorithm, so only a few fixed names are looked up in the DNS cache. A renamed file or a new marker is missed, and changed scripts on other PCs or network drives are not checked: run the tool on each PC.
+- The logon hook check reads the current user and the local policy files. Scripts pushed by a company domain are not listed, and a hook you or your administrator set shows up as a Medium note.
 - The fake Java sideload check only looks for `jli.dll` in `%TEMP%` folders whose names match the update-style staging pattern. A staged folder with another name is not quarantined automatically.
 - The Edge profile, browser credential-store, DNS-cache and source-code checks are report-only heuristics. A recent write or a single marker can be harmless; read the path before acting.
 - The post-cleanup verification re-runs the same removal checks; it is not a second antivirus.
@@ -301,6 +322,12 @@ TerminalFix is a December 2026 ClickFix variant that tells you to paste a fake C
 
 **What is a ClickFix DLL sideload staging folder?**
 A user-writable folder such as `%TEMP%` or `ProgramData` that holds a signed Windows or third-party executable next to an unsigned DLL it loads, for example `CertEnrollCtrl.exe` with a fake `CertEnroll.dll`, or `OptMatrix.exe` with `tedutil.dll`. Version 2.10.0 reports these folders, known sideload DLL hashes and matching Run values or tasks as report-only findings and never quarantines, stops or deletes them. If a finding is not a program you installed, do not run anything from the folder; remove it yourself, then change passwords and revoke sessions from a clean device.
+
+**Can a ClickFix infection spread to other PCs on my network?**
+Some can. SUOMIRAT, reported by Elastic Security Labs in December 2026, has a worm that its operators can start by hand. It copies the backdoor to shared folders and inserts a launch block into scripts it can write to. Version 2.11.0 reports those files and the changed scripts without touching them. If it finds any, disconnect the PC from the network and scan every PC that shares folders with it.
+
+**What is CrashFix and the NexShield extension?**
+CrashFix starts with NexShield, a fake ad blocker for Chrome. It crashes the browser on purpose, then shows a repair message that asks you to paste a command. The tool reports the extension, the `ModeloRAT` Python folder and the renamed `ct.exe` it leaves behind. Remove the extension yourself, then change passwords from a clean device.
 
 **What is a forced or unpacked browser extension?**
 A forced extension is installed by a browser policy you did not set; an unpacked extension is loaded from a folder in developer mode or from a temporary or download path. The browser hijack guard reports both, plus family-matching extensions and launch flags, as report-only notes. Remove an extension you do not recognise on the browser Extensions page, remove any policy you did not set, reset the browser settings, then change passwords and revoke sessions from a clean device.

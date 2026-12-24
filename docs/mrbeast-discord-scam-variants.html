@@ -45,7 +45,7 @@
     <a class="btn btn-primary" href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/releases/latest">Download the remover</a>
     <a class="btn btn-ghost" href="remove-mrbeast-discord-scam.html">Step-by-step removal guide</a>
   </div>
-  <p class="meta">By <a href="https://github.com/Pace1337">Pace1337</a> · Published <time datetime="2026-12-14">December 14, 2026</time> · Updated <time datetime="2026-12-22">December 22, 2026</time> · Detection notes</p>
+  <p class="meta">By <a href="https://github.com/Pace1337">Pace1337</a> · Published <time datetime="2026-12-14">December 14, 2026</time> · Updated <time datetime="2026-12-24">December 24, 2026</time> · Detection notes</p>
 
   <section>
     <h2>What changes between variants</h2>
@@ -104,6 +104,8 @@
           <tr><td>Browser hijack guard</td><td>Forced extension policies in five Chromium browsers and Firefox, unpacked or temporary add-ons, family markers or brands in installed extension files, and browser launch flags on processes and shortcuts</td><td>Report-only: Medium for policies, unpacked add-ons and launch flags; High for a non-store policy URL, a family match or an extension path in Temp or Downloads. Nothing in a browser profile, policy or shortcut is changed</td></tr>
           <tr><td>AI agent abuse guard</td><td>Fake PDF Viewer staging folders and runner files (<code>run-ai.ps1</code>, <code>prompt.md</code>, <code>prompt-default.json</code>), the known <code>kklpcoclpjjfiboodbmcpogicnanoopp</code> extension or a <code>wln.ink</code> extension manifest, the <code>PDFViewerMaintenance</code> task, processes referencing <code>wln.ink</code>/<code>run-ai.ps1</code> or PDFViewer, <code>OPENCODE_CONFIG</code> overrides and OpenCode config markers</td><td>Report-only: High for runner files, known extension ID or <code>wln.ink</code> manifest, known task, process and <code>wln.ink</code>/runner config; Medium for a staging folder alone or a PDFViewer-only config mention. Nothing is removed or edited, and <code>wln.ink</code> is not added to hosts or firewall</td></tr>
           <tr><td>ClickFix DLL sideload guard</td><td>Known abused Windows hosts (<code>CertEnrollCtrl.exe</code>/<code>EnrollComServer.exe</code>, <code>LockScreenContentServer.exe</code>) beside unsigned DLLs, renamed third-party hosts (<code>topoedit.exe</code> as <code>OptMatrix.exe</code>, <code>HearthstoneDeckTracker.exe</code> as <code>SignExplorer32.exe</code>, <code>vb7to8.exe</code>), known <code>dui70.dll</code> and <code>tedutil.dll</code> hashes, signed EXE plus unsigned DLL pairs in user-writable staging folders, and matching Run values or scheduled tasks</td><td>Report-only: High for known hosts and hashes and for pairs in random staging folders, a renamed host or a Windows system-DLL name collision; Medium for pairs or Windows-named DLLs in ordinary folders. Electron/Chromium app bundles, folders with more than eight DLLs, <code>Update.exe</code> and common bundled runtime DLLs are skipped by the pair heuristic. Nothing is removed or blocked</td></tr>
+          <tr><td>KongTuke and CrashFix guard</td><td>SUOMIRAT files in <code>%APPDATA%\Microsoft\Windows\Themes</code> or Public, worm markers in scripts, the hidden <code>Explorer\b0</code> browser profile, the NexShield extension ID, ModeloRAT in <code>WPy64-*</code>, renamed <code>finger.exe</code>, matching Run values, tasks and processes</td><td>Reported only</td></tr>
+          <tr><td>Hidden logon hooks</td><td><code>UserInitMprLogonScript</code>, Command Processor <code>AutoRun</code>, legacy <code>Load</code> and <code>Run</code>, screen saver path, local Group Policy scripts, batch files in Startup</td><td>Reported only: High with a known pattern, otherwise a review note</td></tr>
           <tr><td>Source-code infection</td><td>SDK <code>windows.h</code>, <code>.vcxproj</code> <code>PreBuildEvent</code> or <code>imgui_impl_win32.cpp</code> with known markers or a hidden download</td><td>Reported only</td></tr>
         </tbody>
       </table>
@@ -129,6 +131,9 @@
       <li><code>Image File Execution Options\*\Debugger</code></li>
       <li><code>SilentProcessExit\*\MonitorProcess</code></li>
       <li>A redirected Startup folder in <code>User Shell Folders</code></li>
+      <li><code>UserInitMprLogonScript</code>, Command Processor <code>AutoRun</code>, legacy Windows <code>Load</code> and <code>Run</code></li>
+      <li>Screen saver outside the Windows and Program Files folders</li>
+      <li>Local Group Policy startup, shutdown, logon and logoff scripts</li>
       <li>Services, reported for manual review</li>
     </ul>
   </section>
@@ -223,6 +228,29 @@
   </section>
 
   <section>
+    <h2>KongTuke worm and CrashFix guard</h2>
+    <p>Version 2.11.0 adds a report-only guard for two campaigns that reach victims through KongTuke, a network of hacked websites showing fake "verify you are human" pages: the SUOMIRAT backdoor, which carries a worm that can spread to shared folders (Elastic Security Labs, 2026-12-18), and CrashFix, which starts with a fake ad blocker (Huntress, January 2026; Microsoft, 2026-02-05). Nothing found by this guard is moved, stopped, edited or blocked.</p>
+    <ul>
+      <li><strong>SUOMIRAT files (High).</strong> <code>vclreg.exe</code>, <code>vclx370.dat</code>, <code>vclx370.bpl</code> and related files in <code>%APPDATA%\Microsoft\Windows\Themes</code>, or copied to <code>C:\Users\Public</code> by the worm. Any other program or script in the Themes folder is a Medium review note. Some of these names are also real Delphi packages, so a name outside those folders is ignored.</li>
+      <li><strong>Scripts changed by the worm (High).</strong> The worm inserts a launch block into <code>.bat</code>, <code>.cmd</code>, <code>.ps1</code>, <code>.vbs</code> and <code>.js</code> files it can write to, between two marker comments. Startup, Desktop, Documents and Public are checked for that block, up to four levels deep. Your script is left as it is, so you can restore a copy or delete the block.</li>
+      <li><strong>Hidden browser profile (High).</strong> The folder <code>%LOCALAPPDATA%\Microsoft\Windows\Explorer\b0</code>, where the backdoor stores captured browser activity.</li>
+      <li><strong>CrashFix (High).</strong> The NexShield extension (<code>cpcdkmjddocikjdkbbeiaafnpdbdafmi</code>), ModeloRAT scripts such as <code>modes.py</code> in a <code>WPy64-*</code> folder in AppData, and <code>finger.exe</code> renamed to <code>ct.exe</code> in <code>%TEMP%</code>.</li>
+      <li><strong>Persistence and processes.</strong> The <code>ThemeCache</code> and <code>MonitoringService</code> Run values, matching scheduled tasks, and running processes.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Hidden logon hooks and policy scripts</h2>
+    <p>Version 2.11.0 also reads the places that start a program at logon without showing up in the Startup folder or in Task Manager. SUOMIRAT looks through these same places when it installs itself. All of them are report-only:</p>
+    <ul>
+      <li><strong>Logon hooks.</strong> <code>UserInitMprLogonScript</code>, the Command Processor <code>AutoRun</code> value, the legacy Windows <code>Load</code> and <code>Run</code> values, and a screen saver stored outside the Windows and Program Files folders.</li>
+      <li><strong>Group Policy scripts.</strong> Startup, shutdown, logon and logoff scripts in the local <code>scripts.ini</code> and <code>psscripts.ini</code> files.</li>
+      <li><strong>Batch and PowerShell files in Startup.</strong> Earlier versions skipped <code>.bat</code>, <code>.cmd</code> and <code>.ps1</code> files there. One that contains a known pattern is High; your own batch file is a Low note.</li>
+      <li><strong>How they are rated.</strong> A hook is High only when its command, or the script it starts, matches a known pattern. Anything else is a Medium note for you to recognise. Common shell add-ons such as Clink and Conda are skipped.</li>
+    </ul>
+  </section>
+
+  <section>
     <h2>The obfuscation heuristic</h2>
     <p>
       The reference loader stores the real script as pairs of English words.
@@ -260,6 +288,8 @@
       <li><strong>A renamed AI agent campaign.</strong> The AI agent abuse guard matches known folder names (<code>PDFViewer</code>, <code>PDFViewerExt</code>), runner filenames, the <code>kklpcoclpjjfiboodbmcpogicnanoopp</code> extension ID, a manifest that references <code>wln.ink</code>, the <code>PDFViewerMaintenance</code> task name, process command lines and <code>OPENCODE_CONFIG</code> values or config markers. A new folder name, extension ID without <code>wln.ink</code> in its manifest, task name or domain is missed. Nothing is removed, and a single staging folder or PDFViewer config mention is only a Medium review note.</li>
       <li><strong>A renamed TerminalFix campaign.</strong> The TerminalFix guard matches the four known backup-vendor staging folder names, hidden three-digit profile folders with <code>bin.exe</code>, <code>Public\python\client.py</code>, Run values and task actions pointing at those paths, and processes from those paths or with ClickFix-style command lines. A renamed staging folder, a moved client with no matching path or domain, or a different Run value that points elsewhere is missed. Nothing is removed or stopped for this guard.</li>
       <li><strong>A sideload outside the known staging shapes.</strong> The ClickFix DLL-sideload guard matches known hosts and hashes, signed-EXE plus unsigned-DLL pairs in user-writable staging folders, and known staging paths in Run values and scheduled tasks. Electron/Chromium-style app bundles, folders with more than eight DLLs, common bundled runtime DLLs and <code>Update.exe</code> are skipped by the pair heuristic, so a new host or DLL name in an ordinary-named folder or a validly signed rogue DLL can be missed. Nothing is removed or blocked for this guard.</li>
+      <li><strong>A renamed KongTuke campaign.</strong> KongTuke guard findings match known file names, hashes, markers and the NexShield extension ID. SUOMIRAT changes its domains by algorithm, so only a few fixed names are looked up in the DNS cache. A renamed file or a new marker is missed, and changed scripts on other PCs or network drives are not checked: run the tool on each PC.</li>
+      <li><strong>Domain-managed logon scripts.</strong> The logon hook check reads the current user and the local policy files. Scripts pushed by a company domain are not listed, and a hook you or your administrator set shows up as a Medium note.</li>
     </ul>
   </section>
 
@@ -318,7 +348,7 @@
       "headline": "MrBeast Discord scam variants and what the remover detects",
       "description": "What changes between MrBeast Discord scam variants, how the remover scores loaders, payloads, metadata and Startup persistence, plus ClickFix clipboard lures, fake AI editor extensions, fake Java runtime sideloads, the report-only browser hijack guard, the 2026 ClickFix AI agent abuse guard, the TerminalFix guard, the 2026 ClickFix DLL-sideload staging guard and what it does not detect.",
       "datePublished": "2026-12-14",
-      "dateModified": "2026-12-22",
+      "dateModified": "2026-12-24",
       "inLanguage": "en",
       "mainEntityOfPage": "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/mrbeast-discord-scam-variants.html",
       "author": { "@type": "Person", "name": "Pace1337", "url": "https://github.com/Pace1337" },

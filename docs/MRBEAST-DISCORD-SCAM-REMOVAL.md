@@ -4,7 +4,7 @@ The short version: check for the fake giveaway malware, quarantine it, read the 
 
 ## 1. Get the tool
 
-Download the latest `MrBeast-Discord-Scam-Remover-2.10.0.zip` from the Releases page and extract it. Inside the folder you get four files; two of them are the tool.
+Download the latest `MrBeast-Discord-Scam-Remover-2.11.0.zip` from the Releases page and extract it. Inside the folder you get four files; two of them are the tool.
 
 ## 2. Unblock it, if Windows asks
 
@@ -20,7 +20,7 @@ Double-click **`MrBeast-Discord-Scam-Remover.cmd`**. Accept the administrator pr
 
 The tool prints what it is checking. A line that ends with `clean` means nothing was found in that section. `1 finding` means something was found, and the details are printed underneath with the full path.
 
-Read the findings. `HIGH` is this family, a fake AI editor extension, a browser hijack-guard finding, an AI agent abuse-guard finding, a TerminalFix guard finding, a ClickFix DLL-sideload guard finding (all report-only) or a Discord client loader that looks like a token stealer. `MEDIUM` matches the profile, an unknown client change, a browser policy, unpacked or temporary add-on, launch flag, clipboard lure, AI agent review note or sideload review note: look at the path before agreeing. `LOW` and `INFO` are traces and context.
+Read the findings. `HIGH` is this family, a fake AI editor extension, a browser hijack-guard finding, an AI agent abuse-guard finding, a TerminalFix guard finding, a ClickFix DLL-sideload guard finding, a KongTuke guard finding (all report-only) or a Discord client loader that looks like a token stealer. `MEDIUM` matches the profile, an unknown client change, a browser policy, unpacked or temporary add-on, launch flag, clipboard lure, AI agent review note or sideload review note: look at the path before agreeing. `LOW` and `INFO` are traces and context.
 
 The scan also reads the Discord client loader, `discord_desktop_core\index.js`, in Discord, Discord PTB, Canary and Development. A stock file is one line. A modified loader with token, webhook, network or code-evaluation indicators is reported as `HIGH`; known client mods such as BetterDiscord and Vencord are `INFO`, and an unknown change is `MEDIUM`. A `profapi.dll` inside a Discord `app-*` folder is `HIGH` too: that system DLL does not belong there. The tool never changes those files. If the finding is a stealer indicator, reinstall Discord from discord.com, then change the password and revoke sessions.
 
@@ -67,6 +67,21 @@ Version 2.10.0 adds a report-only ClickFix DLL-sideload staging guard for the 20
 
 The guard reads `%TEMP%`, Windows Temp, `C:\Users\Public`, `ProgramData`, Downloads, non-standard profile folders and the `%LOCALAPPDATA%` root. It never quarantines, stops, deletes, edits or blocks anything, and the staging names and hashes are not added to the hosts block or firewall rules. If a finding is not a program you installed, do not run anything from the folder: inspect the path, delete the staging folder and remove the Run value or task yourself, then change passwords and revoke sessions from a clean device.
 
+**KongTuke worm and CrashFix guard.** Version 2.11.0 adds a report-only guard for two campaigns that reach victims through KongTuke, a network of hacked websites showing fake "verify you are human" pages: the SUOMIRAT backdoor, which carries a worm that can spread to shared folders (Elastic Security Labs, 2026-12-18), and CrashFix, which starts with a fake ad blocker (Huntress, January 2026; Microsoft, 2026-02-05). Nothing found by this guard is moved, stopped, edited or blocked.
+
+- **SUOMIRAT files (High).** `vclreg.exe`, `vclx370.dat`, `vclx370.bpl` and related files in `%APPDATA%\Microsoft\Windows\Themes`, or copied to `C:\Users\Public` by the worm. Any other program or script in the Themes folder is a Medium review note. Some of these names are also real Delphi packages, so a name outside those folders is ignored.
+- **Scripts changed by the worm (High).** The worm inserts a launch block into `.bat`, `.cmd`, `.ps1`, `.vbs` and `.js` files it can write to, between two marker comments. Startup, Desktop, Documents and Public are checked for that block, up to four levels deep. Your script is left as it is, so you can restore a copy or delete the block.
+- **Hidden browser profile (High).** The folder `%LOCALAPPDATA%\Microsoft\Windows\Explorer\b0`, where the backdoor stores captured browser activity.
+- **CrashFix (High).** The NexShield extension (`cpcdkmjddocikjdkbbeiaafnpdbdafmi`), ModeloRAT scripts such as `modes.py` in a `WPy64-*` folder in AppData, and `finger.exe` renamed to `ct.exe` in `%TEMP%`.
+- **Persistence and processes.** The `ThemeCache` and `MonitoringService` Run values, matching scheduled tasks, and running processes.
+
+**Hidden logon hooks and policy scripts.** Version 2.11.0 also reads the places that start a program at logon without showing up in the Startup folder or in Task Manager. SUOMIRAT looks through these same places when it installs itself. All of them are report-only:
+
+- **Logon hooks.** `UserInitMprLogonScript`, the Command Processor `AutoRun` value, the legacy Windows `Load` and `Run` values, and a screen saver stored outside the Windows and Program Files folders.
+- **Group Policy scripts.** Startup, shutdown, logon and logoff scripts in the local `scripts.ini` and `psscripts.ini` files.
+- **Batch and PowerShell files in Startup.** Earlier versions skipped `.bat`, `.cmd` and `.ps1` files there. One that contains a known pattern is High; your own batch file is a Low note.
+- **How they are rated.** A hook is High only when its command, or the script it starts, matches a known pattern. Anything else is a Medium note for you to recognise. Common shell add-ons such as Clink and Conda are skipped.
+
 ## 4. Quarantine
 
 At the end it prints the list of files it can quarantine and asks:
@@ -103,7 +118,7 @@ If you delete it, there is no undo.
 Restart-Computer
 ```
 
-Then run the tool again. The high findings must be zero. Report-only High findings (editor extension, browser guard, AI agent guard, TerminalFix guard, ClickFix DLL-sideload guard) need manual removal first. If a file could not be moved because it was in use, the verification result says `STILL PRESENT`: reboot and run the tool again, and it will move the file on the second pass.
+Then run the tool again. The high findings must be zero. Report-only High findings (editor extension, browser guard, AI agent guard, TerminalFix guard, ClickFix DLL-sideload guard, KongTuke guard) need manual removal first. If a file could not be moved because it was in use, the verification result says `STILL PRESENT`: reboot and run the tool again, and it will move the file on the second pass.
 
 ## 7. Change your passwords
 
@@ -121,11 +136,13 @@ Removing the file does not close the session the attacker already has. Revoking 
 - To undo a quarantine you kept, run the tool again and answer `y` to "Put those files back before scanning?" It checks each file against the manifest first and refuses anything that changed. A saved clipboard lure is kept in the folder and is never put back on the clipboard.
 - If the clipboard holds a ClickFix command, do not paste it. Answer yes when the tool asks to clear it: the copy is saved first, then the clipboard is emptied.
 - The scan itself never changes anything. You can close the window before answering the first question.
-- The fake AI domains from 2.6.0, the ClickFix AI agent domain `wln.ink`, the TerminalFix domains and the ClickFix DLL-sideload staging names and hashes are not added to the hosts-file block; it still lists the 27 known C2 domains and the firewall rules cover the five known C2 addresses.
+- The fake AI domains from 2.6.0, the ClickFix AI agent domain `wln.ink`, the TerminalFix and KongTuke domains and the ClickFix DLL-sideload staging names and hashes are not added to the hosts-file block; it still lists the 27 known C2 domains and the firewall rules cover the five known C2 addresses.
 - Browser hijack-guard findings (forced extension policies, unpacked or temporary add-ons, family-matching extensions and launch flags) are report-only. The tool never removes extensions, edits profiles or policy keys, resets browser settings or changes shortcuts.
 - AI agent abuse-guard findings (fake PDF Viewer staging folders and extension, `PDFViewerMaintenance` task, `run-ai.ps1` processes and `OPENCODE_CONFIG` overrides) are report-only. The tool never deletes a folder, uninstalls an extension, removes a task or variable, stops a process or edits a config file.
 - TerminalFix guard findings (backup-vendor staging folders under `ProgramData`, a hidden three-digit profile folder with `bin.exe`, `C:\Users\Public\python\client.py`, matching Run values, tasks and processes) and the PowerShell history or script-block traces are report-only. The tool never deletes a folder, removes a Run value or task, stops a process, edits history or clears an event log.
 - ClickFix DLL-sideload guard findings (signed hosts beside rogue DLLs in staging folders, known `dui70.dll` or `tedutil.dll` hashes, matching Run values and tasks) are report-only. The tool never deletes a folder or file, stops a process, removes a Run value or task or blocks the path.
+- KongTuke guard findings match known file names, hashes, markers and the NexShield extension ID. SUOMIRAT changes its domains by algorithm, so only a few fixed names are looked up in the DNS cache. A renamed file or a new marker is missed, and changed scripts on other PCs or network drives are not checked: run the tool on each PC.
+- The logon hook check reads the current user and the local policy files. Scripts pushed by a company domain are not listed, and a hook you or your administrator set shows up as a Medium note.
 - The readable report is `report.html` inside the quarantine folder. It opens offline and runs no scripts. `report.json` carries the same data for scripts.
 - The firewall rules are named `MrBeastScamRemover - C2 block <ip>`. Remove them in Windows Firewall if you want. The hosts block sits between the lines `# MrBeastScamRemover C2 block start` and `# MrBeastScamRemover C2 block end`; delete those lines and the domain lines between them to undo it.
 - A modified Discord client is reported, not repaired. Reinstall Discord from discord.com to replace its files.

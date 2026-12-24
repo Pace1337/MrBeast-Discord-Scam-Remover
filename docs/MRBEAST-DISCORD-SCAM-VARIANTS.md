@@ -47,6 +47,8 @@ The scanner does not depend on any single layer.
 | Browser hijack guard | Forced extension policies in five Chromium browsers and Firefox, unpacked or temporary add-ons, family markers or brands in installed extension files, and browser launch flags on processes and shortcuts | Report-only: Medium for policies, unpacked add-ons and launch flags; High for a non-store policy URL, a family match or an extension path in Temp or Downloads. Nothing in a browser profile, policy or shortcut is changed |
 | AI agent abuse guard | Fake PDF Viewer staging folders and runner files (`run-ai.ps1`, `prompt.md`, `prompt-default.json`), the known `kklpcoclpjjfiboodbmcpogicnanoopp` extension or a `wln.ink` extension manifest, the `PDFViewerMaintenance` task, processes referencing `wln.ink`/`run-ai.ps1` or PDFViewer, `OPENCODE_CONFIG` overrides and OpenCode config markers | Report-only: High for runner files, known extension ID or `wln.ink` manifest, known task, process and `wln.ink`/runner config; Medium for a staging folder alone or a PDFViewer-only config mention. Nothing is removed or edited, and `wln.ink` is not added to hosts or firewall |
 | ClickFix DLL sideload guard | Known abused windows hosts (`CertEnrollCtrl.exe`/`EnrollComServer.exe`, `LockScreenContentServer.exe`) beside unsigned DLLs, renamed third-party hosts (`topoedit.exe` as `OptMatrix.exe`, `HearthstoneDeckTracker.exe` as `SignExplorer32.exe`, `vb7to8.exe`), known `dui70.dll` and `tedutil.dll` hashes, signed EXE plus unsigned DLL pairs in user-writable staging folders, and matching Run values or scheduled tasks | Report-only: High for known hosts and hashes and for pairs in random staging folders, a renamed host or a Windows system-DLL name collision; Medium for pairs or Windows-named DLLs in ordinary folders. Electron/Chromium app bundles, folders with more than eight DLLs, `Update.exe` and common bundled runtime DLLs are skipped by the pair heuristic. Nothing is removed or blocked |
+| KongTuke and CrashFix guard | SUOMIRAT files in `%APPDATA%\Microsoft\Windows\Themes` or Public, worm markers in scripts, the hidden `Explorer\b0` browser profile, the NexShield extension ID, ModeloRAT in `WPy64-*`, renamed `finger.exe`, matching Run values, tasks and processes | Reported only |
+| Hidden logon hooks | `UserInitMprLogonScript`, Command Processor `AutoRun`, legacy `Load` and `Run`, screen saver path, local Group Policy scripts, batch files in Startup | Reported only: High with a known pattern, otherwise a review note |
 | Source-code infection | SDK `windows.h`, `.vcxproj` `PreBuildEvent` or `imgui_impl_win32.cpp` with known markers or a hidden download | Reported only |
 
 Scores are added. A script needs at least one strong indicator and a total of 6 in a temp folder, or 9 in a profile folder, before it is treated as malicious. Desktop and Downloads never auto-remove anything that is not a known hash: those are the folders where people keep their own tools.
@@ -63,6 +65,9 @@ Scores are added. A script needs at least one strong indicator and a total of 6 
 - `Image File Execution Options\*\Debugger`
 - `SilentProcessExit\*\MonitorProcess`
 - A redirected Startup folder in `User Shell Folders`
+- `UserInitMprLogonScript`, Command Processor `AutoRun`, legacy Windows `Load` and `Run`
+- Screen saver outside the Windows and Program Files folders
+- Local Group Policy startup, shutdown, logon and logoff scripts
 - Services, reported for manual review
 
 ## 2026 additions: ClickFix lures, fake AI extensions and Java sideloads
@@ -110,6 +115,25 @@ Version 2.10.0 checks the 2026 ClickFix DLL-sideloading chains that copy a signe
 - **Sideload pairs.** A signed executable beside an unsigned DLL is High when the DLL copies a Windows system DLL name or the executable was renamed and the folder has a random staging name: a 16-character hex folder under `ProgramData`, `DutekBot`, a 13-digit folder in `%TEMP%` or a random alphanumeric Temp folder. An ordinary-named folder, or an unsigned Windows-named DLL alone, is a Medium review note (`SIDELOAD-REVIEW`). `Update.exe`, common bundled runtime DLLs (`d3dcompiler_47.dll`, `vcruntime140.dll`, `msvcp140*.dll`, `ucrtbase.dll` and similar), Electron/Chromium-style app bundles and folders with more than eight DLLs are skipped by the pair heuristic.
 - **Persistence.** Run values and scheduled tasks named `CertEnrollCtrl_Y0db6oZq9` or `LockScreenContentServer_qQrRrJiHX`, or pointing at the known staging paths (`ProgramData` hex folders, `DutekBot`, 13-digit Temp folders, `%TEMP%\<random>\vb7to8.exe`), are High report-only findings (`SIDELOAD-RUN`, `SIDELOAD-TASK`).
 
+## KongTuke worm and CrashFix guard
+
+Version 2.11.0 adds a report-only guard for two campaigns that reach victims through KongTuke, a network of hacked websites showing fake "verify you are human" pages: the SUOMIRAT backdoor, which carries a worm that can spread to shared folders (Elastic Security Labs, 2026-12-18), and CrashFix, which starts with a fake ad blocker (Huntress, January 2026; Microsoft, 2026-02-05). Nothing found by this guard is moved, stopped, edited or blocked.
+
+- **SUOMIRAT files (High).** `vclreg.exe`, `vclx370.dat`, `vclx370.bpl` and related files in `%APPDATA%\Microsoft\Windows\Themes`, or copied to `C:\Users\Public` by the worm. Any other program or script in the Themes folder is a Medium review note. Some of these names are also real Delphi packages, so a name outside those folders is ignored.
+- **Scripts changed by the worm (High).** The worm inserts a launch block into `.bat`, `.cmd`, `.ps1`, `.vbs` and `.js` files it can write to, between two marker comments. Startup, Desktop, Documents and Public are checked for that block, up to four levels deep. Your script is left as it is, so you can restore a copy or delete the block.
+- **Hidden browser profile (High).** The folder `%LOCALAPPDATA%\Microsoft\Windows\Explorer\b0`, where the backdoor stores captured browser activity.
+- **CrashFix (High).** The NexShield extension (`cpcdkmjddocikjdkbbeiaafnpdbdafmi`), ModeloRAT scripts such as `modes.py` in a `WPy64-*` folder in AppData, and `finger.exe` renamed to `ct.exe` in `%TEMP%`.
+- **Persistence and processes.** The `ThemeCache` and `MonitoringService` Run values, matching scheduled tasks, and running processes.
+
+## Hidden logon hooks and policy scripts
+
+Version 2.11.0 also reads the places that start a program at logon without showing up in the Startup folder or in Task Manager. SUOMIRAT looks through these same places when it installs itself. All of them are report-only:
+
+- **Logon hooks.** `UserInitMprLogonScript`, the Command Processor `AutoRun` value, the legacy Windows `Load` and `Run` values, and a screen saver stored outside the Windows and Program Files folders.
+- **Group Policy scripts.** Startup, shutdown, logon and logoff scripts in the local `scripts.ini` and `psscripts.ini` files.
+- **Batch and PowerShell files in Startup.** Earlier versions skipped `.bat`, `.cmd` and `.ps1` files there. One that contains a known pattern is High; your own batch file is a Low note.
+- **How they are rated.** A hook is High only when its command, or the script it starts, matches a known pattern. Anything else is a Medium note for you to recognise. Common shell add-ons such as Clink and Conda are skipped.
+
 ## The obfuscation heuristic
 
 The reference loader stores the real script as pairs of English words. The file looks like prose:
@@ -140,6 +164,8 @@ The check is deliberately simple: it measures the ratio of letters and spaces in
 - **A renamed AI agent campaign.** The AI agent abuse guard matches known folder names (`PDFViewer`, `PDFViewerExt`), runner filenames, the `kklpcoclpjjfiboodbmcpogicnanoopp` extension ID, a manifest that references `wln.ink`, the `PDFViewerMaintenance` task name, process command lines and `OPENCODE_CONFIG` values or config markers. A new folder name, extension ID without `wln.ink` in its manifest, task name or domain is missed. Nothing is removed, and a single staging folder or PDFViewer config mention is only a Medium review note.
 - **A renamed TerminalFix campaign.** The TerminalFix guard matches the four known backup-vendor staging folder names, hidden three-digit profile folders with `bin.exe`, `Public\python\client.py`, Run values and task actions pointing at those paths, and processes from those paths or with ClickFix-style command lines. A renamed staging folder, a moved client with no matching path or domain, or a different Run value that points elsewhere is missed. Nothing is removed or stopped for this guard.
 - **A sideload outside the known staging shapes.** The ClickFix DLL-sideload guard matches known hosts and hashes, signed-EXE plus unsigned-DLL pairs in user-writable staging folders, and known staging paths in Run values and scheduled tasks. Electron/Chromium-style app bundles, folders with more than eight DLLs, common bundled runtime DLLs and `Update.exe` are skipped by the pair heuristic, so a new host or DLL name in an ordinary-named folder or a validly signed rogue DLL can be missed. Nothing is removed or blocked for this guard.
+- **A renamed KongTuke campaign.** KongTuke guard findings match known file names, hashes, markers and the NexShield extension ID. SUOMIRAT changes its domains by algorithm, so only a few fixed names are looked up in the DNS cache. A renamed file or a new marker is missed, and changed scripts on other PCs or network drives are not checked: run the tool on each PC.
+- **Domain-managed logon scripts.** The logon hook check reads the current user and the local policy files. Scripts pushed by a company domain are not listed, and a hook you or your administrator set shows up as a Medium note.
 
 ## Adding a variant
 

@@ -5,7 +5,7 @@
 #
 # CI passes the version from the tag. Locally, the default is fine.
 param(
-    [string]$Version = '2.10.0'
+    [string]$Version = '2.11.0'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -28,7 +28,7 @@ Copy-Item -LiteralPath (Join-Path $root 'src\MrBeast-Discord-Scam-Remover.ps1') 
 Copy-Item -LiteralPath (Join-Path $root 'docs\MRBEAST-DISCORD-SCAM-REMOVAL.md') -Destination (Join-Path $stage 'MRBEAST-DISCORD-SCAM-REMOVAL.md')
 
 $readme = @'
-MrBeast Discord Scam Remover 2.10.0
+MrBeast Discord Scam Remover 2.11.0
 by Pace1337
 
 Double-click MrBeast-Discord-Scam-Remover.cmd.
@@ -88,6 +88,14 @@ and common bundled runtime DLLs are skipped by the pair heuristic. Sideload
 findings are report-only: nothing is quarantined, stopped, deleted or edited,
 and the staging names and hashes are not added to the hosts block or
 firewall.
+
+Version 2.11.0 adds two report-only checks. The first covers the KongTuke
+campaigns: SUOMIRAT backdoor files in the Windows Themes folder, scripts
+changed by its worm, the NexShield fake ad blocker and ModeloRAT. The second
+reads hidden logon hooks: logon scripts, Command Processor AutoRun, screen
+savers, local Group Policy scripts and batch files in Startup. Nothing they
+find is moved, stopped or edited. If SUOMIRAT is found, disconnect the PC from
+the network and scan every PC that shares folders with it.
 
 There are no switches to remember.
 

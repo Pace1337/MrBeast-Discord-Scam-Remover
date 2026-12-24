@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented here. Maintained by [Pace1337](https://github.com/Pace1337).
 
+## 2.11.0 - 2026-12-24
+
+- KongTuke worm and CrashFix guard (report-only): checks for the SUOMIRAT backdoor (Elastic Security Labs, 2026-12-18) and the CrashFix campaign (Huntress, January 2026; Microsoft, 2026-02-05). It covers SUOMIRAT files in the Windows Themes folder and in Public, scripts changed by its worm, the hidden `Explorer\b0` browser profile, the NexShield extension, ModeloRAT in a `WPy64-*` folder, `finger.exe` renamed to `ct.exe`, and matching Run values, tasks and processes. Rules: `KONGTUKE-*`.
+- File names that are also real Delphi packages (`vclx370.bpl`, `vclimg370.bpl`) only count inside the campaign folders.
+- Hidden logon hooks (report-only): `UserInitMprLogonScript`, Command Processor `AutoRun`, legacy Windows `Load` and `Run`, screen savers outside the Windows and Program Files folders, and local Group Policy scripts. High when the command or the script it starts matches a known pattern, otherwise a Medium note. Rules: `LOGON-HOOK`, `POLICY-SCRIPT`.
+- Fixed: `.bat`, `.cmd` and `.ps1` files in the Startup folder were skipped. They are now reported, High with a known pattern and Low otherwise, and never moved. Rules: `STARTUP-BATCH`, `STARTUP-BATCH-REVIEW`.
+- Fixed: a copied article or indicator list that only names a campaign was reported as a clipboard lure. Text of 12 or more lines with no command in it is now ignored.
+- ClickFix scoring recognises the KongTuke curl command, the CrashFix `finger.exe` command and the SUOMIRAT loader. A one-line curl installer on its own is still ignored.
+- Eight KongTuke domains are looked up in the DNS cache as Low traces. They are not added to the hosts block or firewall, which stay at 27 domains and five addresses.
+- The post-quarantine verification pass now re-runs 24 removal checks, and 19 new Pester tests cover the new checks and their limits.
+
 ## 2.10.0 - 2026-12-22
 
 - ClickFix DLL sideload staging guard (report-only): the scan now checks user-writable staging folders for the 2026 ClickFix DLL-sideloading chains that plant a signed executable beside a rogue DLL (Huntress, 2026-11-10; Elastic Security Labs, 2026-08-28; Deception.Pro, 2026-12-15). Nothing in this guard is quarantined, stopped, deleted, edited or blocked.

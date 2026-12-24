@@ -5,11 +5,14 @@
 MrBeast Discord Scam Remover
 
 Double-click MrBeast-Discord-Scam-Remover.cmd. There are no switches to
-remember. It scans the machine, shows what it found, moves the bad files into
-a quarantine folder so you can look at them, and then asks whether to delete
-that folder for good. The folder gets report.html and report.json alongside
-the manifest, and restore checks each file hash before putting it back.
-After a quarantine it runs the removal checks again and records whether
+remember. It scans the machine, shows what it found, and then resolves it:
+files and folders move to a quarantine folder, autostart entries, tasks,
+services and browser policies are removed, and changed files are repaired.
+Items that could be yours are asked one by one. Everything gets a backup
+first, and at the end it asks whether to delete that folder for good. The
+folder gets report.html and report.json alongside the manifest, and restore
+checks each backup hash before putting it back.
+After a cleanup it runs the removal checks again and records whether
 anything is still there. It also checks browser extensions, policies and
 launch flags for hijacks, looks for ClickFix and TerminalFix paste
 traces in PowerShell history and script-block logs, and checks
@@ -17,13 +20,13 @@ user-writable folders for ClickFix DLL-sideload staging pairs. It looks
 for the KongTuke worm and CrashFix files, and reads the logon hooks and
 policy scripts that never show up in the Startup folder.
 
-Version 2.11.0. MIT. Built by Pace1337.
+Version 3.0.0. MIT. Built by Pace1337.
 #>
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference    = 'SilentlyContinue'
 
-$script:Version = '2.11.0'
+$script:Version = '3.0.0'
 $script:RunId   = Get-Date -Format 'yyyyMMdd-HHmmss'
 
 $script:QuarantineRoot = Join-Path $env:USERPROFILE 'MrBeastScam_Quarantine'
@@ -50,6 +53,7 @@ $script:CheckBuffer = New-Object System.Collections.Generic.List[object]
 $script:SigCache   = @{}
 $script:Actions    = New-Object System.Collections.Generic.List[object]
 $script:Targets    = @{}
+$script:Declined   = @{}
 
 # The post-quarantine verification pass runs the removal checks with console
 # output muted and keeps its own finding list, so the report and the original
@@ -64,6 +68,7 @@ $script:VerificationChecks = @(
     'Test-EditorExtensions',
     'Test-AiAgentAbuse',
     'Test-KongTuke',
+    'Test-TerminalFix',
     'Test-SideloadStaging',
     'Test-FamilySignatures',
     'Test-JavaSideload',
@@ -79,6 +84,8 @@ $script:VerificationChecks = @(
     'Test-BrowserArtifacts',
     'Test-BrowserHijack',
     'Test-SourceInfection',
+    'Test-RunMru',
+    'Test-PowerShellHistory',
     'Test-ClipboardLure',
     'Test-Network'
 )
@@ -205,8 +212,8 @@ $script:BrowserExtensionNeedlesLower = @($script:BrowserExtensionNeedles | ForEa
 $script:BrowserExecutables = @('msedge.exe', 'chrome.exe', 'brave.exe', 'vivaldi.exe', 'chromium.exe', 'firefox.exe', 'opera.exe')
 
 # 2026 ClickFix campaign that abuses AI coding agents (Microsoft, 2026-12-08).
-# The fake "PDF Viewer" browser extension and the OpenCode task runner are
-# report-only. wln.ink stays out of the KnownC2Domains hosts block on purpose.
+# The fake "PDF Viewer" browser extension comes with an OpenCode task runner.
+# wln.ink stays out of the KnownC2Domains hosts block on purpose.
 $script:AiAgentStagingNames = @('PDFViewer', 'PDFViewerExt')
 $script:AiAgentExtensionId  = 'kklpcoclpjjfiboodbmcpogicnanoopp'
 $script:AiAgentTaskName     = 'PDFViewerMaintenance'
@@ -214,8 +221,7 @@ $script:AiAgentRunnerNames  = @('run-ai.ps1', 'prompt.md', 'prompt-default.json'
 $script:AiAgentDomain       = 'wln.ink'
 
 # 2026 TerminalFix lure and intrusion artifacts (Huntress, 2026-12-15).
-# These names are report-only and stay out of the KnownC2Domains hosts block
-# on purpose.
+# These names stay out of the KnownC2Domains hosts block on purpose.
 $script:TerminalFixStagingNames = @(
     'ArcserveUDP',
     'VeritasAltaRecoveryVault',
@@ -229,8 +235,8 @@ $script:TerminalFixDomains = @(
 )
 
 # 2026 ClickFix DLL-sideload staging campaigns (Huntress 2026-11-10,
-# Elastic Security Labs 2026-08-28, Deception.Pro 2026-12-15). Report-only:
-# these recognise sideloading folders in user-writable staging locations.
+# Elastic Security Labs 2026-08-28, Deception.Pro 2026-12-15).
+# These recognise sideloading folders in user-writable staging locations.
 # No domains or names are added to the hosts block or firewall.
 $script:SideloadSystemHosts = @(
     'certenrollctrl.exe',
@@ -269,7 +275,7 @@ $script:SideloadStandardProfileNames = @(
 
 # 2026 KongTuke campaigns: the SUOMIRAT backdoor and worm (Elastic Security
 # Labs, 2026-12-18) and CrashFix with ModeloRAT (Huntress 2026-01, Microsoft
-# 2026-02-05). Report-only. The domains are only looked up in the DNS cache
+# 2026-02-05). The domains are only looked up in the DNS cache
 # and stay out of the hosts block and firewall.
 $script:KongTukeFileNames = @(
     'vclreg.exe', 'vclx370.dat', 'vclx370.bpl', 'vclimg370.bpl',
@@ -442,9 +448,11 @@ function Write-FindingBlock {
         Write-Host ('              evidence: {0}' -f $Finding.Evidence) -ForegroundColor DarkGray
     }
     if ($Finding.Removable) {
-        Write-Host ('              action: {0}' -f $Finding.ActionLabel) -ForegroundColor DarkCyan
+        $ask = ''
+        if ((Get-FindingTier $Finding) -eq 'Review') { $ask = ' (could be yours, so I ask first)' }
+        Write-Host ('              action: {0}{1}' -f $Finding.ActionLabel, $ask) -ForegroundColor DarkCyan
     } else {
-        Write-Host '              action: manual review, not removed automatically' -ForegroundColor DarkGray
+        Write-Host '              action: none, this is information' -ForegroundColor DarkGray
     }
 }
 
@@ -491,6 +499,20 @@ function Add-Finding {
         [hashtable]$Data = @{}
     )
 
+    $tier = ''
+    if ($Removable) {
+        $tier = 'Fix'
+    } else {
+        $remedy = Get-FindingRemedy -Rule $Rule -Severity $Severity -Target $Target -Detail $Detail -Data $Data
+        if ($remedy) {
+            $Removable = $true
+            $tier = $remedy.Tier
+            $Action = $remedy.Action
+            $ActionLabel = $remedy.Label
+            $Data = $remedy.Data
+        }
+    }
+
     $finding = [pscustomobject]@{
         Rule        = $Rule
         Severity    = $Severity
@@ -503,14 +525,20 @@ function Add-Finding {
         Removable   = [bool]$Removable
         Action      = $Action
         ActionLabel = $ActionLabel
+        Tier        = $tier
         Data        = $Data
     }
 
     # Two checks can reach the same file (the fake Adobe folder is one
-    # example). Report it once and remove it once.
+    # example). Report it once and remove it once. A confirmed match replaces
+    # an earlier "worth checking" one, so it is not left to a default no.
     if ($Target) {
         $key = $Target.ToLowerInvariant()
-        if ($script:Targets.ContainsKey($key)) { return }
+        if ($script:Targets.ContainsKey($key)) {
+            $weaker = @($script:Findings | Where-Object { $_.Target -ieq $Target -and (Get-FindingTier $_) -ne 'Fix' })
+            if ($tier -ne 'Fix' -or $weaker.Count -eq 0) { return }
+            foreach ($old in $weaker) { [void]$script:Findings.Remove($old); [void]$script:CheckBuffer.Remove($old) }
+        }
         $script:Targets[$key] = $true
     }
 
@@ -1058,7 +1086,7 @@ function Get-DiscordClientVerdict {
 
 function Get-RegPath {
     param([string]$PSPath)
-    return ($PSPath -replace '^HKCU:', 'HKEY_CURRENT_USER' -replace '^HKLM:', 'HKEY_LOCAL_MACHINE' -replace '^HKCR:', 'HKEY_CLASSES_ROOT')
+    return ($PSPath -replace '^(Microsoft\.PowerShell\.Core\\)?Registry::', '' -replace '^HKCU:', 'HKEY_CURRENT_USER' -replace '^HKLM:', 'HKEY_LOCAL_MACHINE' -replace '^HKCR:', 'HKEY_CLASSES_ROOT')
 }
 
 function ConvertTo-HtmlText {
@@ -1401,7 +1429,7 @@ function Test-DiscordClient {
                     $dllHash = Get-FileSha256 $profapi
                     Add-Finding -Rule 'DISCORD-DLL' -Severity High -Category Discord `
                         -Title 'System DLL name inside the Discord client folder' -Target $profapi `
-                        -Detail ('profapi.dll is a Windows system DLL, not part of a stock Discord install. Reinstall Discord from discord.com, then change the password and revoke sessions.') `
+                        -Detail ('profapi.dll is a Windows system DLL, not part of a stock Discord install. After the cleanup, change the Discord password and revoke sessions.') `
                         -Sha256 $dllHash
                 }
             }
@@ -1433,16 +1461,16 @@ function Test-DiscordClient {
                             if ($verdict.High) {
                                 Add-Finding -Rule 'DISCORD-INJECTED' -Severity High -Category Discord `
                                     -Title 'Discord client file looks like a token stealer' -Target $index `
-                                    -Detail ('index.js is not the stock loader: {0}. Reinstall Discord from discord.com, then change the password and revoke sessions.' -f $why)
+                                    -Detail ('index.js is not the stock loader: {0}. After the cleanup, change the Discord password and revoke sessions.' -f $why)
                             } else {
                                 Add-Finding -Rule 'DISCORD-MODIFIED' -Severity Medium -Category Discord `
                                     -Title 'Discord client file was modified' -Target $index `
-                                    -Detail ('index.js is not the stock loader: {0}. Check the file; if you did not install a mod, reinstall Discord.' -f $why)
+                                    -Detail ('index.js is not the stock loader: {0}. If you did not install a mod, let the tool put the original loader back.' -f $why)
                             }
                         } elseif ($verdict.Kind -eq 'modified') {
                             Add-Finding -Rule 'DISCORD-MODIFIED' -Severity Medium -Category Discord `
                                 -Title 'Discord client file was modified' -Target $index `
-                                -Detail 'index.js differs from the stock loader. A client mod or an update can do this; a token stealer can too. Reinstall Discord if you did not install a mod.'
+                                -Detail 'index.js differs from the stock loader. A client mod or an update can do this; a token stealer can too. If you did not install a mod, let the tool put the original loader back.'
                         }
                     }
                 }
@@ -1461,11 +1489,11 @@ function Test-DiscordClient {
                         $why = ($verdict.Reasons | Select-Object -First 4) -join '; '
                         Add-Finding -Rule 'DISCORD-EXTRA' -Severity High -Category Discord `
                             -Title 'Extra script in the Discord client folder looks like a token stealer' -Target $file.FullName `
-                            -Detail ('{0}: {1}. Reinstall Discord from discord.com, then change the password and revoke sessions.' -f $file.Name, $why)
+                            -Detail ('{0}: {1}. After the cleanup, change the Discord password and revoke sessions.' -f $file.Name, $why)
                     } else {
                         Add-Finding -Rule 'DISCORD-EXTRA' -Severity Medium -Category Discord `
                             -Title 'Extra script in the Discord client folder' -Target $file.FullName `
-                            -Detail ('{0} is not part of a stock Discord install. Check it before deleting anything; reinstalling Discord replaces the folder.' -f $file.Name)
+                            -Detail ('{0} is not part of a stock Discord install. Say no if it belongs to a client mod you installed.' -f $file.Name)
                     }
                 }
             }
@@ -1669,7 +1697,7 @@ function Test-StartupFolders {
                 if ($why) {
                     Add-Finding -Rule 'STARTUP-BATCH' -Severity High -Category File `
                         -Title 'Startup script with a paste-and-run command' -Target $file.FullName `
-                        -Detail 'runs on every logon. Report-only: open it in Notepad and remove it yourself if it is not yours' `
+                        -Detail 'runs on every logon. It downloads or hides code, which a normal logon script does not do' `
                         -Evidence $why -Sha256 (Get-FileSha256 $file.FullName)
                 } else {
                     Add-Finding -Rule 'STARTUP-BATCH-REVIEW' -Severity Low -Category File `
@@ -1925,7 +1953,7 @@ function Test-ComHijacks {
             if ($clean -match '(?i)\\appdata\\' -and $exists -and -not (Test-IsSigned $clean)) {
                 Add-Finding -Rule 'COM-UNSIGNED' -Severity Medium -Category Com `
                     -Title 'Unsigned COM server in a user profile' -Target $clsid.PSChildName `
-                    -Detail ('{0} -> {1}' -f $server, (Format-ShortPath $clean))
+                    -Detail ('{0} -> {1}' -f $server, (Format-ShortPath $clean)) -Data @{ Path = $clsid.PSPath }
                 break
             }
         }
@@ -2007,12 +2035,12 @@ function Test-SystemTampering {
             $shell = [string]$item.GetValue('Shell')
             if ($shell -and $shell -notmatch '(?i)^explorer\.exe$') {
                 Add-Finding -Rule 'WINLOGON-SHELL' -Severity High -Category Registry `
-                    -Title 'Winlogon shell was changed' -Target $winlogon -Detail $shell
+                    -Title 'Winlogon shell was changed' -Target ($winlogon + ' :: Shell') -Detail $shell
             }
             $userinit = [string]$item.GetValue('Userinit')
             if ($userinit -and $userinit -notmatch '(?i)^[a-z]:\\windows\\system32\\userinit\.exe,?$') {
                 Add-Finding -Rule 'WINLOGON-USERINIT' -Severity High -Category Registry `
-                    -Title 'Winlogon userinit was changed' -Target $winlogon -Detail $userinit
+                    -Title 'Winlogon userinit was changed' -Target ($winlogon + ' :: Userinit') -Detail $userinit
             }
         }
     }
@@ -2050,7 +2078,7 @@ function Test-SystemTampering {
             $monitor = [string]$item.GetValue('MonitorProcess')
             if ($monitor) {
                 Add-Finding -Rule 'SILENT-EXIT' -Severity High -Category Registry `
-                    -Title 'SilentProcessExit monitor' -Target $entry.PSChildName -Detail $monitor
+                    -Title 'SilentProcessExit monitor' -Target ('SilentProcessExit :: ' + $entry.PSChildName) -Detail $monitor
             }
         }
     }
@@ -2111,7 +2139,7 @@ function Test-MaliciousProcesses {
         try { if ($process.Path) { $path = [string]$process.Path } } catch { }
 
         if ($knownName) {
-            $detail = 'stop it from Task Manager, then run the tool again'
+            $detail = 'the process ends before its files are moved'
             if ($path) { $detail = (Format-ShortPath $path) + ' - ' + $detail }
 
             Add-Finding -Rule 'MALICIOUS-PROCESS' -Severity High -Category Process `
@@ -2126,7 +2154,7 @@ function Test-MaliciousProcesses {
                 Add-Finding -Rule 'JLI-PROCESS' -Severity High -Category Process `
                     -Title 'Java launcher is running from a temp update folder' `
                     -Target ('{0}.exe (PID {1})' -f $name, $process.Id) `
-                    -Detail ((Format-ShortPath $path) + ' - stop it from Task Manager, then run the tool again')
+                    -Detail (Format-ShortPath $path)
             }
         }
     }
@@ -2240,19 +2268,43 @@ function Test-Network {
         if ($script:KnownC2 -notcontains [string]$connection.RemoteAddress) { continue }
 
         $processName = ''
-        try { $processName = (Get-Process -Id $connection.OwningProcess -ErrorAction Stop).ProcessName } catch { }
+        $processPath = ''
+        try {
+            $owner = Get-Process -Id $connection.OwningProcess -ErrorAction Stop
+            $processName = $owner.ProcessName
+            $processPath = [string]$owner.Path
+        } catch { }
+
+        # Only script hosts and unsigned programs in user folders are ended. A
+        # browser with this address open is not the malware. One address is
+        # shared Cloudflare space, so a hit there is a question, not a fact.
+        $data = @{}
+        $isHost = @('powershell', 'pwsh', 'wscript', 'cscript', 'mshta', 'python', 'pythonw') -contains $processName
+        $isLoose = $processPath -match '(?i)\\(appdata|programdata|temp|users\\public|downloads)\\' -and -not (Test-IsSigned $processPath)
+        if ($isHost -or $isLoose) {
+            $data = @{ ProcessId = [int]$connection.OwningProcess; ProcessName = $processName }
+            if ([string]$connection.RemoteAddress -like '188.114.*') { $data.Tier = 'Review' }
+        }
 
         Add-Finding -Rule 'C2-CONNECTION' -Severity High -Category Network `
             -Title 'Active connection to a known C2' -Target ('{0}:{1}' -f $connection.RemoteAddress, $connection.RemotePort) `
-            -Detail ('state {0}, process {1} ({2})' -f $connection.State, $processName, $connection.OwningProcess)
+            -Detail ('state {0}, process {1} ({2})' -f $connection.State, $processName, $connection.OwningProcess) `
+            -Data $data
     }
 
+    $blockedDomains = @()
     if ($null -eq $DnsText) {
         $DnsText = ''
         try { $DnsText = (& ipconfig /displaydns 2>$null | Out-String) } catch { $DnsText = '' }
+
+        # Windows lists every hosts entry as cached, so a domain this tool
+        # blocked would look like a fresh lookup on the next run.
+        $hostsText = Get-TextHead -Path (Join-Path $env:SystemRoot 'System32\drivers\etc\hosts') -Bytes 1048576
+        $blockedDomains = @([regex]::Matches($hostsText, '(?im)^\s*(?:0\.0\.0\.0|127\.0\.0\.1|::1?)\s+(\S+)') | ForEach-Object { $_.Groups[1].Value })
     }
 
     foreach ($domain in @(Get-DnsCacheC2Hits -Text $DnsText)) {
+        if ($blockedDomains -contains $domain) { continue }
         Add-Finding -Rule 'C2-DNS' -Severity Low -Category Trace `
             -Title 'Known C2 domain in the DNS cache' -Target $domain `
             -Detail 'recent lookup; a cached name alone does not prove a connection, but it is evidence to review'
@@ -2333,11 +2385,11 @@ function Test-BrowserArtifacts {
                 if (Test-IsSigned $item.FullName) {
                     Add-Finding -Rule 'EDGE-DLL-REVIEW' -Severity Medium -Category Browser `
                         -Title 'Unusual DLL in the Edge profile' -Target $item.FullName `
-                        -Detail ('{0}, signed; check the path before removing anything. Repair Edge from Settings if it does not belong.' -f (Format-Size $item.Length))
+                        -Detail ('{0}, signed; Edge downloads its own files again if it needs them' -f (Format-Size $item.Length))
                 } else {
                     Add-Finding -Rule 'EDGE-DLL' -Severity High -Category Browser `
                         -Title 'Unsigned DLL in the Edge profile' -Target $item.FullName `
-                        -Detail ('{0}, unsigned; repair Edge from Settings and run the tool again' -f (Format-Size $item.Length))
+                        -Detail ('{0}, unsigned; Edge does not need it' -f (Format-Size $item.Length))
                 }
             }
         }
@@ -2458,7 +2510,7 @@ function Test-EditorExtensions {
 
             Add-Finding -Rule 'EDITOR-EXTENSION' -Severity High -Category Editor `
                 -Title 'Info-stealing editor extension' -Target $extension.FullName `
-                -Detail 'Matches the 2026 Geaix/Alpme fake AI coding extension family. Report-only: uninstall it in the editor or delete its folder, then change passwords and revoke Discord, Steam, browser and other sessions from a clean device.' `
+                -Detail 'Matches the 2026 Geaix/Alpme fake AI coding extension family. After the cleanup, change passwords and revoke Discord, Steam, browser and other sessions from a clean device.' `
                 -Evidence $evidence
         }
     }
@@ -2523,7 +2575,7 @@ function Test-AiAgentAbuse {
 
         Add-Finding -Rule 'AIAGENT-STAGING' -Severity $severity -Category 'AI agent' `
             -Title 'Fake PDF Viewer staging folder from the 2026 ClickFix campaign' -Target $folder `
-            -Detail 'Microsoft reported this folder as part of the December 2026 ClickFix campaign that uses an AI coding agent as a task runner. Report-only: do not run run-ai.ps1; remove the folder yourself, then remove the fake extension and scheduled task.' `
+            -Detail 'Microsoft reported this folder as part of the December 2026 ClickFix campaign that uses an AI coding agent as a task runner. Do not run run-ai.ps1.' `
             -Evidence $evidence
     }
 
@@ -2570,7 +2622,7 @@ function Test-AiAgentAbuse {
                         if ($hit) {
                             Add-Finding -Rule 'AIAGENT-EXTENSION' -Severity High -Category 'AI agent' `
                                 -Title 'Fake PDF Viewer browser extension from the 2026 ClickFix campaign' -Target $extension.FullName `
-                                -Detail ('{0} ({1} profile). Report-only: remove the extension on the Extensions page, check the policy keys, reset browser settings, then change passwords and revoke sessions.' -f $browser.Name, $profile.Name) `
+                                -Detail ('{0} ({1} profile). After the cleanup, change passwords and revoke sessions from a clean device.' -f $browser.Name, $profile.Name) `
                                 -Evidence $hit
                         }
                     }
@@ -2580,7 +2632,7 @@ function Test-AiAgentAbuse {
                 if (Test-Path -LiteralPath $settings) {
                     Add-Finding -Rule 'AIAGENT-EXTENSION' -Severity High -Category 'AI agent' `
                         -Title 'Browser storage for the fake PDF Viewer extension' -Target $settings `
-                        -Detail ('{0} ({1} profile). Report-only: the campaign extension kept browser storage here; remove the extension on the Extensions page and change passwords from a clean device.' -f $browser.Name, $profile.Name) `
+                        -Detail ('{0} ({1} profile). The campaign extension kept its data here. Change passwords from a clean device.' -f $browser.Name, $profile.Name) `
                         -Evidence ('known campaign extension ID ' + $script:AiAgentExtensionId)
                 }
             }
@@ -2624,7 +2676,7 @@ function Test-AiAgentAbuse {
 
         Add-Finding -Rule 'AIAGENT-TASK' -Severity High -Category Task `
             -Title 'Scheduled task from the 2026 ClickFix AI agent campaign' -Target $fullName `
-            -Detail ('{0}  [{1}]. Report-only: the hourly task refreshes the fake PDF Viewer extension and task runner. Review it in Task Scheduler and remove it yourself if it is not yours.' -f $shown, $hit) `
+            -Detail ('{0}  [{1}]. The hourly task brings the fake PDF Viewer extension and the task runner back.' -f $shown, $hit) `
             -Evidence $hit
     }
 
@@ -2661,7 +2713,7 @@ function Test-AiAgentAbuse {
 
         Add-Finding -Rule 'AIAGENT-PROCESS' -Severity High -Category Process `
             -Title 'Process running the 2026 ClickFix AI agent campaign' -Target ('{0} (PID {1})' -f $name, $processId) `
-            -Detail ('{0}. Report-only: stop the process from Task Manager, then remove the fake extension, the staging folder and the PDFViewerMaintenance task.' -f $shown) `
+            -Detail ('{0}' -f $shown) `
             -Evidence $hit
     }
 
@@ -2672,7 +2724,7 @@ function Test-AiAgentAbuse {
     if ($OpenCodeConfig -and ($OpenCodeConfig -match '(?i)(wln\.ink|run-ai\.ps1|prompt-default\.json|pdfviewer)')) {
         Add-Finding -Rule 'AIAGENT-CONFIG' -Severity High -Category 'AI agent' `
             -Title 'OpenCode config override points at the ClickFix AI agent campaign' -Target 'OPENCODE_CONFIG environment variable' `
-            -Detail ('{0}. Report-only: remove the variable in System Properties and delete the config it references.' -f (Format-ShortPath $OpenCodeConfig)) `
+            -Detail ('{0}. OpenCode loads its settings from there.' -f (Format-ShortPath $OpenCodeConfig)) `
             -Evidence (Get-CommandPreview $OpenCodeConfig 120)
     }
 
@@ -2712,7 +2764,7 @@ function Test-AiAgentAbuse {
 
         Add-Finding -Rule 'AIAGENT-CONFIG' -Severity $severity -Category 'AI agent' `
             -Title 'OpenCode config references the 2026 ClickFix AI agent campaign' -Target $configPath `
-            -Detail 'Report-only: review the model provider and plugin settings, then remove the rogue entry and change passwords from a clean device.' `
+            -Detail 'The whole config file goes to quarantine, so OpenCode starts with default settings. Change passwords from a clean device.' `
             -Evidence $evidence
     }
 
@@ -2779,10 +2831,13 @@ function Test-TerminalFix {
             $evidence = New-Object System.Collections.Generic.List[string]
             if ($hidden) { $evidence.Add('hidden folder') }
             if ($hasBin) { $evidence.Add('contains bin.exe') }
+            $data = @{}
+            if (-not ($hidden -and $hasBin)) { $data.Tier = 'Review' }
 
             Add-Finding -Rule 'TERMINALFIX-STAGING' -Severity High -Category 'TerminalFix' `
                 -Title 'Backup-vendor staging folder from the 2026 TerminalFix intrusion' -Target $folder `
-                -Detail 'Huntress reported hidden backup-vendor-themed folders under ProgramData in the December 2026 TerminalFix intrusion. Report-only: check the folder and any scheduled task or Run value pointing to bin.exe, then remove them yourself if they are not part of real backup software.' `
+                -Detail 'Huntress reported hidden backup-vendor-themed folders under ProgramData in the December 2026 TerminalFix intrusion. Say no if it belongs to backup software you installed.' `
+                -Data $data `
                 -Evidence ($evidence -join '; ')
         }
     }
@@ -2801,7 +2856,7 @@ function Test-TerminalFix {
 
             Add-Finding -Rule 'TERMINALFIX-STAGING' -Severity High -Category 'TerminalFix' `
                 -Title 'Hidden three-digit folder with bin.exe from the 2026 TerminalFix intrusion' -Target $directory.FullName `
-                -Detail 'Huntress reported a hidden three-digit folder in the user profile root holding bin.exe in the December 2026 TerminalFix intrusion. Report-only: inspect the folder, any Run value pointing to bin.exe and any matching scheduled task before removing it yourself.' `
+                -Detail 'Huntress reported a hidden three-digit folder in the user profile root holding bin.exe in the December 2026 TerminalFix intrusion. No normal program uses a folder like this.' `
                 -Evidence 'hidden folder containing bin.exe'
         }
     }
@@ -2818,7 +2873,8 @@ function Test-TerminalFix {
 
             Add-Finding -Rule 'TERMINALFIX-PYTHON' -Severity High -Category 'TerminalFix' `
                 -Title 'Python C2 staging folder from the 2026 TerminalFix intrusion' -Target $client `
-                -Detail 'Huntress reported a staged Python interpreter and client.py under C:\Users\Public\python in the December 2026 TerminalFix intrusion. Report-only: stop any pythonw.exe client.py --server process, then remove the folder yourself.' `
+                -Detail 'Huntress reported a staged Python interpreter and client.py under C:\Users\Public\python in the December 2026 TerminalFix intrusion. The whole folder goes to quarantine.' `
+                -Data @{ Paths = @($pythonDir) } `
                 -Evidence $evidence
         }
     }
@@ -2858,7 +2914,8 @@ function Test-TerminalFix {
         $valueName = [string]$entry.Name
         Add-Finding -Rule 'TERMINALFIX-RUN' -Severity High -Category 'TerminalFix' `
             -Title 'Autorun value points at a 2026 TerminalFix staging path' -Target ('{0} :: {1}' -f (Format-ShortPath $keyName), $valueName) `
-            -Detail ('{0}. Report-only: check the value in Registry Editor and remove it yourself if it is not yours.' -f (Format-ShortPath $value)) `
+            -Detail ('{0}' -f (Format-ShortPath $value)) `
+            -Data @{ Path = [string]$entry.Key; Name = $valueName } `
             -Evidence $hit
     }
 
@@ -2886,7 +2943,7 @@ function Test-TerminalFix {
             $fullName = ('{0}{1}' -f $taskPath, $taskName)
             Add-Finding -Rule 'TERMINALFIX-TASK' -Severity High -Category 'TerminalFix' `
                 -Title 'Scheduled task runs from a 2026 TerminalFix staging path' -Target $fullName `
-                -Detail ('{0}. Report-only: review the task in Task Scheduler and remove it yourself if it is not yours.' -f (Format-ShortPath $line)) `
+                -Detail ('{0}' -f (Format-ShortPath $line)) `
                 -Evidence $hit
             break
         }
@@ -2910,6 +2967,7 @@ function Test-TerminalFix {
 
         $hit = ''
         $detail = ''
+        $data = @{}
 
         $pathHit = ''
         if ($path) { $pathHit = Get-TerminalFixPathHit -Text $path }
@@ -2926,20 +2984,22 @@ function Test-TerminalFix {
             if (-not $hit) { $hit = $lineHit }
             $shown = $path
             if ($commandLine) { $shown = $commandLine }
-            $detail = ('{0}. Report-only: stop the process from Task Manager, then remove the staging folder, Run value or scheduled task.' -f (Get-CommandPreview $shown 140))
+            $detail = ('{0}' -f (Get-CommandPreview $shown 140))
         } else {
             $verdict = Get-ClickFixVerdict -Text $commandLine
             if ($verdict.Match) {
                 $hit = 'ClickFix-style command line'
+                # An editor or chat window can carry the text as an argument.
+                if ($name -notmatch '(?i)^(powershell|pwsh|cmd|mshta|wscript|cscript|conhost|curl|msiexec|rundll32|regsvr32)(\.exe)?$') { $data.Tier = 'Review' }
                 $why = (($verdict.Reasons | Select-Object -Unique) -join '; ')
-                $detail = ('{0} [{1}]. Report-only: stop the process from Task Manager, then run the tool again.' -f (Get-CommandPreview $commandLine 140), $why)
+                $detail = ('{0} [{1}]' -f (Get-CommandPreview $commandLine 140), $why)
             }
         }
 
         if (-not $hit) { continue }
         Add-Finding -Rule 'TERMINALFIX-PROCESS' -Severity High -Category 'TerminalFix' `
             -Title 'Process matches the 2026 TerminalFix or ClickFix intrusion' -Target ('{0} (PID {1})' -f $name, $processId) `
-            -Detail $detail -Evidence $hit
+            -Detail $detail -Evidence $hit -Data $data
     }
 
     Stop-Check
@@ -3052,6 +3112,8 @@ function Test-KongTuke {
 
         $known = New-Object System.Collections.Generic.List[string]
         $other = New-Object System.Collections.Generic.List[string]
+        $knownPaths = @()
+        $otherPaths = @()
         foreach ($file in $files) {
             $isKnown = ($script:KongTukeFileNames -contains $file.Name)
             $isCode = ($script:KongTukeCodeExtensions -contains $file.Extension)
@@ -3059,18 +3121,21 @@ function Test-KongTuke {
                 $hash = Get-FileSha256 $file.FullName
                 if ($hash -and $script:KongTukeKnownHashes.ContainsKey($hash)) { $isKnown = $true }
             }
-            if ($isKnown) { $known.Add($file.Name) } elseif ($isCode) { $other.Add($file.Name) }
+            if ($isKnown) { $known.Add($file.Name); $knownPaths += $file.FullName }
+            elseif ($isCode) { $other.Add($file.Name); $otherPaths += $file.FullName }
         }
 
         if ($known.Count -gt 0) {
             Add-Finding -Rule 'KONGTUKE-STAGING' -Severity High -Category 'KongTuke' `
                 -Title 'SUOMIRAT backdoor files in the Windows Themes folder' -Target $themes `
-                -Detail 'Elastic reported this folder as the SUOMIRAT working directory in December 2026. Report-only: disconnect from the network, end vclreg.exe in Task Manager, remove the listed files, then check every PC that shares folders with this one.' `
+                -Detail 'Elastic reported this folder as the SUOMIRAT working directory in December 2026. Disconnect from the network, then check every PC that shares folders with this one.' `
+                -Data @{ Paths = $knownPaths } `
                 -Evidence ('files: ' + (($known | Select-Object -First 6) -join ', '))
         } elseif ($other.Count -gt 0) {
             Add-Finding -Rule 'KONGTUKE-THEMES-REVIEW' -Severity Medium -Category 'KongTuke' `
                 -Title 'Program or script in the Windows Themes folder' -Target $themes `
-                -Detail 'Windows keeps wallpaper data here, not programs. Report-only: check where the files came from before removing them.' `
+                -Detail 'Windows keeps wallpaper data here, not programs.' `
+                -Data @{ Paths = $otherPaths } `
                 -Evidence ('files: ' + (($other | Select-Object -First 6) -join ', '))
         }
     }
@@ -3083,7 +3148,8 @@ function Test-KongTuke {
         if ($pair.Count -gt 0) {
             Add-Finding -Rule 'KONGTUKE-STAGING' -Severity High -Category 'KongTuke' `
                 -Title 'SUOMIRAT worm files in the Public folder' -Target (Join-Path $PublicDir $pair[0]) `
-                -Detail 'The SUOMIRAT worm copies itself here from another infected PC on the network. Report-only: do not open the files, remove them, and check the other PCs that can write to this one.' `
+                -Detail 'The SUOMIRAT worm copies itself here from another infected PC on the network. Do not open the files, and check the other PCs that can write to this one.' `
+                -Data @{ Paths = @($pair | ForEach-Object { Join-Path $PublicDir $_ }) } `
                 -Evidence ('files: ' + ($pair -join ', '))
         }
     }
@@ -3104,7 +3170,7 @@ function Test-KongTuke {
             }
             Add-Finding -Rule 'KONGTUKE-PROFILE' -Severity $severity -Category 'KongTuke' `
                 -Title 'Hidden browser profile used by the SUOMIRAT backdoor' -Target $hiddenProfile `
-                -Detail 'Elastic reported a headless browser profile here, with captured activity in thumbcache_idx.db. Report-only: remove the folder yourself, then change passwords and revoke sessions from a clean device.' `
+                -Detail 'Elastic reported a headless browser profile here, with captured activity in thumbcache_idx.db. After the cleanup, change passwords and revoke sessions from a clean device.' `
                 -Evidence $evidence
         }
     }
@@ -3128,7 +3194,7 @@ function Test-KongTuke {
             }
             Add-Finding -Rule 'KONGTUKE-PYTHON' -Severity $severity -Category 'KongTuke' `
                 -Title 'Portable Python folder used by the CrashFix campaign' -Target $folder.FullName `
-                -Detail 'Huntress and Microsoft reported ModeloRAT running from a WinPython folder in AppData. Report-only: end pythonw.exe in Task Manager, check the Run keys, then remove the folder yourself if you did not install it.' `
+                -Detail 'Huntress and Microsoft reported ModeloRAT running from a WinPython folder in AppData. Say no if you installed WinPython there yourself.' `
                 -Evidence $evidence
         }
     }
@@ -3141,7 +3207,7 @@ function Test-KongTuke {
             if ($original -match '(?i)^finger\.exe') {
                 Add-Finding -Rule 'KONGTUKE-FINGER' -Severity High -Category 'KongTuke' `
                     -Title 'Renamed finger.exe from the CrashFix campaign' -Target $renamed `
-                    -Detail 'The CrashFix command copies the Windows finger tool to ct.exe and uses it to fetch commands. Report-only: the file itself is a Windows tool, but its presence here means the pasted command ran.' `
+                    -Detail 'The CrashFix command copies the Windows finger tool to ct.exe and uses it to fetch commands. The file itself is a Windows tool, but its presence here means the pasted command ran.' `
                     -Evidence 'original file name: finger.exe'
             }
         }
@@ -3167,7 +3233,7 @@ function Test-KongTuke {
                     if (-not (Test-Path -LiteralPath $path)) { continue }
                     Add-Finding -Rule 'KONGTUKE-EXTENSION' -Severity High -Category 'KongTuke' `
                         -Title 'NexShield fake ad blocker from the CrashFix campaign' -Target $path `
-                        -Detail ('{0} ({1} profile). Report-only: remove the extension on the Extensions page. It crashes the browser on purpose, then asks you to paste a command.' -f $browser.Name, $browserProfile.Name) `
+                        -Detail ('{0} ({1} profile). It crashes the browser on purpose, then asks you to paste a command.' -f $browser.Name, $browserProfile.Name) `
                         -Evidence ('known extension ID ' + $script:KongTukeExtensionId)
                 }
             }
@@ -3200,12 +3266,12 @@ function Test-KongTuke {
             if ($file.Name -ieq 'ThemeCache.cmd') {
                 Add-Finding -Rule 'KONGTUKE-STARTUP' -Severity High -Category 'KongTuke' `
                     -Title 'Startup script written by the SUOMIRAT worm' -Target $file.FullName `
-                    -Detail 'This script starts the backdoor at logon. Report-only: remove it, then check the Windows Themes folder and the other PCs on your network.' `
+                    -Detail 'This script starts the backdoor at logon. Check the other PCs on your network too.' `
                     -Evidence 'SUOMIRAT worm markers' -Sha256 (Get-FileSha256 $file.FullName)
             } else {
                 Add-Finding -Rule 'KONGTUKE-INJECTED' -Severity High -Category 'KongTuke' `
                     -Title 'Script changed by the SUOMIRAT worm' -Target $file.FullName `
-                    -Detail 'The worm adds a launch block to scripts it can write to and keeps your own code below it. Report-only: do not run the script. Restore a clean copy, or delete the block between the two marker comments.' `
+                    -Detail 'The worm adds a launch block to scripts it can write to and keeps your own code below it. The tool cuts that block out and keeps the rest. Do not run the script before that.' `
                     -Evidence 'SUOMIRAT worm markers' -Sha256 (Get-FileSha256 $file.FullName)
             }
         }
@@ -3228,7 +3294,8 @@ function Test-KongTuke {
         Add-Finding -Rule 'KONGTUKE-RUN' -Severity High -Category 'KongTuke' `
             -Title 'Autorun value from a KongTuke campaign' `
             -Target ('{0} :: {1}' -f (Format-ShortPath ([string]$entry.Key)), $valueName) `
-            -Detail ('{0}. Report-only: check the value in Registry Editor and remove it yourself if it is not yours.' -f (Format-ShortPath $value)) `
+            -Detail ('{0}' -f (Format-ShortPath $value)) `
+            -Data @{ Path = [string]$entry.Key; Name = $valueName } `
             -Evidence $hit
     }
 
@@ -3256,7 +3323,7 @@ function Test-KongTuke {
 
         Add-Finding -Rule 'KONGTUKE-TASK' -Severity $severity -Category 'KongTuke' `
             -Title 'Scheduled task from a KongTuke campaign' -Target ($taskPath + $taskName) `
-            -Detail ('{0}. Report-only: review the task in Task Scheduler and remove it yourself if it is not yours.' -f (Format-ShortPath $line)) `
+            -Detail ('{0}' -f (Format-ShortPath $line)) `
             -Evidence $hit
     }
 
@@ -3280,7 +3347,7 @@ function Test-KongTuke {
         if ($commandLine) { $shown = $commandLine }
         Add-Finding -Rule 'KONGTUKE-PROCESS' -Severity High -Category 'KongTuke' `
             -Title 'Running process from a KongTuke campaign' -Target ('{0} (PID {1})' -f $name, $processId) `
-            -Detail ('{0}. Report-only: disconnect from the network and end the process in Task Manager.' -f (Get-CommandPreview $shown 140)) `
+            -Detail ('{0}. Disconnect from the network until the cleanup is done.' -f (Get-CommandPreview $shown 140)) `
             -Evidence $hit
     }
 
@@ -3460,7 +3527,7 @@ function Test-LogonHooks {
         if ($hook.Kind -eq 'GroupPolicy') { $rule = 'POLICY-SCRIPT' }
         Add-Finding -Rule $rule -Severity $verdict.Severity -Category 'Logon hook' `
             -Title $hook.Title -Target $hook.Target `
-            -Detail ('{0}. Report-only: this runs without appearing in the Startup folder or Task Manager. Remove it yourself if you or your administrator did not set it.' -f (Format-ShortPath $hook.Command)) `
+            -Detail ('{0}. This runs without appearing in the Startup folder or Task Manager.' -f (Format-ShortPath $hook.Command)) `
             -Evidence $verdict.Evidence
     }
 
@@ -3533,6 +3600,7 @@ function Get-SideloadFolderVerdict {
 
     $results = New-Object System.Collections.Generic.List[object]
     if (-not $Folder) { return $results.ToArray() }
+    $badNames = New-Object System.Collections.Generic.List[string]
 
     $signedHosts = New-Object System.Collections.Generic.List[object]
     $renamedHosts = New-Object System.Collections.Generic.List[object]
@@ -3577,6 +3645,7 @@ function Get-SideloadFolderVerdict {
         }
         if ($knownReason) {
             $knownHosts.Add([pscustomobject]@{ Name = $name; Label = $label; Original = $originalName; Reason = $knownReason }) | Out-Null
+            $badNames.Add($name)
         }
     }
 
@@ -3618,6 +3687,27 @@ function Get-SideloadFolderVerdict {
     $hasReview   = ((-not $appLike) -and ($pairSignal -or ($systemNames.Count -gt 0)))
     if (-not ($hasHigh -or $hasReview)) { return $results.ToArray() }
 
+    # A staging folder holds nothing else, so it goes as a whole. In a normal
+    # folder such as Downloads only the matching files are moved.
+    $files = @()
+    $tier = 'Review'
+    if ($hasHigh -and $stagingName -and (Test-SafeToMove $Folder)) {
+        $files = @($Folder)
+        $tier = 'Fix'
+    } else {
+        foreach ($item in $renamedHosts) { if ($pairSignal) { $badNames.Add($item.Name) } }
+        foreach ($dll in @($Libraries)) {
+            if (-not $dll -or [bool]$dll.Signed) { continue }
+            $hash = ([string]$dll.Sha256).ToUpperInvariant()
+            $isKnownHash = ($hash -and $script:SideloadKnownHashes.ContainsKey($hash))
+            if ($isKnownHash -or (-not $appLike -and ($knownHosts.Count -gt 0 -or $pairRenamed)) -or $systemNames -contains [string]$dll.Name) {
+                $badNames.Add([string]$dll.Name)
+            }
+        }
+        $files = @($badNames | Select-Object -Unique | ForEach-Object { Join-Path $Folder $_ })
+        if ($knownHashNames.Count -gt 0 -or ($knownHosts.Count -gt 0 -and $unsignedNames.Count -gt 0 -and -not $appLike)) { $tier = 'Fix' }
+    }
+
     $evidence = New-Object System.Collections.Generic.List[string]
     if ($pairSignal) {
         $shownHosts = @($signedHosts | ForEach-Object { [string]$_.Name } | Select-Object -Unique | Select-Object -First 4) -join ', '
@@ -3645,24 +3735,30 @@ function Get-SideloadFolderVerdict {
             Rule     = 'SIDELOAD-STAGING'
             Severity = 'High'
             Title    = 'ClickFix DLL sideload staging folder'
-            Detail   = 'Report-only: this folder matches the 2026 ClickFix DLL-sideloading pattern (a signed host with an unsigned DLL in a staging folder, a known abused signed executable, or a known malicious DLL hash). Do not run anything from it; inspect the folder and remove it yourself only if it is not a program you installed.'
+            Detail   = 'This folder matches the 2026 ClickFix DLL-sideloading pattern (a signed host with an unsigned DLL in a staging folder, a known abused signed executable, or a known malicious DLL hash). Do not run anything from it.'
             Evidence = ($evidence -join '; ')
+            Files    = $files
+            Tier     = $tier
         }) | Out-Null
     } elseif ($pairSignal) {
         $results.Add([pscustomobject]@{
             Rule     = 'SIDELOAD-REVIEW'
             Severity = 'Medium'
             Title    = 'Possible DLL sideload pair worth checking'
-            Detail   = 'Report-only: a signed executable sits beside an unsigned DLL, but the folder name does not look like a staging folder. It may be a portable app or game mod; check the folder and do not run anything you did not install.'
+            Detail   = 'A signed executable sits beside an unsigned DLL, but the folder name does not look like a staging folder. It may be a portable app or game mod; say no if you installed it.'
             Evidence = ($evidence -join '; ')
+            Files    = $files
+            Tier     = $tier
         }) | Out-Null
     } else {
         $results.Add([pscustomobject]@{
             Rule     = 'SIDELOAD-REVIEW'
             Severity = 'Medium'
             Title    = 'Unsigned Windows-named DLL in a user-writable folder'
-            Detail   = 'Report-only: an unsigned DLL has the same name as a Windows system DLL. It may be a leftover from a DLL-sideloading chain; check the folder before running anything from it.'
+            Detail   = 'An unsigned DLL has the same name as a Windows system DLL. It may be a leftover from a DLL-sideloading chain; say no if it belongs to a program you installed.'
             Evidence = ($evidence -join '; ')
+            Files    = $files
+            Tier     = $tier
         }) | Out-Null
     }
 
@@ -3827,12 +3923,13 @@ function Test-SideloadStaging {
             if (-not $verdict) { continue }
             Add-Finding -Rule $verdict.Rule -Severity $verdict.Severity -Category 'Sideload' `
                 -Title $verdict.Title -Target $folderPath `
-                -Detail $verdict.Detail -Evidence $verdict.Evidence
+                -Detail $verdict.Detail -Evidence $verdict.Evidence `
+                -Data @{ Paths = $verdict.Files; Tier = $verdict.Tier }
         }
     }
 
     # Autorun values and scheduled tasks from the same reports. The paths and
-    # value names are report-only and are not added to the hosts block.
+    # value names are not added to the hosts block.
     if ($null -eq $RunValues) {
         $RunValues = @()
         $keys = @(
@@ -3874,7 +3971,8 @@ function Test-SideloadStaging {
         Add-Finding -Rule 'SIDELOAD-RUN' -Severity High -Category 'Sideload' `
             -Title 'Autorun value from a 2026 ClickFix DLL-sideload chain' `
             -Target ('{0} :: {1}' -f (Format-ShortPath $keyName), $valueName) `
-            -Detail ('{0}. Report-only: check the value in Registry Editor and remove it yourself if it is not yours.' -f (Format-ShortPath $value)) `
+            -Detail ('{0}' -f (Format-ShortPath $value)) `
+            -Data @{ Path = [string]$entry.Key; Name = $valueName } `
             -Evidence $hit
     }
 
@@ -3908,8 +4006,8 @@ function Test-SideloadStaging {
         if (-not $hit) { continue }
 
         $fullName = ('{0}{1}' -f $taskPath, $taskName)
-        $detail = 'Report-only: review the task in Task Scheduler and remove it yourself if it is not yours.'
-        if ($shownLine) { $detail = ('{0}. {1}' -f (Format-ShortPath $shownLine), $detail) }
+        $detail = 'The task starts the sideload chain again.'
+        if ($shownLine) { $detail = Format-ShortPath $shownLine }
         Add-Finding -Rule 'SIDELOAD-TASK' -Severity High -Category 'Sideload' `
             -Title 'Scheduled task from a 2026 ClickFix DLL-sideload chain' `
             -Target $fullName -Detail $detail -Evidence $hit
@@ -4152,6 +4250,23 @@ function Find-BrowserExtensionFamilyHit {
     return ''
 }
 
+function Get-ExtensionRemedyData {
+    param([string]$Path, [string]$Hit)
+
+    # Chromium keeps every version in its own folder below the extension ID.
+    # The ID folder goes, or the browser falls back to an older version.
+    $data = @{}
+    if ($Path -match '(?i)^(.+\\Extensions\\[a-p]{32})\\[^\\]+\\?$') { $data.Paths = @($Matches[1]) }
+    elseif ($Path) { $data.Paths = @($Path) }
+    # Ad blockers and security add-ons from a store can carry lists of bad
+    # domains in their code. A name or manifest match needs no such doubt.
+    if ($Hit -like 'code matched*' -and $Path) {
+        $manifest = Get-TextHead -Path (Join-Path $Path 'manifest.json') -Bytes 65536
+        if ($manifest -match '"update_url"\s*:\s*"([^"]+)"' -and (Test-BrowserStoreUpdateUrl -Url $Matches[1])) { $data.Tier = 'Review' }
+    }
+    return $data
+}
+
 function Get-BrowserShortcutEntries {
     param([string[]]$Roots = @())
 
@@ -4236,8 +4351,9 @@ function Test-BrowserHijack {
 
         Add-Finding -Rule 'BROWSER-FORCED-EXT' -Severity $severity -Category 'Browser' `
             -Title 'Browser extension force-installed by policy' -Target $target `
-            -Detail ('{0} under {1}; update URL: {2}. Report-only: if you did not set this policy, remove the extension and the policy, then reset browser settings.' -f $entry.Source, (Format-ShortPath ([string]$entry.Key)), $shownUrl) `
-            -Evidence ('{0}: {1} -> {2}' -f $entry.Source, $entry.ExtensionId, $shownUrl)
+            -Detail ('{0} under {1}; update URL: {2}. Say no if you or your administrator set this policy.' -f $entry.Source, (Format-ShortPath ([string]$entry.Key)), $shownUrl) `
+            -Evidence ('{0}: {1} -> {2}' -f $entry.Source, $entry.ExtensionId, $shownUrl) `
+            -Data @{ Key = [string]$entry.Key; Id = [string]$entry.ExtensionId; Url = $url; Source = [string]$entry.Source; Browser = [string]$entry.Browser }
     }
 
     $chromium = @()
@@ -4296,6 +4412,8 @@ function Test-BrowserHijack {
                     $location = -1
                     try { if ($null -ne $setting.location) { $location = [int]$setting.location } } catch { $location = -1 }
                     $extPath = [string]$setting.path
+                    # Installed extensions are stored relative to the profile.
+                    if ($extPath -and $extPath -notmatch '^[A-Za-z]:|^\\\\') { $extPath = Join-Path $profilePath ('Extensions\' + $extPath) }
                     $profileNorm = $profilePath.TrimEnd('\').ToLowerInvariant()
                     $extNorm = $extPath.TrimEnd('\').ToLowerInvariant()
                     $insideProfile = $extNorm.Length -gt 0 -and $extNorm.StartsWith($profileNorm + '\')
@@ -4316,7 +4434,7 @@ function Test-BrowserHijack {
 
                         Add-Finding -Rule 'BROWSER-EXT-UNPACKED' -Severity Medium -Category 'Browser' `
                             -Title 'Unpacked or loose browser extension' -Target $target `
-                            -Detail ('{0} extension {1}: {2}. Report-only: if you did not load it yourself, remove it on the browser Extensions page and reset the browser settings.' -f $browser.Name, $label, ($why -join '; ')) `
+                            -Detail ('{0} extension {1}: {2}. Say no if you loaded it yourself.' -f $browser.Name, $label, ($why -join '; ')) `
                             -Evidence $evidenceText
                     }
 
@@ -4331,8 +4449,8 @@ function Test-BrowserHijack {
                             if (-not $target) { $target = '{0} extension {1}' -f $browser.Name, $id }
                             Add-Finding -Rule 'BROWSER-EXT-FAMILY' -Severity High -Category 'Browser' `
                                 -Title 'Info-stealing browser extension' -Target $target `
-                                -Detail ('{0} extension {1} matches the 2026 malware family. Report-only: remove it on the browser Extensions page, reset browser settings, then change passwords and revoke sessions from a clean device.' -f $browser.Name, $label) `
-                                -Evidence $hit
+                                -Detail ('{0} extension {1} matches the 2026 malware family. After the cleanup, change passwords and revoke sessions from a clean device. If browser sync brings it back, remove it on the Extensions page.' -f $browser.Name, $label) `
+                                -Data (Get-ExtensionRemedyData -Path $extPath -Hit $hit) -Evidence $hit
                         }
                     }
                 }
@@ -4353,8 +4471,8 @@ function Test-BrowserHijack {
                         $familySeen[$id] = $true
                         Add-Finding -Rule 'BROWSER-EXT-FAMILY' -Severity High -Category 'Browser' `
                             -Title 'Info-stealing browser extension' -Target $verDir.FullName `
-                            -Detail ('{0} extension {1} matches the 2026 malware family. Report-only: remove it on the browser Extensions page, reset browser settings, then change passwords and revoke sessions from a clean device.' -f $browser.Name, $id) `
-                            -Evidence $hit
+                            -Detail ('{0} extension {1} matches the 2026 malware family. After the cleanup, change passwords and revoke sessions from a clean device. If browser sync brings it back, remove it on the Extensions page.' -f $browser.Name, $id) `
+                            -Data (Get-ExtensionRemedyData -Path $verDir.FullName -Hit $hit) -Evidence $hit
                         break
                     }
                 }
@@ -4406,7 +4524,7 @@ function Test-BrowserHijack {
 
                                 Add-Finding -Rule 'BROWSER-EXT-UNPACKED' -Severity Medium -Category 'Browser' `
                                     -Title 'Temporary or loose Firefox add-on' -Target $target `
-                                    -Detail ('Firefox add-on {0} was loaded from {1}. Report-only: remove it on the Firefox Add-ons page and restart the browser.' -f $label, $where) `
+                                    -Detail ('Firefox add-on {0} was loaded from {1}. Say no if you loaded it yourself.' -f $label, $where) `
                                     -Evidence ('location {0}, path {1}' -f $location, (Format-ShortPath $path))
                             }
 
@@ -4425,8 +4543,8 @@ function Test-BrowserHijack {
                                     if (-not $target) { $target = 'Firefox add-on ' + $id }
                                     Add-Finding -Rule 'BROWSER-EXT-FAMILY' -Severity High -Category 'Browser' `
                                         -Title 'Info-stealing browser extension' -Target $target `
-                                        -Detail ('Firefox add-on {0} matches the 2026 malware family. Report-only: remove it on the Firefox Add-ons page, restart the browser, then change passwords and revoke sessions from a clean device.' -f $label) `
-                                        -Evidence $hit
+                                        -Detail ('Firefox add-on {0} matches the 2026 malware family. After the cleanup, change passwords and revoke sessions from a clean device.' -f $label) `
+                                        -Data (Get-ExtensionRemedyData -Path $path -Hit $hit) -Evidence $hit
                                 }
                             }
                         }
@@ -4444,8 +4562,8 @@ function Test-BrowserHijack {
                         $ffSeen[$dir.Name] = $true
                         Add-Finding -Rule 'BROWSER-EXT-FAMILY' -Severity High -Category 'Browser' `
                             -Title 'Info-stealing browser extension' -Target $dir.FullName `
-                            -Detail ('Firefox add-on {0} matches the 2026 malware family. Report-only: remove it on the Firefox Add-ons page, restart the browser, then change passwords and revoke sessions from a clean device.' -f $dir.Name) `
-                            -Evidence $hit
+                            -Detail ('Firefox add-on {0} matches the 2026 malware family. After the cleanup, change passwords and revoke sessions from a clean device.' -f $dir.Name) `
+                            -Data (Get-ExtensionRemedyData -Path $dir.FullName -Hit $hit) -Evidence $hit
                     }
                 }
             }
@@ -4481,12 +4599,12 @@ function Test-BrowserHijack {
         if ($risks.TempPath) { $severity = 'High' }
 
         $title = 'Running browser has remote debugging enabled'
-        $detail = 'Close the browser and restart it without this flag. Report-only: the tool leaves running browsers alone.'
+        $detail = 'Any program on this PC can read the open pages through this. Say no if you use it for development.'
         if ($risks.LoadFlags.Count -gt 0) {
             $title = 'Running browser has an extension load flag'
-            $detail = 'Close the browser, check its shortcut for these flags, and remove the extension if it is not yours. Report-only: the tool leaves running browsers alone.'
+            $detail = 'Say no if you load this extension yourself for development.'
             if ($risks.TempPath) {
-                $detail = 'An extension is loaded from a temporary or download folder. Close the browser, remove the shortcut flags and remove the extension. ' + $detail
+                $detail = 'An extension is loaded from a temporary or download folder. ' + $detail
             }
         }
 
@@ -4534,7 +4652,7 @@ function Test-BrowserHijack {
         $leaf = Split-Path -Leaf ([string]$link.TargetPath)
         Add-Finding -Rule 'BROWSER-LAUNCH-FLAG' -Severity $severity -Category 'Browser' `
             -Title $title -Target ([string]$link.Path) `
-            -Detail ('Shortcut starts {0} with {1}. If you did not create it, remove the flag or delete the shortcut. Report-only: the tool leaves shortcuts alone.' -f $leaf, ($flags -join ' ')) `
+            -Detail ('Shortcut starts {0} with {1}. The flag goes and the shortcut stays.' -f $leaf, ($flags -join ' ')) `
             -Evidence ($flags -join ' ')
     }
 
@@ -4573,7 +4691,7 @@ function Test-SourceInfection {
                 if ($text -match '(?i)namespace\s+VccLibaries') {
                     Add-Finding -Rule 'SOURCE-SDK' -Severity High -Category Source `
                         -Title 'Windows SDK header was infected' -Target $header.FullName `
-                        -Detail 'windows.h carries injected code (VccLibaries). Repair the Windows SDK from the Visual Studio installer before building again.'
+                        -Detail 'windows.h carries injected code (VccLibaries). After the cleanup, repair the Windows SDK from the Visual Studio installer before building again.'
                 }
             }
         }
@@ -4631,7 +4749,7 @@ function Test-SourceInfection {
 
             Add-Finding -Rule 'SOURCE-VCXPROJ' -Severity High -Category Source `
                 -Title 'Visual Studio project runs a known scam command' -Target $project.FullName `
-                -Detail 'the PreBuildEvent carries a known indicator or a hidden download. Do not build the project until the event is removed.'
+                -Detail 'the PreBuildEvent carries a known indicator or a hidden download. The tool empties that command and leaves the rest of the project alone.'
         }
 
         $images = @()
@@ -4727,9 +4845,11 @@ function Test-JavaSideload {
 
         $contextFiles = @($siblings | Where-Object { $_ -match '(?i)\.(exe|dll|bat|cmd|ps1|js|vbs|scr)$' })
         if ($contextFiles.Count -gt 0) {
+            $data = @{}
+            if ($known -or -not $signed) { $data.Tier = 'Fix' }
             Add-Finding -Rule 'JLI-CONTEXT' -Severity Medium -Category File `
                 -Title 'Other files in the fake Java staging folder' -Target $directory.FullName `
-                -Detail ('Do not run these; delete the folder after quarantining the DLL: ' + (($contextFiles | Select-Object -First 6) -join ', '))
+                -Detail ('Do not run these: ' + (($contextFiles | Select-Object -First 6) -join ', ')) -Data $data
         }
     }
 
@@ -4880,7 +5000,8 @@ function Test-PowerShellHistory {
         Add-Finding -Rule 'PSHISTORY' -Severity Low -Category Trace `
             -Title 'ClickFix-style command in PowerShell history' `
             -Target ('{0} (line {1})' -f $Path, ($index + 1)) `
-            -Detail ('{0} [{1}] - evidence only; the text is left in place' -f (Get-CommandPreview $line 120), $why)
+            -Detail ('{0} [{1}]' -f (Get-CommandPreview $line 120), $why) `
+            -Data @{ Path = $Path; Entries = @(@{ Index = $index; Text = $line }) }
         $reportedLines[$index] = $true
         $reported++
     }
@@ -4890,6 +5011,7 @@ function Test-PowerShellHistory {
     # windows for the strong TerminalFix markers, but do not double-report a
     # line that already produced a single-line finding.
     $strong = '(?is)(conhost(\.exe)?\b.*--headless|--headless.*\b(powershell|pwsh)\b|i am not a robot\s*-\s*cloudflare id|starting cloudflare verification|get_verify\?i=|debug_info\?i=|&runned=|cloudredirect\.online|forest-pet\.com|qurl\.sh)'
+    $lineMarker = '(?i)(conhost|--headless|cloudflare|get_verify|debug_info|&runned|cloudredirect|forest-pet|qurl\.sh|attrib|currentversion\\run)'
     $window = 12
     $index = $start
     while ($index -lt $lines.Count -and $reported -lt 8) {
@@ -4907,7 +5029,7 @@ function Test-PowerShellHistory {
 
         $first = 0
         for ($lineIndex = 0; $lineIndex -lt $block.Count; $lineIndex++) {
-            if ($block[$lineIndex] -match '(?i)(conhost|--headless|cloudflare|get_verify|debug_info|&runned|cloudredirect|forest-pet|qurl\.sh|attrib|currentversion\\run)') {
+            if ($block[$lineIndex] -match $lineMarker) {
                 $first = $lineIndex
                 break
             }
@@ -4916,11 +5038,23 @@ function Test-PowerShellHistory {
         $verdict = Get-ClickFixVerdict -Text $paste
         if (-not $verdict.Match) { $index++; continue }
 
+        # The window can also hold the user's own commands. Only lines with a
+        # campaign marker and the lines they continue on belong to the paste.
+        $entries = @()
+        $continued = $false
+        for ($lineIndex = $first; $lineIndex -lt $block.Count; $lineIndex++) {
+            if ($continued -or $block[$lineIndex] -match $lineMarker) {
+                $entries += @{ Index = $index + $lineIndex; Text = $block[$lineIndex] }
+                $continued = $block[$lineIndex].TrimEnd().EndsWith('`')
+            }
+        }
+
         $why = (($verdict.Reasons | Select-Object -Unique) -join '; ')
         Add-Finding -Rule 'PSHISTORY' -Severity Low -Category Trace `
             -Title 'ClickFix-style command in PowerShell history' `
             -Target ('{0} (line {1})' -f $Path, ($index + $first + 1)) `
-            -Detail ('multi-line paste: {0} [{1}] - evidence only; the text is left in place' -f (Get-CommandPreview $paste 120), $why)
+            -Detail ('multi-line paste: {0} [{1}]' -f (Get-CommandPreview $paste 120), $why) `
+            -Data @{ Path = $Path; Entries = $entries }
         $reported++
         $index = $end + 1
     }
@@ -5049,6 +5183,818 @@ function Test-ClipboardLure {
 
 #endregion
 
+#region remedies
+
+# What the tool does about each rule. One place, so a rule can never be
+# detected without a decision about how to resolve it.
+#   Fix    confirmed infection, resolved after one yes
+#   Review could be yours, asked one by one, default no
+#   Trace  a leftover that does nothing by itself, cleaned after one yes
+#   Auto   Fix when the finding is High, otherwise Review
+# Rules that are not here are evidence or status (Prefetch, BAM, event log,
+# credential store writes, client mods) and stay in place on purpose.
+$script:RemedyRules = @{
+    'SCRIPT-PROFILE'         = @('Quarantine', 'Review')
+    'TEMP-UNSIGNED-EXE'      = @('Quarantine', 'Review')
+    'FAMILY-REVIEW'          = @('Quarantine', 'Review')
+    'STARTUP-UNSIGNED'       = @('Quarantine', 'Review')
+    'STARTUP-SCRIPT-REVIEW'  = @('Quarantine', 'Review')
+    'STARTUP-BATCH'          = @('Quarantine', 'Fix')
+    'STARTUP-BATCH-REVIEW'   = @('Quarantine', 'Review')
+    'STARTUP-EXE'            = @('Quarantine', 'Review')
+    'EDGE-DLL'               = @('Quarantine', 'Fix')
+    'EDGE-DLL-REVIEW'        = @('Quarantine', 'Review')
+    'JLI-REVIEW'             = @('Quarantine', 'Review')
+    'JLI-CONTEXT'            = @('Quarantine', 'Review')
+    'DISCORD-DLL'            = @('Quarantine', 'Fix')
+    'DISCORD-EXTRA'          = @('Quarantine', 'Auto')
+    'DISCORD-INJECTED'       = @('RepairDiscord', 'Fix')
+    'DISCORD-MODIFIED'       = @('RepairDiscord', 'Review')
+    'EDITOR-EXTENSION'       = @('Quarantine', 'Fix')
+    'AIAGENT-STAGING'        = @('Quarantine', 'Auto')
+    'AIAGENT-EXTENSION'      = @('Quarantine', 'Fix')
+    'AIAGENT-CONFIG'         = @('Quarantine', 'Auto')
+    'TERMINALFIX-STAGING'    = @('Quarantine', 'Fix')
+    'TERMINALFIX-PYTHON'     = @('Quarantine', 'Fix')
+    'SIDELOAD-STAGING'       = @('Quarantine', 'Fix')
+    'SIDELOAD-REVIEW'        = @('Quarantine', 'Review')
+    'KONGTUKE-STAGING'       = @('Quarantine', 'Fix')
+    'KONGTUKE-THEMES-REVIEW' = @('Quarantine', 'Review')
+    'KONGTUKE-PROFILE'       = @('Quarantine', 'Auto')
+    'KONGTUKE-PYTHON'        = @('Quarantine', 'Auto')
+    'KONGTUKE-FINGER'        = @('Quarantine', 'Fix')
+    'KONGTUKE-EXTENSION'     = @('Quarantine', 'Fix')
+    'KONGTUKE-STARTUP'       = @('Quarantine', 'Fix')
+    'KONGTUKE-INJECTED'      = @('RepairScript', 'Fix')
+    'BROWSER-EXT-FAMILY'     = @('Quarantine', 'Fix')
+    'BROWSER-EXT-UNPACKED'   = @('Quarantine', 'Review')
+    'BROWSER-FORCED-EXT'     = @('RemoveForcedExtension', 'Auto')
+    'BROWSER-LAUNCH-FLAG'    = @('RepairShortcut', 'Auto')
+    'SOURCE-VCXPROJ'         = @('RepairProject', 'Fix')
+    'SOURCE-IMGUI'           = @('Quarantine', 'Review')
+    'SOURCE-SDK'             = @('Quarantine', 'Review')
+    'RUN-VALUE-REVIEW'       = @('RemoveValue', 'Review')
+    'TERMINALFIX-RUN'        = @('RemoveValue', 'Fix')
+    'SIDELOAD-RUN'           = @('RemoveValue', 'Fix')
+    'KONGTUKE-RUN'           = @('RemoveValue', 'Fix')
+    'LOGON-HOOK'             = @('RemoveValue', 'Auto')
+    'POLICY-SCRIPT'          = @('RemovePolicyScript', 'Auto')
+    'TASK-REVIEW'            = @('UnregisterTask', 'Review')
+    'AIAGENT-TASK'           = @('UnregisterTask', 'Fix')
+    'TERMINALFIX-TASK'       = @('UnregisterTask', 'Fix')
+    'SIDELOAD-TASK'          = @('UnregisterTask', 'Fix')
+    'KONGTUKE-TASK'          = @('UnregisterTask', 'Auto')
+    'SERVICE-USERPATH'       = @('DisableService', 'Review')
+    'COM-UNSIGNED'           = @('RemoveKey', 'Review')
+    'APPINIT'                = @('SetValue', 'Review')
+    'WINLOGON-SHELL'         = @('SetValue', 'Fix')
+    'WINLOGON-USERINIT'      = @('SetValue', 'Fix')
+    'STARTUP-REDIRECT'       = @('SetValue', 'Review')
+    'IFEO-DEBUGGER'          = @('RemoveValue', 'Review')
+    'SILENT-EXIT'            = @('RemoveValue', 'Fix')
+    'HOSTS-ENTRY'            = @('RemoveHostsLine', 'Fix')
+    'HOSTS-C2'               = @('RemoveHostsLine', 'Fix')
+    'MALICIOUS-PROCESS'      = @('StopProcess', 'Fix')
+    'JLI-PROCESS'            = @('StopProcess', 'Fix')
+    'AIAGENT-PROCESS'        = @('StopProcess', 'Fix')
+    'TERMINALFIX-PROCESS'    = @('StopProcess', 'Fix')
+    'KONGTUKE-PROCESS'       = @('StopProcess', 'Fix')
+    'C2-CONNECTION'          = @('StopProcess', 'Fix')
+    'RUNMRU'                 = @('RemoveValue', 'Trace')
+    'PSHISTORY'              = @('RemoveHistoryLine', 'Trace')
+    'C2-DNS'                 = @('FlushDns', 'Trace')
+    'EXT-DNS'                = @('FlushDns', 'Trace')
+    'KONGTUKE-DNS'           = @('FlushDns', 'Trace')
+    'DEFENDER-OFF'           = @('EnableDefender', 'Review')
+    'DEFENDER-RTP-OFF'       = @('EnableDefender', 'Review')
+}
+
+$script:RemedyLabels = @{
+    'Quarantine'            = 'move to quarantine'
+    'RepairDiscord'         = 'put the original Discord loader back'
+    'RepairScript'          = 'cut the worm block out and keep your script'
+    'RepairProject'         = 'empty the malicious build command and keep the project'
+    'RepairShortcut'        = 'remove the flag and keep the shortcut'
+    'RemoveForcedExtension' = 'remove the policy that forces the extension'
+    'RemoveValue'           = 'back up and remove the registry value'
+    'RemoveKey'             = 'export and remove the registry key'
+    'RemovePolicyScript'    = 'remove the entry from the local policy file'
+    'UnregisterTask'        = 'export to XML and unregister'
+    'DisableService'        = 'stop and disable the service'
+    'SetValue'              = 'back up and restore the Windows default'
+    'RemoveHostsLine'       = 'remove the line from the hosts file'
+    'StopProcess'           = 'stop the process'
+    'RemoveHistoryLine'     = 'remove the pasted command from the history file'
+    'FlushDns'              = 'clear the DNS cache'
+    'EnableDefender'        = 'turn Windows Defender back on'
+}
+
+# Persistence and processes go first, so nothing is started again or holds a
+# file open while the files are moved.
+$script:RemedyOrder = @(
+    'StopProcess', 'DisableService', 'UnregisterTask', 'RemoveWmiConsumer', 'RemoveForcedExtension',
+    'RemoveValue', 'RemoveKey', 'SetValue', 'RemovePolicyScript', 'Quarantine', 'RepairDiscord',
+    'RepairScript', 'RepairProject', 'RepairShortcut', 'RemoveHostsLine', 'RemoveHistoryLine',
+    'FlushDns', 'ClearClipboard', 'EnableDefender'
+)
+
+$script:DoneResults = @('quarantined', 'removed', 'unregistered', 'cleared', 'repaired', 'stopped', 'disabled', 'enabled', 'covered')
+
+$script:CriticalProcesses = @(
+    'system', 'idle', 'registry', 'smss', 'csrss', 'wininit', 'winlogon', 'services', 'lsass', 'lsaiso',
+    'svchost', 'fontdrvhost', 'dwm', 'explorer', 'sihost', 'conhost', 'memory compression'
+)
+
+function Get-ProtectedFolders {
+    # Folders that must never be moved as a whole, whatever a rule says.
+    $folders = @(
+        $env:SystemRoot, $env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:ProgramData, $env:PUBLIC,
+        $env:USERPROFILE, $env:APPDATA, $env:LOCALAPPDATA, $env:TEMP, $script:QuarantineRoot
+    )
+    foreach ($name in @('Desktop', 'MyDocuments', 'MyPictures', 'MyMusic', 'MyVideos', 'Startup', 'CommonStartup',
+            'StartMenu', 'CommonStartMenu', 'Programs', 'CommonPrograms', 'Favorites', 'SendTo', 'Fonts')) {
+        $folders += [Environment]::GetFolderPath($name)
+    }
+    if ($env:USERPROFILE) {
+        foreach ($name in @('Downloads', 'Desktop', 'Documents', 'Pictures', 'Videos', 'Music', 'OneDrive', 'AppData\LocalLow', 'source')) {
+            $folders += (Join-Path $env:USERPROFILE $name)
+        }
+    }
+    if ($env:PUBLIC) { foreach ($name in @('Desktop', 'Documents', 'Downloads')) { $folders += (Join-Path $env:PUBLIC $name) } }
+    if ($env:APPDATA) { $folders += (Join-Path $env:APPDATA 'Microsoft\Windows\Themes') }
+    if ($env:LOCALAPPDATA) {
+        $folders += (Join-Path $env:LOCALAPPDATA 'Programs')
+        $folders += (Join-Path $env:LOCALAPPDATA 'Packages')
+    }
+    return @($folders | Where-Object { $_ } | ForEach-Object { $_.TrimEnd('\') } | Select-Object -Unique)
+}
+
+function Test-IsLink {
+    param($Item)
+
+    # OneDrive marks its files as reparse points too. Those hold real data, so
+    # only junctions and symbolic links count as links.
+    if (($Item.Attributes -band [IO.FileAttributes]::ReparsePoint) -eq 0) { return $false }
+    return (@('Junction', 'SymbolicLink') -contains [string]$Item.LinkType)
+}
+
+function Test-SafeToMove {
+    param([string]$Path)
+
+    # Last guard before anything leaves its place. A wrong finding must not
+    # be able to take Windows, a whole profile folder or a drive with it.
+    if (-not $Path) { return $false }
+    $full = ''
+    try { $full = [IO.Path]::GetFullPath($Path).TrimEnd('\') } catch { return $false }
+    if ($full -notmatch '^[A-Za-z]:\\.+') { return $false }
+    if (Test-QuietPath $full) { return $false }
+
+    $item = $null
+    try { $item = Get-Item -LiteralPath $full -Force -ErrorAction Stop } catch { return $false }
+    if (Test-IsLink $item) { return $false }
+
+    $windows = $env:SystemRoot.TrimEnd('\') + '\'
+    if (($full + '\').StartsWith($windows, [StringComparison]::OrdinalIgnoreCase)) {
+        if (-not $full.StartsWith($windows + 'Temp\', [StringComparison]::OrdinalIgnoreCase)) { return $false }
+    }
+    if (-not $item.PSIsContainer) { return $true }
+
+    foreach ($protected in Get-ProtectedFolders) {
+        if (($protected + '\').StartsWith($full + '\', [StringComparison]::OrdinalIgnoreCase)) { return $false }
+    }
+    foreach ($root in @($env:ProgramFiles, ${env:ProgramFiles(x86)})) {
+        if ($root -and $full.StartsWith($root.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)) { return $false }
+    }
+    return $true
+}
+
+function Get-FindingRemedy {
+    param([string]$Rule, [string]$Severity, [string]$Target, [string]$Detail, [hashtable]$Data = @{})
+
+    if (-not $script:RemedyRules.ContainsKey($Rule)) { return $null }
+    $action, $tier = $script:RemedyRules[$Rule]
+    $info = @{}
+    if ($Data) { foreach ($key in $Data.Keys) { $info[$key] = $Data[$key] } }
+
+    if ($tier -eq 'Auto') {
+        $tier = 'Review'
+        if ($Severity -eq 'High') { $tier = 'Fix' }
+    }
+    if ($info.ContainsKey('Tier')) { $tier = $info.Tier }
+
+    # A process and a shortcut share one rule.
+    if ($Rule -eq 'BROWSER-LAUNCH-FLAG' -and $Target -match '\(PID \d+\)$') { $action = 'StopProcess' }
+    if ($Rule -eq 'AIAGENT-CONFIG' -and $Target -eq 'OPENCODE_CONFIG environment variable') {
+        $action = 'RemoveValue'
+        $info.Path = 'HKCU:\Environment'; $info.Name = 'OPENCODE_CONFIG'
+    }
+
+    $winNt = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+    switch ($Rule) {
+        'WINLOGON-SHELL'    { $info.Path = ($Target -split ' :: ', 2)[0]; $info.Name = 'Shell'; $info.Value = 'explorer.exe'; $info.Type = 'String' }
+        'WINLOGON-USERINIT' { $info.Path = ($Target -split ' :: ', 2)[0]; $info.Name = 'Userinit'; $info.Value = (Join-Path $env:SystemRoot 'System32\userinit.exe') + ','; $info.Type = 'String' }
+        'APPINIT'           { $info.Path = $Target; $info.Name = 'AppInit_DLLs'; $info.Value = ''; $info.Type = 'String' }
+        'STARTUP-REDIRECT'  { $info.Path = $Target; $info.Name = 'Startup'; $info.Value = '%USERPROFILE%\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup'; $info.Type = 'ExpandString' }
+        'IFEO-DEBUGGER'     { $info.Path = "$winNt\Image File Execution Options\$Target"; $info.Name = 'Debugger' }
+        'SILENT-EXIT'       { $info.Path = "$winNt\SilentProcessExit\" + ($Target -split ' :: ', 2)[-1]; $info.Name = 'MonitorProcess' }
+        'LOGON-HOOK'        { if ($Target -match '^(.+) :: (.+)$') { $info.Path = $Matches[1]; $info.Name = $Matches[2] } }
+    }
+
+    switch ($action) {
+        'Quarantine' {
+            if (-not $info.ContainsKey('Paths')) { $info.Paths = @($Target) }
+            $info.Paths = @($info.Paths | Where-Object { Test-SafeToMove $_ })
+            if ($info.Paths.Count -eq 0) { return $null }
+        }
+        'UnregisterTask' {
+            if (-not $info.Name -and $Target -match '^(.*\\)([^\\]+)$') { $info.Path = $Matches[1]; $info.Name = $Matches[2] }
+            if (-not $info.Name) { return $null }
+        }
+        'StopProcess' {
+            if ($Target -match '^(.+) \(PID (\d+)\)$') { $info.ProcessName = $Matches[1]; $info.ProcessId = [int]$Matches[2] }
+            if (-not $info.ProcessId) { return $null }
+            $name = ([string]$info.ProcessName) -replace '(?i)\.exe$', ''
+            $name = $name.Trim()
+            if ($script:CriticalProcesses -contains $name.ToLowerInvariant() -or $info.ProcessId -eq $PID) { return $null }
+            # Process IDs are reused, so remember which process this was.
+            try { $info.Started = (Get-Process -Id $info.ProcessId -ErrorAction Stop).StartTime.Ticks } catch { }
+        }
+        'RemoveHostsLine' {
+            $info.Path = ($Target -split ' :: ', 2)[0]
+            $info.Line = $Detail
+        }
+        'RemovePolicyScript' {
+            if ($Target -notmatch '^(.+) :: (\w+) (\d+)$') { return $null }
+            $info.Path = $Matches[1]; $info.Section = $Matches[2]; $info.Index = [int]$Matches[3]
+        }
+        'DisableService' { $info.Name = $Target }
+        'RemoveKey'      { if (-not $info.Path) { return $null } }
+        'RemoveValue'    { if (-not $info.Path -or -not $info.Name) { return $null } }
+        'RemoveHistoryLine' { if (-not $info.Entries) { return $null } }
+        'RemoveForcedExtension' { if (-not $info.Key) { return $null } }
+        'EnableDefender' { if (Test-OtherAntivirus) { return $null } }
+    }
+
+    $label = $script:RemedyLabels[$action]
+    if ($action -eq 'Quarantine' -and $info.Paths.Count -gt 1) { $label = 'move {0} files to quarantine' -f $info.Paths.Count }
+    elseif ($action -eq 'Quarantine' -and (Test-Path -LiteralPath $info.Paths[0] -PathType Container)) { $label = 'move the folder to quarantine' }
+    if ($Rule -eq 'SOURCE-SDK' -or $Rule -eq 'SOURCE-IMGUI') { $label = 'move the infected file to quarantine; you then restore a clean copy' }
+
+    return [pscustomobject]@{ Action = $action; Tier = $tier; Label = $label; Data = $info }
+}
+
+function Test-OtherAntivirus {
+    # Defender switches itself off when another antivirus takes over.
+    try {
+        $products = @(Get-CimInstance -Namespace 'root/SecurityCenter2' -ClassName AntiVirusProduct -ErrorAction Stop)
+        return (@($products | Where-Object { $_.displayName -and $_.displayName -notmatch '(?i)defender' }).Count -gt 0)
+    } catch { return $false }
+}
+
+function Get-FindingTier {
+    param($Finding)
+
+    if (-not $Finding.Removable) { return '' }
+    if ($Finding.PSObject.Properties['Tier'] -and $Finding.Tier) { return [string]$Finding.Tier }
+    return 'Fix'
+}
+
+function Get-FindingKey {
+    param([string]$Rule, [string]$Target)
+    return ($Rule + '|' + $Target).ToLowerInvariant()
+}
+
+function Read-TextExact {
+    param([string]$Path)
+
+    # Latin-1 maps every byte to one character, so a file without a byte
+    # order mark goes back to disk byte for byte outside the edited part.
+    $bytes = [IO.File]::ReadAllBytes($Path)
+    $encoding = [Text.Encoding]::GetEncoding(28591)
+    $skip = 0
+    if ($bytes.Length -ge 2 -and $bytes[0] -eq 0xFF -and $bytes[1] -eq 0xFE) { $encoding = New-Object Text.UnicodeEncoding($false, $true); $skip = 2 }
+    elseif ($bytes.Length -ge 2 -and $bytes[0] -eq 0xFE -and $bytes[1] -eq 0xFF) { $encoding = New-Object Text.UnicodeEncoding($true, $true); $skip = 2 }
+    $mark = @()
+    if ($skip) { $mark = $bytes[0..($skip - 1)] }
+    return [pscustomobject]@{ Text = $encoding.GetString($bytes, $skip, $bytes.Length - $skip); Encoding = $encoding; Mark = [byte[]]$mark }
+}
+
+function Write-TextExact {
+    param([string]$Path, $Source, [string]$Text)
+
+    $body = $Source.Encoding.GetBytes($Text)
+    $all = New-Object byte[] ($Source.Mark.Length + $body.Length)
+    [Array]::Copy($Source.Mark, 0, $all, 0, $Source.Mark.Length)
+    [Array]::Copy($body, 0, $all, $Source.Mark.Length, $body.Length)
+
+    $attributes = [IO.File]::GetAttributes($Path)
+    $blocking = [IO.FileAttributes]::ReadOnly -bor [IO.FileAttributes]::Hidden -bor [IO.FileAttributes]::System
+    if (($attributes -band $blocking) -ne 0) { [IO.File]::SetAttributes($Path, [IO.FileAttributes]::Normal) }
+    try { [IO.File]::WriteAllBytes($Path, $all) }
+    finally { if (($attributes -band $blocking) -ne 0) { [IO.File]::SetAttributes($Path, $attributes) } }
+}
+
+function Backup-FileCopy {
+    param([string]$Path)
+
+    Ensure-Quarantine
+    $backup = Get-QuarantinePath ((Split-Path -Path $Path -Leaf) + '.original.quarantine')
+    [IO.File]::Copy($Path, $backup, $false)
+    [IO.File]::SetAttributes($backup, [IO.FileAttributes]::Normal)
+    return $backup
+}
+
+function Edit-FileText {
+    param([string]$Path, [scriptblock]$Edit)
+
+    # Copies the file to quarantine, then writes the edited text. The script
+    # block gets the text and returns the new one.
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw 'file no longer exists' }
+    $source = Read-TextExact -Path $Path
+    $text = [string](& $Edit $source.Text)
+    if ($text -ceq $source.Text) { throw 'nothing to repair; the file changed since the scan' }
+
+    $backup = Backup-FileCopy -Path $Path
+    Write-TextExact -Path $Path -Source $source -Text $text
+    return $backup
+}
+
+function Restore-RepairedFile {
+    param([string]$Backup, [string]$Original)
+
+    $attributes = $null
+    if (Test-Path -LiteralPath $Original) {
+        $attributes = [IO.File]::GetAttributes($Original)
+        [IO.File]::SetAttributes($Original, [IO.FileAttributes]::Normal)
+    }
+    [IO.File]::Copy($Backup, $Original, $true)
+    if ($null -ne $attributes) { [IO.File]::SetAttributes($Original, $attributes) }
+    Remove-Item -LiteralPath $Backup -Force -ErrorAction Stop
+}
+
+function Remove-HostsLine {
+    param([string]$Text, [string]$Line)
+    $kept = foreach ($match in [regex]::Matches($Text, '[^\r\n]*(?:\r\n|\n|\r|\z)')) {
+        if ($match.Value.Trim() -cne $Line) { $match.Value }
+    }
+    return ($kept -join '')
+}
+
+function Remove-WormBlock {
+    param([string]$Text)
+
+    $marker = [regex]::Escape($script:KongTukeScriptMarker)
+    $prefix = '[ \t]*(?:#|rem\b|::|//|'')[ \t]*'
+    return [regex]::Replace($Text, ('(?ims)^' + $prefix + $marker + '[ \t]*\r?\n.*?^' + $prefix + $marker + '-end[ \t]*(?:\r?\n|\z)'), '')
+}
+
+function Remove-HistoryEntries {
+    param([string]$Text, [object[]]$Entries)
+
+    # The history file is UTF-8 but was read one byte per character, so only
+    # the plain ASCII part of a line is compared.
+    $lines = @([regex]::Matches($Text, '[^\r\n]*(?:\r\n|\n|\r|\z)') | ForEach-Object { $_.Value })
+    $plain = @($lines | ForEach-Object { $_ -replace '[^\x20-\x7E]', '' })
+    $drop = @{}
+    foreach ($entry in $Entries) {
+        $wanted = ([string]$entry.Text) -replace '[^\x20-\x7E]', ''
+        $index = [int]$entry.Index
+        if ($index -ge $plain.Count -or $plain[$index] -cne $wanted) { $index = [Array]::IndexOf([string[]]$plain, $wanted) }
+        if ($index -ge 0) { $drop[$index] = $true }
+    }
+    $keep = for ($index = 0; $index -lt $lines.Count; $index++) { if (-not $drop.ContainsKey($index)) { $lines[$index] } }
+    return ($keep -join '')
+}
+
+function Test-BadBuildCommand {
+    param([string]$Text)
+
+    $markers = @($script:FamilyMarkers[0], $script:FamilyMarkers[1], $script:KnownC2Domains[0]) | ForEach-Object { [regex]::Escape($_) }
+    if ($Text -match ('(?i)(' + ($markers -join '|') + '|VccLibaries|Luckyware|PFNMX_|PFNX_)')) { return $true }
+    return ($Text -match '(?i)powershell[^<]{0,120}(-enc(odedcommand)?\b|-w(indowstyle)?\s+h\b|DownloadString|DownloadFile|FromBase64String|Invoke-Expression|\biex\b)')
+}
+
+function Remove-BadBuildCommand {
+    param([string]$Text)
+
+    return [regex]::Replace($Text, '(?is)(<PreBuildEvent[^>]*>)(.*?)(</PreBuildEvent>)', {
+        param($match)
+        if (-not (Test-BadBuildCommand $match.Groups[2].Value)) { return $match.Value }
+        $body = [regex]::Replace($match.Groups[2].Value, '(?is)<Command>.*?</Command>', '<Command></Command>')
+        if (Test-BadBuildCommand $body) { $body = '' }
+        return $match.Groups[1].Value + $body + $match.Groups[3].Value
+    })
+}
+
+function Remove-BrowserLaunchFlags {
+    param([string]$Arguments)
+
+    $value = '(?:"[^"]*"|''[^'']*''|[^\s"]+)'
+    $clean = [regex]::Replace($Arguments, '(?i)"--(?:load-extension|disable-extensions-except)=[^"]*"', '')
+    $clean = [regex]::Replace($clean, ('(?i)--(?:load-extension|disable-extensions-except)(?:=|\s+)' + $value), '')
+    $clean = [regex]::Replace($clean, '(?i)--remote-debugging-(?:port(?:=\d+|\s+\d+)?|pipe)', '')
+    return ([regex]::Replace($clean, '\s{2,}', ' ')).Trim()
+}
+
+function Remove-PolicyScriptEntry {
+    param([string]$Text, [string]$Section, [int]$Index)
+
+    # Windows reads the entries from 0 upwards and stops at the first gap, so
+    # the ones after the removed entry move down by one.
+    $current = ''
+    $lines = foreach ($line in ($Text -split '\r?\n')) {
+        if ($line -match '^\s*\[(\w+)\]') { $current = $Matches[1]; $line; continue }
+        if ($current -ieq $Section -and $line -match '^(\s*)(\d+)(CmdLine|Parameters)(\s*=.*)$') {
+            $number = [int]$Matches[2]
+            if ($number -eq $Index) { continue }
+            if ($number -gt $Index) { '{0}{1}{2}{3}' -f $Matches[1], ($number - 1), $Matches[3], $Matches[4]; continue }
+        }
+        $line
+    }
+    return ($lines -join "`r`n")
+}
+
+function Update-PolicyVersion {
+    param([string]$ScriptsIni)
+
+    # Without a new version number Windows keeps running the cached list.
+    $scope = Split-Path -Parent (Split-Path -Parent $ScriptsIni)
+    $gpt = Join-Path (Split-Path -Parent $scope) 'gpt.ini'
+    if (-not (Test-Path -LiteralPath $gpt)) { return '' }
+    $step = 1
+    if ((Split-Path -Leaf $scope) -ieq 'User') { $step = 65536 }
+    return Edit-FileText -Path $gpt -Edit {
+        param($text)
+        [regex]::Replace($text, '(?im)^(Version\s*=\s*)(\d+)', { param($m) $m.Groups[1].Value + ([long]$m.Groups[2].Value + $step) })
+    }
+}
+
+function Get-ProviderPath {
+    param([string]$Path)
+    return ($Path -replace '^Microsoft\.PowerShell\.Core\\Registry::', 'Registry::')
+}
+
+function Save-RegistryValue {
+    param([string]$Path, [string]$Name)
+
+    # One value, one backup. Importing a whole exported Run key would also put
+    # back every other value the user changed since.
+    Ensure-Quarantine
+    $item = Get-Item -LiteralPath $Path -ErrorAction Stop
+    $record = [ordered]@{ Path = (Get-ProviderPath $Path); Name = $Name; Existed = ($item.GetValueNames() -contains $Name); Type = ''; Value = @() }
+    if ($record.Existed) {
+        $record.Type = [string]$item.GetValueKind($Name)
+        $value = $item.GetValue($Name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+        if ($value -is [byte[]]) { $record.Value = @([Convert]::ToBase64String($value)) } else { $record.Value = @($value | ForEach-Object { [string]$_ }) }
+    }
+    $safe = $Name -replace '[^A-Za-z0-9._-]', '_'
+    if (-not $safe) { $safe = 'default' }
+    $file = Get-QuarantinePath ('value_{0}.json' -f $safe)
+    [IO.File]::WriteAllText($file, (ConvertTo-Json -InputObject $record -Depth 4), (New-Object Text.UTF8Encoding($false)))
+    return $file
+}
+
+function Set-RegistryValueTyped {
+    param([string]$Path, [string]$Name, [string]$Type, [string[]]$Value)
+
+    if (-not (Test-Path -LiteralPath $Path)) { New-Item -Path $Path -Force -ErrorAction Stop | Out-Null }
+    $first = ''
+    if ($Value -and $Value.Count -gt 0) { $first = $Value[0] }
+    $data = switch ($Type) {
+        'DWord'       { [int]$first }
+        'QWord'       { [long]$first }
+        'Binary'      { , [Convert]::FromBase64String($first) }
+        'MultiString' { , [string[]]$Value }
+        default       { $first }
+    }
+    $target = $Name
+    if (-not $target) { $target = '(default)' }
+    New-ItemProperty -LiteralPath $Path -Name $target -Value $data -PropertyType $Type -Force -ErrorAction Stop | Out-Null
+}
+
+function Restore-RegistryValue {
+    param([string]$BackupPath)
+
+    $record = Get-Content -LiteralPath $BackupPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($record.Path -notmatch '^(HK(LM|CU):\\|Registry::HKEY_)') { throw 'unexpected registry path in the backup' }
+    if ($record.Existed) {
+        Set-RegistryValueTyped -Path $record.Path -Name $record.Name -Type $record.Type -Value @($record.Value)
+    } else {
+        Remove-ItemProperty -LiteralPath $record.Path -Name $record.Name -Force -ErrorAction Stop
+    }
+}
+
+function Get-FolderFiles {
+    param([string]$Folder)
+
+    # Own walk, because links are not followed: they can point anywhere.
+    $files = New-Object System.Collections.Generic.List[object]
+    $links = New-Object System.Collections.Generic.List[object]
+    $queue = New-Object System.Collections.Generic.Queue[string]
+    $queue.Enqueue($Folder)
+    while ($queue.Count -gt 0) {
+        foreach ($item in @(Get-ChildItem -LiteralPath $queue.Dequeue() -Force -ErrorAction SilentlyContinue)) {
+            if (Test-IsLink $item) { $links.Add($item); continue }
+            if ($item.PSIsContainer) { $queue.Enqueue($item.FullName) } else { $files.Add($item) }
+        }
+    }
+    return [pscustomobject]@{ Files = $files.ToArray(); Links = $links.ToArray() }
+}
+
+function Get-FolderHash {
+    param([string]$Folder)
+
+    $prefix = $Folder.TrimEnd('\').Length + 1
+    $lines = @((Get-FolderFiles -Folder $Folder).Files | ForEach-Object {
+        $_.FullName.Substring($prefix).ToLowerInvariant() + '|' + (Get-FileSha256 $_.FullName)
+    } | Sort-Object)
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { return ([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($lines -join "`n"))) -replace '-', '') }
+    finally { $sha.Dispose() }
+}
+
+function Move-FolderExact {
+    param([string]$Source, [string]$Destination)
+
+    if ([IO.Path]::GetPathRoot($Source) -ieq [IO.Path]::GetPathRoot($Destination)) {
+        # A rename: it either moves everything or nothing.
+        [IO.Directory]::Move($Source, $Destination)
+        return
+    }
+    $before = Get-FolderHash -Folder $Source
+    Copy-Item -LiteralPath $Source -Destination $Destination -Recurse -Force -ErrorAction Stop
+    if ((Get-FolderHash -Folder $Destination) -ne $before) { throw 'the copy does not match; the folder was left in place' }
+    Remove-Item -LiteralPath $Source -Recurse -Force -ErrorAction Stop
+}
+
+function Remove-FolderLinks {
+    param([string]$Folder)
+
+    # Deletes the link, never what it points at.
+    foreach ($link in (Get-FolderFiles -Folder $Folder).Links) {
+        if ($link.PSIsContainer) { [IO.Directory]::Delete($link.FullName) } else { [IO.File]::Delete($link.FullName) }
+    }
+}
+
+function Move-FolderToQuarantine {
+    param([string]$Path)
+
+    Ensure-Quarantine
+    $destination = Get-QuarantinePath ((Split-Path -Path $Path -Leaf) + '.quarantine')
+    # A copy to another drive would follow links, a rename does not.
+    $sameDrive = ([IO.Path]::GetPathRoot($Path) -ieq [IO.Path]::GetPathRoot($destination))
+    if (-not $sameDrive) { Remove-FolderLinks -Folder $Path }
+    Move-FolderExact -Source $Path -Destination $destination
+    if ($sameDrive) { Remove-FolderLinks -Folder $destination }
+
+    # Nothing in the quarantine folder may start with a double-click.
+    foreach ($file in (Get-FolderFiles -Folder $destination).Files) {
+        try { [IO.File]::Move($file.FullName, $file.FullName + '.quarantine') } catch { }
+    }
+    return $destination
+}
+
+function Restore-QuarantinedFolder {
+    param([string]$Backup, [string]$Original)
+
+    if (Test-Path -LiteralPath $Original) { throw 'original path already exists' }
+    foreach ($file in (Get-FolderFiles -Folder $Backup).Files) {
+        if ($file.Name -like '*.quarantine') {
+            [IO.File]::Move($file.FullName, $file.FullName.Substring(0, $file.FullName.Length - '.quarantine'.Length))
+        }
+    }
+    $parent = Split-Path -Parent $Original
+    if ($parent -and -not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
+    Move-FolderExact -Source $Backup -Destination $Original
+}
+
+function New-ActionResult {
+    param($Finding, [string]$Original, [string]$Kind = '')
+
+    if (-not $Kind) { $Kind = $Finding.Category }
+    return [pscustomobject]@{
+        Time     = (Get-Date).ToString('s')
+        Rule     = $Finding.Rule
+        Severity = $Finding.Severity
+        Kind     = $Kind
+        Original = $Original
+        Backup   = ''
+        Sha256   = $Finding.Sha256
+        Result   = 'failed'
+        Note     = ''
+        Finding  = $Finding.Target
+        After    = ''
+    }
+}
+
+function Set-RepairResult {
+    param($Result, [string]$Original, [string]$Backup)
+
+    $Result.Kind = 'RepairedFile'
+    $Result.Original = $Original
+    $Result.Backup = $Backup
+    $Result.Sha256 = Get-FileSha256 $Backup
+    $Result.After = Get-FileSha256 $Original
+    $Result.Result = 'repaired'
+}
+
+function Move-PathToQuarantine {
+    param($Result, [string]$Path)
+
+    # A folder that was already moved takes the files inside it along.
+    if (-not (Test-Path -LiteralPath $Path)) {
+        foreach ($done in $script:Actions) {
+            if ($done.Result -ne 'quarantined') { continue }
+            if (($Path + '\').StartsWith($done.Original.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)) {
+                $Result.Kind = 'Covered'
+                $Result.Result = 'covered'
+                $Result.Note = 'already moved with ' + (Split-Path -Leaf $done.Original)
+                return
+            }
+        }
+        throw 'file no longer exists'
+    }
+    if (-not (Test-SafeToMove $Path)) { throw 'protected location; left in place' }
+
+    if (Test-Path -LiteralPath $Path -PathType Container) {
+        $stopped = @(Stop-FolderProcesses -Folder $Path)
+        $Result.Backup = Move-FolderToQuarantine -Path $Path
+        $Result.Kind = 'Folder'
+        $Result.Sha256 = Get-FolderHash -Folder $Result.Backup
+    } else {
+        $stopped = @(Stop-OwningProcess -Path $Path)
+        $Result.Backup = Move-FileToQuarantine -Path $Path
+        $Result.Kind = 'File'
+        $hash = Get-FileSha256 $Result.Backup
+        if ($hash) { $Result.Sha256 = $hash }
+    }
+    if ($stopped.Count -gt 0) { $Result.Note = 'stopped process: ' + ($stopped -join ', ') }
+    $Result.Result = 'quarantined'
+}
+
+function Stop-FolderProcesses {
+    param([string]$Folder)
+
+    $stopped = @()
+    $prefix = $Folder.TrimEnd('\') + '\'
+    foreach ($process in @(Get-Process -ErrorAction SilentlyContinue)) {
+        $path = ''
+        try { $path = [string]$process.Path } catch { continue }
+        if (-not $path -or -not $path.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { continue }
+        try {
+            Stop-Process -Id $process.Id -Force -ErrorAction Stop
+            [void]$process.WaitForExit(3000)
+            $stopped += $process.ProcessName
+        } catch { }
+    }
+    return $stopped
+}
+
+function Stop-FoundProcess {
+    param($Finding, $Result)
+
+    $Result.Kind = 'Process'
+    $process = Get-Process -Id $Finding.Data.ProcessId -ErrorAction SilentlyContinue
+    $wanted = ([string]$Finding.Data.ProcessName) -replace '(?i)\.exe$', ''
+    $same = $process -and ($process.ProcessName -ieq $wanted)
+    if ($same -and $Finding.Data.Started) {
+        try { $same = ($process.StartTime.Ticks -eq $Finding.Data.Started) } catch { }
+    }
+    if (-not $same) {
+        $Result.Result = 'stopped'
+        $Result.Note = 'it had already ended'
+        return
+    }
+
+    $path = ''
+    try { $path = [string]$process.Path } catch { }
+    Stop-Process -Id $process.Id -Force -ErrorAction Stop
+    [void]$process.WaitForExit(5000)
+    $Result.Result = 'stopped'
+
+    # Take the program too, but only an unsigned one in a user folder. Signed
+    # hosts such as powershell.exe or a browser are not the malware.
+    if ($Finding.Rule -eq 'BROWSER-LAUNCH-FLAG') { return }
+    if ($path -match '(?i)\\(appdata|programdata|temp|users\\public|downloads)\\' -and
+        (Test-Path -LiteralPath $path) -and -not (Test-IsSigned $path)) {
+        $extra = New-ActionResult -Finding $Finding -Original $path
+        $extra.Sha256 = ''
+        try { Move-PathToQuarantine -Result $extra -Path $path } catch { $extra.Note = $_.Exception.Message }
+        $script:Actions.Add($extra) | Out-Null
+    }
+}
+
+function Remove-ForcedExtension {
+    param($Finding, $Result)
+
+    $key = [string]$Finding.Data.Key
+    $id = [string]$Finding.Data.Id
+
+    if ($Finding.Data.Browser -eq 'Firefox') {
+        $url = [string]$Finding.Data.Url
+        $backup = Edit-FileText -Path $key -Edit {
+            param($text)
+            # policies.json is UTF-8, and it was read one byte per character.
+            $utf8 = New-Object Text.UTF8Encoding($false)
+            $latin = [Text.Encoding]::GetEncoding(28591)
+            $json = ($utf8.GetString($latin.GetBytes($text))).TrimStart([char]0xFEFF) | ConvertFrom-Json
+            if ($Finding.Data.Source -eq 'Extensions.Install') {
+                $json.policies.Extensions.Install = @($json.policies.Extensions.Install | Where-Object { $_ -ne $url })
+            } else {
+                $json.policies.ExtensionSettings.PSObject.Properties.Remove($id)
+            }
+            $latin.GetString($utf8.GetBytes((ConvertTo-Json -InputObject $json -Depth 30)))
+        }
+        Set-RepairResult -Result $Result -Original $key -Backup $backup
+        return
+    }
+
+    $item = Get-Item -LiteralPath $key -ErrorAction Stop
+    if ($Finding.Data.Source -eq 'ExtensionSettings') {
+        $Result.Backup = Save-RegistryValue -Path $key -Name ''
+        $json = [string]$item.GetValue('') | ConvertFrom-Json
+        $json.PSObject.Properties.Remove($id)
+        Set-RegistryValueTyped -Path $key -Name '' -Type 'String' -Value @(ConvertTo-Json -InputObject $json -Depth 30 -Compress)
+    } else {
+        $name = @($item.GetValueNames() | Where-Object { $_ -and (([string]$item.GetValue($_)) -split ';', 2)[0].Trim() -eq $id }) | Select-Object -First 1
+        if (-not $name) { throw 'the policy entry is already gone' }
+        $Result.Backup = Save-RegistryValue -Path $key -Name $name
+        Remove-ItemProperty -LiteralPath $key -Name $name -Force -ErrorAction Stop
+    }
+    $Result.Kind = 'RegistryValue'
+    $Result.Sha256 = Get-FileSha256 $Result.Backup
+    $Result.Result = 'removed'
+    $Result.Note = 'the browser removes the extension the next time it starts'
+}
+
+function Enable-Defender {
+    param($Result)
+
+    $Result.Kind = 'Defender'
+    $policy = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender'
+    $cleared = @()
+    foreach ($pair in @(@($policy, 'DisableAntiSpyware'), @($policy, 'DisableAntiVirus'), @("$policy\Real-Time Protection", 'DisableRealtimeMonitoring'))) {
+        if (-not (Test-Path -LiteralPath $pair[0])) { continue }
+        if ((Get-Item -LiteralPath $pair[0]).GetValueNames() -notcontains $pair[1]) { continue }
+        Remove-ItemProperty -LiteralPath $pair[0] -Name $pair[1] -Force -ErrorAction Stop
+        $cleared += $pair[1]
+    }
+    try { Start-Service -Name 'WinDefend' -ErrorAction Stop } catch { }
+    try { Set-MpPreference -DisableRealtimeMonitoring $false -ErrorAction Stop } catch { }
+
+    $status = $null
+    try { $status = Get-MpComputerStatus -ErrorAction Stop } catch { }
+    if ($cleared.Count -gt 0) { $Result.Note = 'removed policy: ' + ($cleared -join ', ') + '. ' }
+    if (-not $status -or -not $status.RealTimeProtectionEnabled) {
+        throw ($Result.Note + 'Defender did not start. Reboot, then open Windows Security and turn it on there')
+    }
+    $Result.Result = 'enabled'
+}
+
+function Get-AffectedApps {
+    param([object[]]$Targets)
+
+    $apps = New-Object System.Collections.Generic.List[string]
+    $map = @(
+        @('(?i)\\Google\\Chrome\\', 'chrome'), @('(?i)\\Microsoft\\Edge\\', 'msedge'),
+        @('(?i)\\BraveSoftware\\', 'brave'), @('(?i)\\Vivaldi\\', 'vivaldi'), @('(?i)\\Mozilla\\Firefox\\', 'firefox'),
+        @('(?i)\\DiscordPTB\\', 'DiscordPTB'), @('(?i)\\DiscordCanary\\', 'DiscordCanary'),
+        @('(?i)\\DiscordDevelopment\\', 'DiscordDevelopment'), @('(?i)\\Discord\\app-', 'Discord'),
+        @('(?i)\\\.vscode\\', 'Code'), @('(?i)\\\.vscode-insiders\\', 'Code - Insiders'), @('(?i)\\\.cursor\\', 'Cursor'),
+        @('(?i)\\\.windsurf\\', 'Windsurf'), @('(?i)\\\.antigravity\\', 'Antigravity'), @('(?i)\\\.positron\\', 'Positron')
+    )
+    foreach ($target in $Targets) {
+        if (@('Quarantine', 'RepairDiscord') -notcontains $target.Action) { continue }
+        foreach ($pair in $map) {
+            if ($target.Target -match $pair[0] -and -not $apps.Contains($pair[1])) { $apps.Add($pair[1]) }
+        }
+    }
+    return @($apps.ToArray() | Where-Object { Get-Process -Name $_ -ErrorAction SilentlyContinue })
+}
+
+function Close-AffectedApps {
+    param([string[]]$Names)
+
+    # Ask nicely first. Browsers and Discord restore themselves, so they are
+    # stopped if they hang on. An editor may hold unsaved work and is not.
+    $forceable = @('chrome', 'msedge', 'brave', 'vivaldi', 'firefox', 'Discord', 'DiscordPTB', 'DiscordCanary', 'DiscordDevelopment')
+    foreach ($name in $Names) {
+        $running = @(Get-Process -Name $name -ErrorAction SilentlyContinue)
+        foreach ($process in $running) { try { [void]$process.CloseMainWindow() } catch { } }
+        $deadline = (Get-Date).AddSeconds(6)
+        while ((Get-Date) -lt $deadline -and (Get-Process -Name $name -ErrorAction SilentlyContinue)) { Start-Sleep -Milliseconds 300 }
+        if (-not (Get-Process -Name $name -ErrorAction SilentlyContinue)) { continue }
+        if ($forceable -contains $name) {
+            Get-Process -Name $name -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+            Start-Sleep -Milliseconds 500
+        } else {
+            Write-InfoLine ('{0} is still open. Close it yourself if a file cannot be moved.' -f $name) 'Yellow'
+        }
+    }
+}
+
+#endregion
+
 #region quarantine and restore
 
 function Ensure-Quarantine {
@@ -5162,39 +6108,31 @@ function Stop-OwningProcess {
 function Invoke-Finding {
     param($Finding)
 
-    $result = [pscustomobject]@{
-        Time     = (Get-Date).ToString('s')
-        Rule     = $Finding.Rule
-        Severity = $Finding.Severity
-        Kind     = $Finding.Category
-        Original = $Finding.Target
-        Backup   = ''
-        Sha256   = $Finding.Sha256
-        Result   = 'failed'
-        Note     = ''
-    }
+    $result = New-ActionResult -Finding $Finding -Original $Finding.Target
+    $data = @{}
+    if ($Finding.Data) { $data = $Finding.Data }
 
     try {
         switch ($Finding.Action) {
 
             'Quarantine' {
-                $path = $Finding.Target
-                $stopped = Stop-OwningProcess -Path $path
-                if ($stopped.Count -gt 0) {
-                    $result.Note = 'stopped process: ' + ($stopped -join ', ')
-                }
+                $paths = @($Finding.Target)
+                if ($data.Paths) { $paths = @($data.Paths) }
 
-                $backup = Move-FileToQuarantine -Path $path
-                $result.Kind = 'File'
-                $result.Backup = $backup
-                $storedHash = Get-FileSha256 $backup
-                if ($storedHash) { $result.Sha256 = $storedHash }
-                $result.Result = 'quarantined'
+                # One manifest row per path, so each one can be restored.
+                for ($index = 1; $index -lt $paths.Count; $index++) {
+                    $extra = New-ActionResult -Finding $Finding -Original $paths[$index]
+                    $extra.Sha256 = ''
+                    try { Move-PathToQuarantine -Result $extra -Path $paths[$index] } catch { $extra.Note = $_.Exception.Message }
+                    $script:Actions.Add($extra) | Out-Null
+                }
+                $result.Original = $paths[0]
+                Move-PathToQuarantine -Result $result -Path $paths[0]
             }
 
             'ClearClipboard' {
                 $text = ''
-                if ($Finding.Data -and $Finding.Data.ContainsKey('Text')) { $text = [string]$Finding.Data.Text }
+                if ($data.ContainsKey('Text')) { $text = [string]$data.Text }
                 if (-not $text) {
                     try { $text = [string](Get-Clipboard -Raw -ErrorAction Stop) } catch { $text = '' }
                 }
@@ -5214,39 +6152,154 @@ function Invoke-Finding {
             }
 
             'RemoveValue' {
-                $key  = $Finding.Data.Path
-                $name = $Finding.Data.Name
-
-                $result.Backup = Export-RegistryKey -PSPath $key -Label ($name + '_' + $Finding.Rule)
-                Remove-ItemProperty -LiteralPath $key -Name $name -Force -ErrorAction Stop
-
                 $result.Kind = 'RegistryValue'
-                $result.Result = 'removed'
+                $result.Original = '{0} :: {1}' -f (Get-ProviderPath $data.Path), $data.Name
+                $item = Get-Item -LiteralPath $data.Path -ErrorAction Stop
+                if ($item.GetValueNames() -notcontains $data.Name) {
+                    $result.Kind = 'Covered'
+                    $result.Result = 'covered'
+                    $result.Note = 'the value is already gone'
+                } else {
+                    $result.Backup = Save-RegistryValue -Path $data.Path -Name $data.Name
+                    $result.Sha256 = Get-FileSha256 $result.Backup
+                    Remove-ItemProperty -LiteralPath $data.Path -Name $data.Name -Force -ErrorAction Stop
+                    $result.Result = 'removed'
+                }
+            }
+
+            'SetValue' {
+                $result.Kind = 'RegistryValue'
+                $result.Original = '{0} :: {1}' -f (Get-ProviderPath $data.Path), $data.Name
+                $result.Backup = Save-RegistryValue -Path $data.Path -Name $data.Name
+                $result.Sha256 = Get-FileSha256 $result.Backup
+                Set-RegistryValueTyped -Path $data.Path -Name $data.Name -Type $data.Type -Value @($data.Value)
+                $result.Result = 'repaired'
+                $result.Note = 'Windows default restored'
             }
 
             'RemoveKey' {
-                $key = $Finding.Data.Path
-                $result.Backup = Export-RegistryKey -PSPath $key -Label $Finding.Rule
-                Remove-Item -LiteralPath $key -Recurse -Force -ErrorAction Stop
-
                 $result.Kind = 'RegistryKey'
+                $result.Backup = Export-RegistryKey -PSPath $data.Path -Label $Finding.Rule
+                if (-not $result.Backup) { throw 'could not back up the key; left in place' }
+                $result.Sha256 = Get-FileSha256 $result.Backup
+                Remove-Item -LiteralPath $data.Path -Recurse -Force -ErrorAction Stop
                 $result.Result = 'removed'
             }
 
+            'RemoveForcedExtension' { Remove-ForcedExtension -Finding $Finding -Result $result }
+
+            'RemovePolicyScript' {
+                $backup = Edit-FileText -Path $data.Path -Edit {
+                    param($text)
+                    Remove-PolicyScriptEntry -Text $text -Section $data.Section -Index $data.Index
+                }
+                Set-RepairResult -Result $result -Original $data.Path -Backup $backup
+
+                $gpt = Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $data.Path))) 'gpt.ini'
+                $extra = New-ActionResult -Finding $Finding -Original $gpt
+                try {
+                    $copy = Update-PolicyVersion -ScriptsIni $data.Path
+                    if ($copy) {
+                        Set-RepairResult -Result $extra -Original $gpt -Backup $copy
+                        $script:Actions.Add($extra) | Out-Null
+                    }
+                } catch { $result.Note = 'run gpupdate /force to apply the change' }
+            }
+
             'UnregisterTask' {
-                $name = $Finding.Data.Name
-                $taskPath = $Finding.Data.Path
-
-                $result.Backup = Export-TaskXml -Name $name -Path $taskPath
-                Unregister-ScheduledTask -TaskName $name -TaskPath $taskPath -Confirm:$false -ErrorAction Stop
-
                 $result.Kind = 'ScheduledTask'
+                $result.Original = $data.Path + $data.Name
+                $result.Backup = Export-TaskXml -Name $data.Name -Path $data.Path
+                if (-not $result.Backup) { throw 'could not back up the task; left in place' }
+                $result.Sha256 = Get-FileSha256 $result.Backup
+                try { Stop-ScheduledTask -TaskName $data.Name -TaskPath $data.Path -ErrorAction Stop } catch { }
+                Unregister-ScheduledTask -TaskName $data.Name -TaskPath $data.Path -Confirm:$false -ErrorAction Stop
                 $result.Result = 'unregistered'
             }
 
+            'DisableService' {
+                $key = 'HKLM:\SYSTEM\CurrentControlSet\Services\' + $data.Name
+                $result.Kind = 'RegistryValue'
+                $result.Original = $key + ' :: Start'
+                $result.Backup = Save-RegistryValue -Path $key -Name 'Start'
+                $result.Sha256 = Get-FileSha256 $result.Backup
+                Set-Service -Name $data.Name -StartupType Disabled -ErrorAction Stop
+                $result.Result = 'disabled'
+                try { Stop-Service -Name $data.Name -Force -ErrorAction Stop } catch { $result.Note = 'it stops for good after a reboot' }
+            }
+
+            'RemoveHostsLine' {
+                # One line can name two bad domains; the first pass removes it.
+                $current = (Read-TextExact -Path $data.Path).Text
+                if ((Remove-HostsLine -Text $current -Line $data.Line) -ceq $current) {
+                    $result.Kind = 'Covered'
+                    $result.Result = 'covered'
+                    $result.Note = 'the line is already gone'
+                } else {
+                    $backup = Edit-FileText -Path $data.Path -Edit { param($text) Remove-HostsLine -Text $text -Line $data.Line }
+                    Set-RepairResult -Result $result -Original $data.Path -Backup $backup
+                }
+            }
+
+            'RemoveHistoryLine' {
+                $backup = Edit-FileText -Path $data.Path -Edit {
+                    param($text)
+                    Remove-HistoryEntries -Text $text -Entries $data.Entries
+                }
+                Set-RepairResult -Result $result -Original $data.Path -Backup $backup
+                $result.Note = 'a copy of the full history is in quarantine'
+            }
+
+            'RepairDiscord' {
+                $backup = Edit-FileText -Path $Finding.Target -Edit { "module.exports = require('./core.asar');" }
+                Set-RepairResult -Result $result -Original $Finding.Target -Backup $backup
+                if (-not (Test-Path -LiteralPath (Join-Path (Split-Path -Parent $Finding.Target) 'core.asar'))) {
+                    $result.Note = 'core.asar is missing; reinstall Discord from discord.com'
+                }
+            }
+
+            'RepairScript' {
+                $clean = Remove-WormBlock (Read-TextExact -Path $Finding.Target).Text
+                if (-not $clean.Trim() -or (Test-KongTukeScriptBlock $clean)) {
+                    # Nothing of the user's own is left, or the block is broken.
+                    Move-PathToQuarantine -Result $result -Path $Finding.Target
+                } else {
+                    $backup = Edit-FileText -Path $Finding.Target -Edit { param($text) Remove-WormBlock $text }
+                    Set-RepairResult -Result $result -Original $Finding.Target -Backup $backup
+                }
+            }
+
+            'RepairProject' {
+                $backup = Edit-FileText -Path $Finding.Target -Edit { param($text) Remove-BadBuildCommand $text }
+                Set-RepairResult -Result $result -Original $Finding.Target -Backup $backup
+            }
+
+            'RepairShortcut' {
+                $shell = New-Object -ComObject WScript.Shell
+                try {
+                    $shortcut = $shell.CreateShortcut($Finding.Target)
+                    $clean = Remove-BrowserLaunchFlags ([string]$shortcut.Arguments)
+                    if ($clean -ceq [string]$shortcut.Arguments) { throw 'nothing to repair; the shortcut changed since the scan' }
+                    $backup = Backup-FileCopy -Path $Finding.Target
+                    $shortcut.Arguments = $clean
+                    $shortcut.Save()
+                } finally { [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($shell) }
+                Set-RepairResult -Result $result -Original $Finding.Target -Backup $backup
+            }
+
+            'StopProcess' { Stop-FoundProcess -Finding $Finding -Result $result }
+
+            'FlushDns' {
+                Clear-DnsClientCache -ErrorAction Stop
+                $result.Kind = 'Dns'
+                $result.Result = 'cleared'
+            }
+
+            'EnableDefender' { Enable-Defender -Result $result }
+
             'RemoveWmiConsumer' {
-                $name  = $Finding.Data.Name
-                $class = $Finding.Data.Class
+                $name  = $data.Name
+                $class = $data.Class
 
                 $result.Backup = Export-WmiConsumer -Name $name -Class $class
 
@@ -5284,7 +6337,7 @@ function Invoke-Finding {
 }
 
 function Show-RemovalPlan {
-    param($Targets, [string]$Title = 'What I can quarantine')
+    param($Targets, [string]$Title = 'What I will remove and repair')
 
     Write-Section $Title
 
@@ -5314,22 +6367,24 @@ function Write-QuarantineReadme {
     $lines.Add('')
     $lines.Add('Files ending in .quarantine were moved out of their original folders.')
     $lines.Add('They cannot run from here. manifest.csv lists where each one came from.')
+    $lines.Add('A whole folder keeps its shape, and every file in it gets the same ending.')
+    $lines.Add('Files ending in .original.quarantine are copies from before a repair.')
     $lines.Add('')
     $lines.Add('Open report.html in a browser for a readable summary of the scan and')
-    $lines.Add('what was moved. report.json carries the same data for scripts.')
-    $lines.Add('The report also shows the verification result from after the quarantine.')
+    $lines.Add('what was removed or repaired. report.json carries the same data for scripts.')
+    $lines.Add('The report also shows the verification result from after the cleanup.')
     $lines.Add('')
-    $lines.Add('.reg files are registry backups. .xml files are scheduled task backups.')
-    $lines.Add('.txt files hold WMI consumer details and copies of clipboard lures.')
-    $lines.Add('A cleared clipboard lure stays in this folder and is never put back automatically.')
+    $lines.Add('value_*.json and .reg files are registry backups. .xml files are')
+    $lines.Add('scheduled task backups. .txt files hold WMI consumer details and copies')
+    $lines.Add('of clipboard lures. Those two are never put back automatically.')
     $lines.Add('')
-    $lines.Add('To put the file backups back, run MrBeast-Discord-Scam-Remover.cmd again.')
+    $lines.Add('To undo the cleanup, run MrBeast-Discord-Scam-Remover.cmd again.')
     $lines.Add('It will see this folder and ask whether it should restore it.')
-    $lines.Add('Restore checks each file against the SHA-256 in manifest.csv and refuses')
-    $lines.Add('anything that changed since it was quarantined.')
+    $lines.Add('Restore checks each backup against the SHA-256 in manifest.csv and refuses')
+    $lines.Add('anything that changed since then. Stopped processes are not started again.')
     $lines.Add('')
     $lines.Add('If you are sure this is malware, answer yes when the tool asks to delete')
-    $lines.Add('this folder. That is permanent.')
+    $lines.Add('this folder. That is permanent, and it deletes the backups too.')
     $lines.Add('')
     $lines.Add('Nothing here is uploaded anywhere.')
 
@@ -5356,6 +6411,21 @@ function Get-NewestQuarantineManifest {
     return Get-ChildItem -LiteralPath $script:QuarantineRoot -Filter 'manifest*.csv' -File -Recurse -ErrorAction SilentlyContinue |
         Sort-Object LastWriteTime -Descending |
         Select-Object -First 1
+}
+
+function Get-RestoreBackup {
+    param($Row, [string]$Prefix)
+
+    # Every backup must sit in this quarantine folder and still have the hash
+    # that was written down when it was made.
+    if (-not $Row.Backup -or -not (Test-Path -LiteralPath $Row.Backup)) { throw 'backup missing' }
+    $path = [IO.Path]::GetFullPath($Row.Backup)
+    if (-not $path.StartsWith($Prefix, [StringComparison]::OrdinalIgnoreCase)) { throw 'backup is outside this quarantine folder' }
+    if ($Row.Sha256) {
+        if ($Row.Kind -eq 'Folder') { $actual = Get-FolderHash -Folder $path } else { $actual = Get-FileSha256 $path }
+        if (-not $actual -or $actual -ne $Row.Sha256) { throw 'quarantine file changed since it was quarantined' }
+    }
+    return $path
 }
 
 function Invoke-Restore {
@@ -5387,24 +6457,15 @@ function Invoke-Restore {
     $failed = 0
     $kept = 0
 
+    # Last change first. A file that was repaired twice goes back step by step.
+    [Array]::Reverse($rows)
+
     foreach ($row in $rows) {
+        if (@('failed', 'skipped', 'covered') -contains $row.Result) { continue }
         try {
             switch ($row.Kind) {
                 'File' {
-                    if (-not $row.Backup -or -not (Test-Path -LiteralPath $row.Backup)) { throw 'backup missing' }
-
-                    $backupPath = [IO.Path]::GetFullPath($row.Backup)
-                    if (-not $backupPath.StartsWith($quarantinePrefix, [StringComparison]::OrdinalIgnoreCase)) {
-                        throw 'backup is outside this quarantine folder'
-                    }
-
-                    if ($row.Sha256) {
-                        $actualHash = Get-FileSha256 $backupPath
-                        if (-not $actualHash -or $actualHash -ne $row.Sha256) {
-                            throw 'quarantine file changed since it was quarantined'
-                        }
-                    }
-
+                    $backupPath = Get-RestoreBackup -Row $row -Prefix $quarantinePrefix
                     if (Test-Path -LiteralPath $row.Original) { throw 'original path already exists' }
 
                     $parent = Split-Path -Parent $row.Original
@@ -5416,23 +6477,35 @@ function Invoke-Restore {
                     Write-Host ('   [RESTORED] {0}' -f (Format-ShortPath $row.Original)) -ForegroundColor Green
                     $restored++
                 }
-                'RegistryValue' {
-                    if (-not $row.Backup -or -not (Test-Path -LiteralPath $row.Backup)) { throw 'backup missing' }
-                    & reg.exe import $row.Backup 2>&1 | Out-Null
-                    if ($LASTEXITCODE -ne 0) { throw 'reg import failed' }
-                    Write-Host ('   [IMPORTED] {0}' -f $row.Backup) -ForegroundColor Green
+                'Folder' {
+                    $backupPath = Get-RestoreBackup -Row $row -Prefix $quarantinePrefix
+                    Restore-QuarantinedFolder -Backup $backupPath -Original $row.Original
+                    Write-Host ('   [RESTORED] {0}' -f (Format-ShortPath $row.Original)) -ForegroundColor Green
                     $restored++
                 }
-                'RegistryKey' {
-                    if (-not $row.Backup -or -not (Test-Path -LiteralPath $row.Backup)) { throw 'backup missing' }
-                    & reg.exe import $row.Backup 2>&1 | Out-Null
-                    if ($LASTEXITCODE -ne 0) { throw 'reg import failed' }
-                    Write-Host ('   [IMPORTED] {0}' -f $row.Backup) -ForegroundColor Green
+                'RepairedFile' {
+                    $backupPath = Get-RestoreBackup -Row $row -Prefix $quarantinePrefix
+                    if ((Test-Path -LiteralPath $row.Original) -and (Get-FileSha256 $row.Original) -ne $row.After) {
+                        throw 'the file changed after the repair; the backup stays in the quarantine folder'
+                    }
+                    Restore-RepairedFile -Backup $backupPath -Original $row.Original
+                    Write-Host ('   [RESTORED] {0}' -f (Format-ShortPath $row.Original)) -ForegroundColor Green
+                    $restored++
+                }
+                { $_ -eq 'RegistryValue' -or $_ -eq 'RegistryKey' } {
+                    $backupPath = Get-RestoreBackup -Row $row -Prefix $quarantinePrefix
+                    if ($backupPath -like '*.json') {
+                        Restore-RegistryValue -BackupPath $backupPath
+                    } else {
+                        & reg.exe import $backupPath 2>&1 | Out-Null
+                        if ($LASTEXITCODE -ne 0) { throw 'reg import failed' }
+                    }
+                    Write-Host ('   [IMPORTED] {0}' -f (Format-ShortPath $row.Original)) -ForegroundColor Green
                     $restored++
                 }
                 'ScheduledTask' {
-                    if (-not $row.Backup -or -not (Test-Path -LiteralPath $row.Backup)) { throw 'backup missing' }
-                    $xml = Get-Content -LiteralPath $row.Backup -Raw
+                    $backupPath = Get-RestoreBackup -Row $row -Prefix $quarantinePrefix
+                    $xml = Get-Content -LiteralPath $backupPath -Raw
                     $taskName = Split-Path -Path $row.Original -Leaf
                     $taskPath = Split-Path -Path $row.Original -Parent
                     if (-not $taskPath) { $taskPath = '\' }
@@ -5447,6 +6520,9 @@ function Invoke-Restore {
                     } else {
                         Write-Host ('   [SKIPPED] {0}: clipboard backup is missing' -f $row.Original) -ForegroundColor Yellow
                     }
+                }
+                { @('Process', 'Dns', 'Defender') -contains $_ } {
+                    Write-Host ('   [LEFT] {0}: nothing to put back' -f (Format-ShortPath $row.Original)) -ForegroundColor DarkGray
                 }
                 default {
                     throw ('manual restore required for ' + $row.Kind)
@@ -5531,6 +6607,9 @@ function Invoke-CleanupVerification {
         foreach ($finding in $script:Findings) {
             if ($finding.Severity -eq 'High') { $highCount++ }
             if (-not $finding.Removable) { continue }
+            # Left in place on request, or a trace: not a failed cleanup.
+            if ($script:Declined.ContainsKey((Get-FindingKey $finding.Rule $finding.Target))) { continue }
+            if ((Get-FindingTier $finding) -eq 'Trace') { continue }
             $remaining.Add([pscustomobject]@{
                 Rule        = [string]$finding.Rule
                 Severity    = [string]$finding.Severity
@@ -5565,50 +6644,129 @@ function Invoke-CleanupVerification {
     }
 }
 
+function Select-RemovalTargets {
+    param([object[]]$Targets)
+
+    # All questions come before the first change. Confirmed items get one
+    # question, items that could belong to the user get one each.
+    $script:Declined = @{}
+    $accepted = New-Object System.Collections.Generic.List[object]
+    $fix    = @($Targets | Where-Object { (Get-FindingTier $_) -eq 'Fix' })
+    $review = @($Targets | Where-Object { (Get-FindingTier $_) -eq 'Review' })
+    $traces = @($Targets | Where-Object { (Get-FindingTier $_) -eq 'Trace' })
+
+    $onlyClipboard = ($fix.Count -gt 0) -and (@($fix | Where-Object { $_.Action -ne 'ClearClipboard' }).Count -eq 0)
+
+    if ($fix.Count -gt 0) {
+        if ($onlyClipboard) {
+            Show-RemovalPlan -Targets $fix -Title 'What I can clear'
+            Write-Host ''
+            Write-InfoLine 'A copy of the clipboard lure goes to a quarantine folder, then the clipboard is cleared. Nothing changes until you answer the next question.' 'Gray'
+            $question = 'Clear the clipboard lure now? A copy is saved in the quarantine folder first.'
+        } else {
+            Show-RemovalPlan -Targets $fix
+            Write-Host ''
+            Write-InfoLine 'Everything gets a backup in a quarantine folder first. Nothing changes until you answer the next question.' 'Gray'
+            $question = 'Remove and repair these now? I will block the known C2 addresses and domains too if Windows lets me.'
+        }
+        if ($script:CanPrompt) {
+            if ((Get-Answer $question) -eq 'Y') { foreach ($item in $fix) { $accepted.Add($item) } }
+            else { foreach ($item in $fix) { $script:Declined[(Get-FindingKey $item.Rule $item.Target)] = $true } }
+        }
+    }
+
+    if ($review.Count -gt 0) {
+        Show-RemovalPlan -Targets $review -Title 'Worth checking: these could be yours'
+        Write-Host ''
+        Write-InfoLine 'I ask about each of these. Say yes only if you do not recognise it.' 'Gray'
+        $open = $script:CanPrompt -and ((Get-Answer ('Go through the {0} item(s) one by one?' -f $review.Count)) -eq 'Y')
+        $number = 0
+        foreach ($item in $review) {
+            $number++
+            $answer = 'N'
+            if ($open) {
+                Write-Host ''
+                Write-Host ('   {0}/{1}  {2}' -f $number, $review.Count, $item.Title) -ForegroundColor White
+                Write-Host ('        {0}' -f (Format-ShortPath $item.Target)) -ForegroundColor Gray
+                if ($item.Detail) { Write-Host ('        {0}' -f $item.Detail) -ForegroundColor DarkGray }
+                $label = $item.ActionLabel
+                $answer = Get-Answer ('{0}{1}?' -f $label.Substring(0, 1).ToUpperInvariant(), $label.Substring(1)) 'N'
+            }
+            if ($answer -eq 'Y') { $accepted.Add($item) } else { $script:Declined[(Get-FindingKey $item.Rule $item.Target)] = $true }
+        }
+    }
+
+    if ($traces.Count -gt 0) {
+        Show-RemovalPlan -Targets $traces -Title 'Leftover traces I can clean'
+        Write-Host ''
+        Write-InfoLine 'These do nothing by themselves. They show that a lure was pasted or a bad domain was looked up.' 'Gray'
+        if ($script:CanPrompt -and (Get-Answer 'Clean these traces? A copy goes to the quarantine folder first.') -eq 'Y') {
+            foreach ($item in $traces) { $accepted.Add($item) }
+        } else {
+            foreach ($item in $traces) { $script:Declined[(Get-FindingKey $item.Rule $item.Target)] = $true }
+        }
+    }
+
+    return $accepted.ToArray()
+}
+
+function Get-OrderedTargets {
+    param([object[]]$Targets)
+
+    # Numbered entries in one file go from the last to the first, so the
+    # numbers of the ones still waiting stay right.
+    foreach ($action in $script:RemedyOrder) {
+        $group = @($Targets | Where-Object { $_.Action -eq $action })
+        if ($action -eq 'RemovePolicyScript') { $group = @($group | Sort-Object { [int]$_.Data.Index } -Descending) }
+        if ($action -eq 'RemoveHistoryLine') { $group = @($group | Sort-Object { [int]@($_.Data.Entries)[0].Index } -Descending) }
+        $group
+    }
+    $Targets | Where-Object { $script:RemedyOrder -notcontains $_.Action }
+}
+
+function Write-ActionLine {
+    param($Result)
+
+    if (@('failed', 'skipped') -contains $Result.Result) {
+        Write-Host ('   [FAILED] {0}' -f (Format-ShortPath $Result.Original)) -ForegroundColor Red
+        if ($Result.Note) { Write-Host ('            {0}' -f $Result.Note) -ForegroundColor DarkGray }
+        return
+    }
+    Write-Host ('   [{0}] {1}' -f $Result.Result.ToUpperInvariant(), (Format-ShortPath $Result.Original)) -ForegroundColor Green
+    if ($Result.Note) { Write-Host ('            {0}' -f $Result.Note) -ForegroundColor DarkGray }
+}
+
 function Invoke-Quarantine {
     $targets = @($script:Findings | Where-Object { $_.Removable })
     if ($targets.Count -eq 0) {
         Write-Host ''
-        Write-InfoLine 'Nothing here can be quarantined automatically.' 'Yellow'
+        Write-InfoLine 'There is nothing here to remove or repair.' 'Yellow'
         return
     }
 
-    $hasClipboard  = @($targets | Where-Object { $_.Action -eq 'ClearClipboard' }).Count -gt 0
-    $onlyClipboard = $hasClipboard -and (@($targets | Where-Object { $_.Action -ne 'ClearClipboard' }).Count -eq 0)
-
-    if ($onlyClipboard) {
-        Show-RemovalPlan -Targets $targets -Title 'What I can clear'
-        Write-Host ''
-        Write-InfoLine 'A copy of the clipboard lure goes to a quarantine folder, then the clipboard is cleared. Nothing changes until you answer the next question.' 'Gray'
-    } else {
-        Show-RemovalPlan -Targets $targets
-        Write-Host ''
-        if ($hasClipboard) {
-            Write-InfoLine 'These go to a quarantine folder. The clipboard lure is saved there, then cleared. Nothing is deleted until you answer the next question.' 'Gray'
-        } else {
-            Write-InfoLine 'These go to a quarantine folder. Nothing is deleted until you answer the next question.' 'Gray'
-        }
-    }
+    $accepted = @(Select-RemovalTargets -Targets $targets)
 
     if (-not $script:CanPrompt) {
+        Write-Host ''
         Write-InfoLine 'No console to ask, so I left everything alone.' 'Yellow'
         return
     }
-
-    if ($onlyClipboard) {
-        $answer = Get-Answer 'Clear the clipboard lure now? A copy is saved in the quarantine folder first.'
-    } else {
-        $answer = Get-Answer 'Move these to quarantine now? I will block the known C2 addresses and domains too if Windows lets me.'
-    }
-    if ($answer -ne 'Y') {
+    if ($accepted.Count -eq 0) {
         Write-Host ''
         Write-InfoLine 'Nothing changed. Run the tool again when you are ready.' 'Yellow'
         return
     }
 
+    $apps = @(Get-AffectedApps -Targets $accepted)
+    if ($apps.Count -gt 0) {
+        $question = 'Some files are in use by {0}. Close it now? Save your work first.' -f ($apps -join ', ')
+        if ((Get-Answer $question) -eq 'Y') { Close-AffectedApps -Names $apps }
+    }
+
     Ensure-Quarantine
 
-    if (-not $onlyClipboard) {
+    $infection = @($accepted | Where-Object { (Get-FindingTier $_) -eq 'Fix' -and $_.Action -ne 'ClearClipboard' })
+    if ($infection.Count -gt 0) {
         if ($script:IsAdmin) {
             Set-C2Firewall
         } else {
@@ -5616,20 +6774,12 @@ function Invoke-Quarantine {
         }
     }
 
-    Write-Section 'Quarantining'
+    Write-Section 'Removing and repairing'
 
-    foreach ($target in $targets) {
-        $result = Invoke-Finding -Finding $target
-
-        if ($result.Result -eq 'failed' -or $result.Result -eq 'skipped') {
-            Write-Host ('   [FAILED] {0}' -f (Format-ShortPath $target.Target)) -ForegroundColor Red
-            if ($result.Note) { Write-Host ('            {0}' -f $result.Note) -ForegroundColor DarkGray }
-            continue
-        }
-
-        $label = $result.Result.ToUpperInvariant()
-        Write-Host ('   [{0}] {1}' -f $label, (Format-ShortPath $target.Target)) -ForegroundColor Green
-        if ($result.Note) { Write-Host ('            {0}' -f $result.Note) -ForegroundColor DarkGray }
+    foreach ($target in @(Get-OrderedTargets -Targets $accepted)) {
+        $before = $script:Actions.Count
+        Invoke-Finding -Finding $target | Out-Null
+        for ($index = $before; $index -lt $script:Actions.Count; $index++) { Write-ActionLine $script:Actions[$index] }
     }
 
     # The implant made this folder. Once the files are out, an empty
@@ -5655,7 +6805,7 @@ function Invoke-Quarantine {
         Write-InfoLine 'Reboot, then run the tool again to double-check the machine.' 'Gray'
     } elseif ($verification.Clean) {
         if ($verification.High -gt 0) {
-            Write-InfoLine ('Re-ran {0} removal checks: nothing that can be removed is left, but {1} high finding(s) still need manual review.' -f $verification.Checks, $verification.High) 'Yellow'
+            Write-InfoLine ('Re-ran {0} removal checks: nothing else is left to remove, but {1} high finding(s) are still there. You kept them, or they have no safe automatic fix.' -f $verification.Checks, $verification.High) 'Yellow'
         } else {
             Write-InfoLine ('Re-ran {0} removal checks: nothing from this family remains.' -f $verification.Checks) 'Green'
         }
@@ -5672,7 +6822,7 @@ function Invoke-Quarantine {
     Write-QuarantineReadme
     Write-Report
 
-    $handled = @($script:Actions | Where-Object { $_.Result -in @('quarantined', 'removed', 'unregistered', 'cleared') }).Count
+    $handled = @($script:Actions | Where-Object { $script:DoneResults -contains $_.Result }).Count
     if ($handled -eq 0) {
         Write-Host ''
         Write-InfoLine 'Nothing could be handled. Reboot and run the tool again.' 'Yellow'
@@ -5681,7 +6831,8 @@ function Invoke-Quarantine {
 
     $clearedClipboard = @($script:Actions | Where-Object { $_.Kind -eq 'Clipboard' }).Count -gt 0
 
-    Write-NextSteps -Removed $handled
+    # Passwords are only at risk after an infection, not after a stray trace.
+    if ($infection.Count -gt 0) { Write-NextSteps -Removed $handled }
 
     Write-Host ''
     Write-Host ('  Quarantine folder: {0}' -f $script:QuarantineDir) -ForegroundColor White
@@ -5707,9 +6858,9 @@ function Invoke-Quarantine {
         Write-Host ''
         Write-InfoLine ('Kept for inspection: ' + $script:QuarantineDir) 'Yellow'
         if ($clearedClipboard) {
-            Write-InfoLine 'Next time you run the tool, it will offer to restore the file backups. Clipboard copies are never put back.' 'DarkGray'
+            Write-InfoLine 'Next time you run the tool, it will offer to restore the backups. Clipboard copies are never put back.' 'DarkGray'
         } else {
-            Write-InfoLine 'Next time you run the tool, it will offer to put the files back.' 'DarkGray'
+            Write-InfoLine 'Next time you run the tool, it will offer to put everything back.' 'DarkGray'
         }
     }
 }
@@ -5826,12 +6977,12 @@ function Write-Summary {
 
     if ($high -gt 0) {
         if ($activeHigh -gt 0) {
-            Write-Host '   The high findings are the infection. Quarantine them, then reboot.' -ForegroundColor Red
+            Write-Host '   The high findings are the infection. Say yes below to remove and repair them, then reboot.' -ForegroundColor Red
             if ($high -gt $activeHigh) {
-                Write-Host ('   {0} more high finding(s) are report-only and need manual review.' -f ($high - $activeHigh)) -ForegroundColor Yellow
+                Write-Host ('   {0} high finding(s) have no safe automatic fix. Read the note under each one.' -f ($high - $activeHigh)) -ForegroundColor Yellow
             }
         } else {
-            Write-Host '   The high findings are report-only and need manual review. Nothing here can be removed automatically.' -ForegroundColor Yellow
+            Write-Host '   The high findings have no safe automatic fix. Read the note under each one.' -ForegroundColor Yellow
         }
         if ($clipboard -gt 0) {
             Write-Host '   A ClickFix-style command is on the clipboard. Do not paste it. Agree to clear it below.' -ForegroundColor Yellow
@@ -5841,7 +6992,7 @@ function Write-Summary {
             Write-Host '   A ClickFix-style command is on the clipboard. Do not paste it. Agree to clear it below.' -ForegroundColor Yellow
         }
         if ($otherMedium -gt 0) {
-            Write-Host '   Nothing conclusive. The medium findings are worth a look.' -ForegroundColor Yellow
+            Write-Host '   Nothing conclusive. The medium findings could be yours, so I ask about each one.' -ForegroundColor Yellow
         } elseif ($low -gt 0) {
             Write-Host '   No active infection. The low findings are traces of execution.' -ForegroundColor Green
         } elseif ($clipboard -eq 0) {
@@ -5875,7 +7026,7 @@ function New-ReportHtml {
 
     $high    = @($findings | Where-Object { $_.severity -eq 'High' }).Count
     $total   = $findings.Count
-    $handled = @($actions | Where-Object { $_.result -in @('quarantined', 'removed', 'unregistered', 'cleared') }).Count
+    $handled = @($actions | Where-Object { $script:DoneResults -contains $_.result }).Count
     $failed  = @($actions | Where-Object { $_.result -in @('failed', 'skipped') }).Count
 
     $version   = [string]$Report.version
@@ -5908,7 +7059,7 @@ function New-ReportHtml {
     } elseif ($failed -gt 0) {
         $verdict = '{0} finding(s) were recorded, including {1} high-severity. {2} item(s) were handled and {3} did not complete. Reboot, then run the tool again for anything that failed.' -f $total, $high, $handled, $failed
     } elseif ($handled -gt 0) {
-        $verdict = '{0} finding(s) were recorded, including {1} high-severity. {2} item(s) were handled: files quarantined or removed, or a clipboard lure cleared. Nothing is permanently deleted until you answer the delete question.' -f $total, $high, $handled
+        $verdict = '{0} finding(s) were recorded, including {1} high-severity. {2} item(s) were handled: files quarantined, entries removed, changed files repaired, or a clipboard lure cleared. Nothing is permanently deleted until you answer the delete question.' -f $total, $high, $handled
     } else {
         $verdict = '{0} finding(s) were recorded, including {1} high-severity. No automatic action was completed.' -f $total, $high
     }
@@ -6086,7 +7237,7 @@ footer { margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--line);
             [void]$html.AppendLine('      <p><span class="pill bad">Not verified</span> ' + (ConvertTo-HtmlText $verifyMessage) + '</p>')
         } elseif ($vClean) {
             if ($vHigh -gt 0) {
-                $verifyMessage = 'Re-checked {0} removal checks after quarantine. Nothing that can be removed is left, but {1} high-severity finding(s) still need manual review.' -f $vChecks, $vHigh
+                $verifyMessage = 'Re-checked {0} removal checks after quarantine. Nothing else is left to remove, but {1} high-severity finding(s) are still there: you kept them, or they have no safe automatic fix.' -f $vChecks, $vHigh
                 [void]$html.AppendLine('      <p><span class="pill ok">Cleanup complete</span> ' + (ConvertTo-HtmlText $verifyMessage) + '</p>')
             } else {
                 $verifyMessage = 'Re-checked {0} removal checks after quarantine. No high-severity finding remains.' -f $vChecks
@@ -6123,7 +7274,7 @@ footer { margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--line);
         [void]$html.AppendLine('')
     }
 
-    [void]$html.AppendLine('  <h2>What was moved or removed</h2>')
+    [void]$html.AppendLine('  <h2>What was removed or repaired</h2>')
 
     if ($actions.Count -eq 0) {
         [void]$html.AppendLine('  <div class="panel"><p class="empty">No automatic actions were recorded.</p></div>')
@@ -6135,7 +7286,7 @@ footer { margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--line);
         foreach ($action in $actions) {
             $actionResult = [string]$action.result
             $actionClass = 'review'
-            if ($actionResult -in @('quarantined', 'removed', 'unregistered', 'cleared')) { $actionClass = 'ok' }
+            if ($script:DoneResults -contains $actionResult) { $actionClass = 'ok' }
             if ($actionResult -in @('failed', 'skipped')) { $actionClass = 'bad' }
 
             $kindText = ConvertTo-HtmlText ([string]$action.kind)
@@ -6180,7 +7331,7 @@ footer { margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--line);
             if ($severity -eq 'Medium') { $sevClass = 'medium' }
             if ($severity -eq 'Low')    { $sevClass = 'low' }
 
-            $statusText  = 'Reported for review, left in place.'
+            $statusText  = 'Information, left in place.'
             $statusClass = 'review'
             if ($category -eq 'Trace') {
                 $statusText = 'Execution evidence, left in place.'
@@ -6188,8 +7339,9 @@ footer { margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--line);
             if ([bool]$finding.removable) {
                 $statusText  = 'No action recorded.'
                 $statusClass = 'bad'
+                if ($finding['declined']) { $statusText = 'Left in place, as you asked.'; $statusClass = 'review' }
                 foreach ($action in $actions) {
-                    if ([string]$action.rule -eq $rule -and [string]$action.original -eq $target) {
+                    if ([string]$action.rule -eq $rule -and @([string]$action.original, [string]$action['finding']) -contains $target) {
                         $actionResult = [string]$action.result
                         $actionNote   = [string]$action.note
                         switch ($actionResult) {
@@ -6197,10 +7349,16 @@ footer { margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--line);
                             'removed'      { $statusText = 'Removed, with a backup kept in this folder.'; $statusClass = 'ok' }
                             'unregistered' { $statusText = 'Unregistered, with an XML backup kept in this folder.'; $statusClass = 'ok' }
                             'cleared'      { $statusText = 'Clipboard cleared, with a copy of the lure kept in this folder.'; $statusClass = 'ok' }
+                            'repaired'     { $statusText = 'Repaired, with the original kept in this folder.'; $statusClass = 'ok' }
+                            'stopped'      { $statusText = 'Process stopped.'; $statusClass = 'ok' }
+                            'disabled'     { $statusText = 'Service stopped and disabled.'; $statusClass = 'ok' }
+                            'enabled'      { $statusText = 'Turned back on.'; $statusClass = 'ok' }
+                            'covered'      { $statusText = 'Already resolved together with another item.'; $statusClass = 'ok' }
                             'failed'       { $statusText = 'Could not be handled.'; $statusClass = 'bad' }
                             'skipped'      { $statusText = 'Not automated.'; $statusClass = 'bad' }
                             default        { $statusText = 'Result: ' + $actionResult; $statusClass = 'review' }
                         }
+                        if ($actionResult -eq 'cleared' -and [string]$action.kind -eq 'Dns') { $statusText = 'DNS cache cleared.' }
                         if ($actionNote -and ($actionResult -eq 'failed' -or $actionResult -eq 'skipped')) {
                             $statusText = $statusText + ' ' + $actionNote
                         }
@@ -6243,7 +7401,7 @@ footer { margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--line);
     [void]$html.AppendLine('  <div class="about">')
     [void]$html.AppendLine('    <p>Generated locally by MrBeast Discord Scam Remover ' + (ConvertTo-HtmlText $version) + ' by Pace1337. Nothing was uploaded. This page makes no network requests and runs no scripts.</p>')
     [void]$html.AppendLine('    <p>It sits next to <code>manifest.csv</code>, <code>README.txt</code> and <code>report.json</code>. <code>report.json</code> carries the same data for scripts.</p>')
-    [void]$html.AppendLine('    <p>To undo the cleanup, run the tool again and answer yes to "Put those files back before scanning?". Files ending in <code>.quarantine</code> cannot run from that folder.</p>')
+    [void]$html.AppendLine('    <p>To undo the cleanup, run the tool again and answer yes to "Put everything back before scanning?". Files ending in <code>.quarantine</code> cannot run from that folder.</p>')
     [void]$html.AppendLine('  </div>')
     [void]$html.AppendLine('')
     [void]$html.AppendLine('  <footer>MrBeast Discord Scam Remover ' + (ConvertTo-HtmlText $version) + ' &middot; MIT license &middot; Pace1337</footer>')
@@ -6276,6 +7434,8 @@ function Write-Report {
         $row['sha256']    = [string]$finding.Sha256
         $row['removable'] = [bool]$finding.Removable
         $row['action']    = [string]$finding.Action
+        $row['tier']      = Get-FindingTier $finding
+        $row['declined']  = $script:Declined.ContainsKey((Get-FindingKey $finding.Rule $finding.Target))
         $findingRows.Add($row)
     }
 
@@ -6291,6 +7451,7 @@ function Write-Report {
         $row['sha256']   = [string]$action.Sha256
         $row['result']   = [string]$action.Result
         $row['note']     = [string]$action.Note
+        $row['finding']  = [string]$action.Finding
         $actionRows.Add($row)
     }
 
@@ -6376,7 +7537,7 @@ function Invoke-Main {
             Write-Section 'Quarantine from an earlier run'
             Write-Host ('  {0}' -f $manifest.Directory.FullName) -ForegroundColor Gray
             Write-Host ('  Created {0}.' -f $manifest.LastWriteTime.ToString('yyyy-MM-dd HH:mm')) -ForegroundColor Gray
-            $restore = Get-Answer 'Put those files back before scanning?' 'N'
+            $restore = Get-Answer 'Put everything back before scanning?' 'N'
             if ($restore -eq 'Y') {
                 Invoke-Restore -ManifestPath $manifest.FullName
                 Write-Host ''
@@ -6387,7 +7548,7 @@ function Invoke-Main {
     }
 
     Write-Host ''
-    Write-Host '  Scanning. Nothing changes until you answer the question at the end.' -ForegroundColor Gray
+    Write-Host '  Scanning. Nothing changes until you answer the questions at the end.' -ForegroundColor Gray
     Write-Host ''
 
     $script:Verification = $null
@@ -6438,8 +7599,7 @@ function Invoke-Main {
         } elseif (@($script:Findings | Where-Object { $_.Severity -in @('High', 'Medium') }).Count -eq 0) {
             Write-Host '   The notes above are context, not an infection. Nothing to do.' -ForegroundColor Green
         } else {
-            Write-Host '   Nothing here can be removed automatically.' -ForegroundColor Green
-            Write-Host '   If a finding above looks wrong, check the path before deleting anything.' -ForegroundColor DarkGray
+            Write-Host '   Nothing here has a safe automatic fix. Read the note under each finding.' -ForegroundColor Yellow
         }
     }
 

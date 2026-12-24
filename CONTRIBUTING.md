@@ -35,9 +35,10 @@ Invoke-Pester -Path .\tests -Output Detailed
 ## Style
 
 - Functions use `Verb-Noun` names and a short comment only where the behaviour is not obvious.
-- Every removal must have a backup. If a new action cannot be backed up, it is reported, not removed.
+- Every removal must have a backup. If a new action cannot be backed up, it is reported, not removed. Stopping a process, clearing the DNS cache and turning Defender back on are the only exceptions, because there is nothing to save.
+- Every new rule needs an entry in `$script:RemedyRules`, or a reason to be evidence only. Use `Fix` only for a confirmed match, and `Review` for anything that could belong to the user. A test fails if a rule has neither.
 - New checks must not assume administrator rights. If elevation is required, report that and continue.
-- No network access in the tool. The only network-adjacent action is the local firewall block for the known C2 addresses, and it happens only after the user says yes to quarantine.
+- No network access in the tool. The only network-adjacent action is the local firewall block for the known C2 addresses, and it happens only after the user says yes to the cleanup.
 
 ## Reporting a sample
 

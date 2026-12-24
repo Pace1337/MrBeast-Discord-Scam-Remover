@@ -129,7 +129,7 @@
   },
   "related_2026_clickfix_ai_agent": {
     "name": "ClickFix campaign abusing AI coding agents (fake PDF Viewer extension and OpenCode task runner)",
-    "description": "Report-only indicators from the December 2026 ClickFix campaign that drops a fake PDF Viewer browser extension and a staging folder with an AI task runner, refreshed by an hourly scheduled task and configured through OPENCODE_CONFIG. Detection is report-only; wln.ink is not added to the hosts block or firewall rules.",
+    "description": "Indicators from the December 2026 ClickFix campaign that drops a fake PDF Viewer browser extension and a staging folder with an AI task runner, refreshed by an hourly scheduled task and configured through OPENCODE_CONFIG. The remover takes these out after one confirmation; wln.ink is not added to the hosts block or firewall rules.",
     "source": "Microsoft Security Blog, 2026-12-08: ClickFix campaign targets crypto users with AI coding agent",
     "domain": "wln.ink",
     "websocket": "ws://wln.ink:8791/ws/core",
@@ -140,11 +140,11 @@
     "runner_files": ["run-ai.ps1", "prompt.md", "prompt-default.json"],
     "scheduled_task": "PDFViewerMaintenance",
     "environment_variable": "OPENCODE_CONFIG",
-    "detection": "report-only; nothing is quarantined, removed, stopped or edited"
+    "detection": "removed after one confirmation, with a backup; items that could belong to the user are asked about one by one"
   },
   "related_2026_terminalfix": {
     "name": "TerminalFix ClickFix variant (Windows Terminal paste, backup-vendor staging and Python client)",
-    "description": "Report-only indicators from the December 2026 TerminalFix intrusion, in which a fake Cloudflare page tells the victim to paste a PowerShell script into Windows Terminal. Detection is report-only; these domains and names are not added to the 27-domain hosts block or the firewall rules.",
+    "description": "Indicators from the December 2026 TerminalFix intrusion, in which a fake Cloudflare page tells the victim to paste a PowerShell script into Windows Terminal. The remover takes these out after one confirmation; these domains and names are not added to the 27-domain hosts block or the firewall rules.",
     "source": "Huntress, 2026-12-15: Verified, Part 1: A TerminalFix Lure to Hands-on-Keyboard Intrusion",
     "domains": ["cloudredirect.online", "forest-pet.com", "qurl.sh"],
     "markers": ["I am not a robot - Cloudflare ID:", "Starting Cloudflare verification", "get_verify?i=", "debug_info?i=", "&runned="],
@@ -161,14 +161,14 @@
     "scheduled_task": "ArcserveUDP",
     "python_command_example": "pythonw.exe client.py --server forest-pet.com --port 443 --uuid <uuid> --debug",
     "hashes": [
-      { "file": "bin.exe", "sha256": "2e9bc1f375a9ef303c034cb02b3c0365c8099c363c5369c1e5604afa3f74735e", "role": "signed commercial binary copied to staging folders; report-only" }
+      { "file": "bin.exe", "sha256": "2e9bc1f375a9ef303c034cb02b3c0365c8099c363c5369c1e5604afa3f74735e", "role": "signed commercial binary copied to staging folders" }
     ],
     "paste_traces": ["PSReadLine ConsoleHost_history.txt (multi-line windows)", "PowerShell Operational log event ID 4104 (single-part interactive blocks)"],
-    "detection": "report-only; nothing is quarantined, removed, stopped or edited"
+    "detection": "removed after one confirmation, with a backup; items that could belong to the user are asked about one by one"
   },
   "related_2026_clickfix_dll_sideload": {
     "name": "2026 ClickFix DLL-sideload staging chains (signed host executables beside rogue DLLs)",
-    "description": "Report-only indicators from 2026 ClickFix DLL-sideloading chains that plant a signed Windows or renamed third-party executable in a user-writable staging folder beside a rogue DLL, for example CertEnrollCtrl.exe with a fake CertEnroll.dll, LockScreenContentServer.exe with dui70.dll, or OptMatrix.exe (renamed topoedit.exe) with tedutil.dll. Detection is report-only; these staging names and hashes are not added to the hosts block or firewall rules, which stay at 27 domains and five addresses.",
+    "description": "Indicators from 2026 ClickFix DLL-sideloading chains that plant a signed Windows or renamed third-party executable in a user-writable staging folder beside a rogue DLL, for example CertEnrollCtrl.exe with a fake CertEnroll.dll, LockScreenContentServer.exe with dui70.dll, or OptMatrix.exe (renamed topoedit.exe) with tedutil.dll. The remover takes these out after one confirmation; these staging names and hashes are not added to the hosts block or firewall rules, which stay at 27 domains and five addresses.",
     "sources": [
       "Huntress, 2026-11-10: ClickFix chain using CertEnrollCtrl.exe with CertEnroll.dll and LockScreenContentServer.exe with dui70.dll in ProgramData staging folders",
       "Elastic Security Labs, 2026-08-28 (eSentire campaign): signed Microsoft vb7to8.exe beside a malicious mscoree.dll in a Temp staging folder",
@@ -196,8 +196,8 @@
       "examples_of_renamed_hosts": ["OptMatrix.exe (topoedit.exe)", "SignExplorer32.exe (HearthstoneDeckTracker.exe)"]
     },
     "hashes": [
-      { "file": "dui70.dll", "sha256": "ed37c12fc4beea98722f6f308cec45e6440c3089e1a002c837bed147fbeb0c52", "role": "malicious sideloaded DLL beside LockScreenContentServer.exe; report-only" },
-      { "file": "tedutil.dll", "sha256": "041111392197f7d3b868b2cc03da05ef2900d419e5684aa49b7e24a173d77956", "role": "unsigned rogue DLL beside renamed topoedit.exe (OptMatrix.exe); report-only" }
+      { "file": "dui70.dll", "sha256": "ed37c12fc4beea98722f6f308cec45e6440c3089e1a002c837bed147fbeb0c52", "role": "malicious sideloaded DLL beside LockScreenContentServer.exe" },
+      { "file": "tedutil.dll", "sha256": "041111392197f7d3b868b2cc03da05ef2900d419e5684aa49b7e24a173d77956", "role": "unsigned rogue DLL beside renamed topoedit.exe (OptMatrix.exe)" }
     ],
     "persistence": {
       "run_value_names": ["CertEnrollCtrl_Y0db6oZq9", "LockScreenContentServer_qQrRrJiHX", "electron.app.Outline"],
@@ -205,13 +205,13 @@
       "script": "C:\\ProgramData\\ShService\\r.ps1",
       "run_key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"
     },
-    "rules": ["SIDELOAD-STAGING (High, report-only)", "SIDELOAD-REVIEW (Medium, report-only)", "SIDELOAD-RUN (High, report-only)", "SIDELOAD-TASK (High, report-only)"],
+    "rules": ["SIDELOAD-STAGING (High)", "SIDELOAD-REVIEW (Medium)", "SIDELOAD-RUN (High)", "SIDELOAD-TASK (High)"],
     "limits": "Electron/Chromium-style app bundles, folders with more than eight DLLs, Update.exe and common bundled runtime DLLs are skipped by the signed-EXE plus unsigned-DLL pair heuristic. A new host or DLL name in an ordinary-named folder or a validly signed rogue DLL can be missed.",
-    "detection": "report-only; nothing is quarantined, removed, stopped or edited, and the staging names and hashes are not added to the hosts block or firewall"
+    "detection": "removed after one confirmation, with a backup; items that could belong to the user are asked about one by one; the staging names and hashes are not added to the hosts block or firewall"
   },
   "related_2026_kongtuke": {
     "name": "2026 KongTuke campaigns: SUOMIRAT backdoor and worm, CrashFix with ModeloRAT",
-    "description": "Report-only indicators from two campaigns delivered through the KongTuke traffic distribution system. File names that are also real Delphi packages only count inside the listed folders.",
+    "description": "Indicators from two campaigns delivered through the KongTuke traffic distribution system. File names that are also real Delphi packages only count inside the listed folders.",
     "sources": [
       "Elastic Security Labs, 2026-12-18: SUOMIRAT Rust backdoor delivered by ClickFix and KongTuke",
       "Huntress, January 2026: CrashFix, NexShield extension and ModeloRAT",
@@ -263,43 +263,43 @@
     "hashes": [
       {
         "sha256": "2e6d1fbb7b63f4f284931d61a4fe8d7ca796812d14350289e5cab82e9862b48f",
-        "role": "SUOMIRAT module; report-only"
+        "role": "SUOMIRAT module"
       },
       {
         "sha256": "8232e7c54717dd64532a0942a2e16d59c9713ba73ad4028922b039527515d0b1",
-        "role": "SUOMIRAT module; report-only"
+        "role": "SUOMIRAT module"
       },
       {
         "sha256": "182464195b349309998c3eb07ae16e5fcaa12867f16089c6d946880c9a3ea87c",
-        "role": "SUOMIRAT module; report-only"
+        "role": "SUOMIRAT module"
       },
       {
         "sha256": "ed3c5de5a9a9a3082b3e66d3138e866d26435b3a9eb518ebc05d4242ea77cfa0",
-        "role": "SUOMIRAT module; report-only"
+        "role": "SUOMIRAT module"
       },
       {
         "sha256": "cc35a8c69dec2140c8df50c95ba3b0faa2b83e794846c067265f619966086372",
-        "role": "SUOMIRAT batch file; report-only"
+        "role": "SUOMIRAT batch file"
       },
       {
         "sha256": "84b732858159de26ba44b079870cdea0e90583c0165e85a840108ec8039ed775",
-        "role": "SUOMIRAT batch file; report-only"
+        "role": "SUOMIRAT batch file"
       },
       {
         "sha256": "101415ccdb892b1d2b567fc719afc063f7844ca517a919a2452989b74f138b1e",
-        "role": "SUOMIRAT batch file; report-only"
+        "role": "SUOMIRAT batch file"
       },
       {
         "sha256": "0a24f3799389010ffe3dccbca13fa9d4a91c429d1e7db5f25a9293263d546dc5",
-        "role": "SUOMIRAT batch file; report-only"
+        "role": "SUOMIRAT batch file"
       },
       {
         "sha256": "aa0507d4629f1d74a13bc9b78d486322b9ede87c48d925bff6c4044589e8d43a",
-        "role": "SUOMIRAT batch file; report-only"
+        "role": "SUOMIRAT batch file"
       },
       {
         "sha256": "0fa6f0913269fa1390ec1ee288d023b336c2d87ba0b1c06cc5806ae39931ed81",
-        "role": "SUOMIRAT batch file; report-only"
+        "role": "SUOMIRAT batch file"
       }
     ],
     "rules": [
@@ -316,7 +316,7 @@
       "KONGTUKE-PROCESS",
       "KONGTUKE-DNS"
     ],
-    "detection": "report-only; nothing is quarantined, removed, stopped or edited, and the domains are not added to the hosts block or firewall"
+    "detection": "removed after one confirmation, with a backup; items that could belong to the user are asked about one by one; the domains are not added to the hosts block or firewall"
   },
   "references": [
     "docs/MRBEAST-DISCORD-SCAM-ANALYSIS.md",

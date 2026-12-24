@@ -53,6 +53,7 @@ li { margin: 0 0 8px; }
 .card p { color: var(--muted); font-size: 14.5px; margin: 0; }
 .num { color: var(--accent); font-weight: 800; font-size: 13px; letter-spacing: .08em; }
 code, pre { font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace; }
+p code, li code { overflow-wrap: anywhere; }
 pre {
   background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px;
   padding: 16px; overflow-x: auto; font-size: 13.5px; line-height: 1.6; color: #cdd9e5;

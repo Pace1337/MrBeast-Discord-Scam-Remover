@@ -2,6 +2,26 @@
 
 All notable changes to this project are documented here. Maintained by [Pace1337](https://github.com/Pace1337).
 
+## 3.0.0 - 2026-12-24
+
+The tool now resolves what it detects. Earlier versions found the 2026 campaigns but only listed them. This version removes or repairs them after you say yes, with a backup of everything first.
+
+- **One question for confirmed infections.** Files and folders move to quarantine. Malware processes are stopped. Run values, scheduled tasks, WMI consumers, logon hooks, Group Policy script entries and forced extensions are removed. Changed `Winlogon` values go back to the Windows default.
+- **Repairs that keep your files.** A modified Discord loader gets its original line back. The SUOMIRAT worm block is cut out of your scripts. A malicious Visual Studio `PreBuildEvent` is emptied. Bad launch flags are taken off browser shortcuts. C2 lines are removed from the hosts file.
+- **One question per item when it could be yours.** Unsigned programs, unknown tasks, services in a user folder, unpacked extensions, store policies, debugger entries, your own logon script, infected SDK files and Windows Defender turned off. The default is no. Services are stopped and disabled, never deleted.
+- **Leftover traces.** Lures in Run dialog and PowerShell history, and C2 domains in the DNS cache, can be cleaned after one yes.
+- **Still left alone:** Prefetch, BAM, the PowerShell event log, writes to browser and Discord credential stores, and known Discord mods. They are evidence or your own choice.
+- **Restore covers the new actions.** Folders, single registry values and repaired files can be put back. A repaired file is not overwritten if you edited it after the repair. A stopped process, the DNS cache and Defender have nothing to put back, and a WMI consumer still has to be re-created by hand.
+- **Safety limits.** System and profile folders can never be moved as a whole, core Windows processes are never stopped, and browsers, Discord and editors are closed only if you agree. An editor is never forced to close.
+- The report shows what you declined, and the tool lists it again on the next run.
+- The verification pass now re-runs 27 removal checks. The hosts block and firewall rules stay at 27 domains and five addresses.
+- Fixed: exporting a registry key could fail because of the path format. If a backup fails now, nothing is removed.
+- Fixed: when both `Winlogon\Shell` and `Userinit` were changed, only one was reported.
+- Fixed: a weak finding could hide a confirmed one on the same item.
+- Fixed: the tool's own hosts block made the C2 domains show up as DNS lookups on the next run.
+- Fixed: installed Chromium extensions with a relative path in the browser profile were not found.
+- 43 new Pester tests cover the repairs, the backups, the restore and the limits, 230 in total. One of them fails if a rule has neither a remedy nor a reason to be evidence only.
+
 ## 2.11.0 - 2026-12-24
 
 - KongTuke worm and CrashFix guard (report-only): checks for the SUOMIRAT backdoor (Elastic Security Labs, 2026-12-18) and the CrashFix campaign (Huntress, January 2026; Microsoft, 2026-02-05). It covers SUOMIRAT files in the Windows Themes folder and in Public, scripts changed by its worm, the hidden `Explorer\b0` browser profile, the NexShield extension, ModeloRAT in a `WPy64-*` folder, `finger.exe` renamed to `ct.exe`, and matching Run values, tasks and processes. Rules: `KONGTUKE-*`.

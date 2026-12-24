@@ -5,7 +5,7 @@
 #
 # CI passes the version from the tag. Locally, the default is fine.
 param(
-    [string]$Version = '2.11.0'
+    [string]$Version = '3.0.0'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -28,74 +28,54 @@ Copy-Item -LiteralPath (Join-Path $root 'src\MrBeast-Discord-Scam-Remover.ps1') 
 Copy-Item -LiteralPath (Join-Path $root 'docs\MRBEAST-DISCORD-SCAM-REMOVAL.md') -Destination (Join-Path $stage 'MRBEAST-DISCORD-SCAM-REMOVAL.md')
 
 $readme = @'
-MrBeast Discord Scam Remover 2.11.0
+MrBeast Discord Scam Remover 3.0.0
 by Pace1337
 
 Double-click MrBeast-Discord-Scam-Remover.cmd.
 
-Windows will ask for administrator rights. The tool scans the machine, shows
-what it found, and moves the bad files into:
+Windows will ask for administrator rights. The tool scans the machine and shows
+what it found. Nothing changes until you answer its questions:
+
+1. Confirmed infection. One yes stops the malware, moves its files to
+   quarantine, removes its scheduled tasks, Run values, logon hooks and
+   extensions, and repairs what it changed: the Discord loader, your scripts,
+   project files, browser shortcuts, the hosts file and Windows settings.
+2. Items that could be yours, such as an unsigned program or a service in a
+   user folder. The tool asks about each one. The default is no.
+3. Leftover traces: the pasted command in your history and bad domains in the
+   DNS cache.
+
+A question only appears when there is something to ask. Everything is backed up
+first in:
 
     %USERPROFILE%\MrBeastScam_Quarantine
 
-It opens that folder so you can read report.html in a browser, or the list in
-README.txt and manifest.csv. After moving files it re-runs its removal checks
-and writes the result into report.html. Then it asks whether to delete the
-folder for good. The default is no. If you keep it, running the tool again will
-offer to put the files back. Restore checks each file against the manifest hash.
-A cleared clipboard copy stays in the folder and is never put back.
+Then the tool re-runs its removal checks and opens that folder, so you can read
+report.html in a browser, or the list in README.txt and manifest.csv. The last
+question is whether to delete the folder for good. The default is no. If you
+keep it, running the tool again will offer to put everything back. Restore
+checks each backup against the manifest hash. A cleared clipboard copy stays in
+the folder and is never put back. A stopped process, the DNS cache and Windows
+Defender have nothing to put back.
 
-It also reads the Discord client files, checks for ClickFix lures on the
-clipboard and in PowerShell history, checks the PowerShell script-block log
-for interactive ClickFix-style commands, checks fake AI coding editor
-extensions, fake Java runtime DLLs in temp staging folders, browser extension
-policies, installed browser extensions, running browsers and shortcuts for
-hijacks, and the 2026 ClickFix AI agent campaign: fake PDF Viewer staging
-folders, the kklpcoclpjjfiboodbmcpogicnanoopp browser extension, the
-PDFViewerMaintenance task, run-ai.ps1 processes, OPENCODE_CONFIG overrides
-and OpenCode config files that reference wln.ink. A clipboard lure is saved
-in the quarantine folder and then cleared.
+What it covers: the MrBeast loader and AdobeARM implant, a modified Discord
+client, ClickFix lures on the clipboard and in your history, fake AI coding
+editor extensions, fake Java runtime DLLs, hijacked browser extensions,
+policies and shortcuts, and the 2026 campaigns that use the same trick: the
+fake PDF Viewer AI agent, TerminalFix, ClickFix DLL sideloading, the KongTuke
+worm (SUOMIRAT) and CrashFix (NexShield, ModeloRAT). It also reads hidden logon
+hooks such as logon scripts, AutoRun and local Group Policy scripts.
 
-The report-only TerminalFix guard checks the December 2026 ClickFix variant
-that targets Windows Terminal: hidden backup-vendor staging folders under
-ProgramData, a hidden three-digit profile folder with bin.exe,
-C:\Users\Public\python\client.py, matching Run values, scheduled tasks and
-processes, and live ClickFix-style command lines. PowerShell history is also
-checked for multi-line TerminalFix pastes. TerminalFix findings, script-block
-traces, browser hijack guard findings and AI agent guard findings are
-report-only: forced extension policies, unpacked or temporary add-ons,
-family-matching extensions, extension load or remote-debugging launch flags,
-the fake PDF Viewer extension, the PDFViewerMaintenance task, run-ai.ps1
-processes, OpenCode config, TerminalFix staging folders, Run values, tasks
-and processes are never removed, stopped, edited or reset. The TerminalFix
-domains are not added to the hosts block or firewall. It also checks wider
-family indicators, known scam processes, Edge profile DLLs, recent browser
-or Discord credential writes, and infected Windows SDK or project source.
-Editor extension, history, script-block, Edge profile, browser guard, AI
-agent guard, TerminalFix guard, credential-store and source findings are for
-review and are never quarantined automatically. An unsigned or known fake
-jli.dll in a temp staging folder can be quarantined with your confirmation.
+In an administrator window, the cleanup also blocks five known C2 addresses in
+Windows Firewall and 27 known C2 domains in a marked section of the hosts file.
 
-Version 2.10.0 adds a report-only ClickFix DLL sideload staging guard for
-signed executables copied next to rogue DLLs in user-writable staging folders.
-It checks known hosts in user-writable staging folders and known DLL hashes
-(for example CertEnrollCtrl.exe with a fake CertEnroll.dll,
-LockScreenContentServer.exe with dui70.dll, a renamed topoedit.exe as
-OptMatrix.exe with tedutil.dll), signed-EXE plus unsigned-DLL pairs in random
-staging folders, and matching Run values or scheduled tasks.
-Electron/Chromium app bundles, folders with more than eight DLLs, Update.exe
-and common bundled runtime DLLs are skipped by the pair heuristic. Sideload
-findings are report-only: nothing is quarantined, stopped, deleted or edited,
-and the staging names and hashes are not added to the hosts block or
-firewall.
+Prefetch, BAM and the PowerShell event log are evidence. They are reported and
+left alone.
 
-Version 2.11.0 adds two report-only checks. The first covers the KongTuke
-campaigns: SUOMIRAT backdoor files in the Windows Themes folder, scripts
-changed by its worm, the NexShield fake ad blocker and ModeloRAT. The second
-reads hidden logon hooks: logon scripts, Command Processor AutoRun, screen
-savers, local Group Policy scripts and batch files in Startup. Nothing they
-find is moved, stopped or edited. If SUOMIRAT is found, disconnect the PC from
-the network and scan every PC that shares folders with it.
+Removing the malware does not log the attacker out. Reboot, run the tool again,
+then change your passwords from another device and revoke every session. If
+SUOMIRAT was found, disconnect the PC from the network and run the tool on
+every PC that shares folders with it.
 
 There are no switches to remember.
 

@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Discord Account Sent a MrBeast Scam: What to Do | Pace1337</title>
+<meta name="description" content="Your Discord sent friends a fake MrBeast giveaway? Clean the PC, take the account back, check Ignored accounts and undo an email change. Steps in order.">
+<meta name="robots" content="index, follow">
+<meta name="author" content="Pace1337">
+<link rel="canonical" href="https://pace1337.github.io/MrBeast-Discord-Scam-Remover/discord-account-sent-mrbeast-scam.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="My Discord account sent a MrBeast scam message: what to do">
+<meta property="og:description" content="Clean the PC first, then take the account back. The steps in order, and the ones most guides skip.">
+<meta property="og:url" content="https://pace1337.github.io/MrBeast-Discord-Scam-Remover/discord-account-sent-mrbeast-scam.html">
+<meta property="og:site_name" content="MrBeast Discord Scam Remover">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="My Discord account sent a MrBeast scam message">
+<meta name="twitter:description" content="Clean the PC first, then take the account back. The steps in order.">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+
+<header>
+  <div class="wrap brand">
+    <span class="dot" aria-hidden="true"></span>
+    <span><a href="index.html" style="color:inherit">MrBeast Discord Scam Remover</a></span>
+    <span class="tag">Windows 10/11 · free · by Pace1337</span>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <p class="breadcrumb"><a href="index.html">Home</a> / Discord account recovery</p>
+  <p class="eyebrow">MrBeast giveaway spam · account recovery</p>
+  <h1>My Discord account sent a MrBeast scam message</h1>
+
+  <p class="lead">
+    Your friends got casino screenshots or a MrBeast giveaway from you, and you
+    did not write it. Someone has the token that keeps you signed in. Clean the
+    PC first, then take the account back from another device. In the other
+    order, the new password is stolen as well.
+  </p>
+
+  <div class="actions">
+    <a class="btn btn-primary" href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/releases/latest">Download the remover</a>
+    <a class="btn btn-ghost" href="remove-mrbeast-discord-scam.html">Full removal guide</a>
+  </div>
+  <p class="meta">By <a href="https://github.com/Pace1337">Pace1337</a> · Updated <time datetime="2026-12-25">December 25, 2026</time> · Works for Discord, Discord PTB and Canary</p>
+
+  <section>
+    <h2>Do this in this order</h2>
+    <ol class="steps">
+      <li><strong>Stop using the PC for passwords.</strong> Use your phone for the account steps until the PC is clean.</li>
+      <li><strong>Clean the PC.</strong> Run the remover, say yes to the confirmed items, reboot and run it again until nothing high is left.</li>
+      <li><strong>Secure your email.</strong> Change its password, sign out other sessions, and delete forwarding addresses and mail rules you did not create. They hide the warnings from Discord.</li>
+      <li><strong>Change the Discord password.</strong> Use one you have never used before.</li>
+      <li><strong>Sign the attacker out.</strong> Settings, Devices: sign out everything you do not know. Settings, Authorized Apps: remove every app you do not know.</li>
+      <li><strong>Renew 2FA.</strong> Turn it on, or make new backup codes if it was on already. Stealers that sit inside Discord read the old codes when you open them.</li>
+      <li><strong>Empty the Ignored accounts list.</strong> Settings, Content &amp; Social, Ignored accounts. The spam bot puts your friends there so that you miss their replies.</li>
+      <li><strong>Warn people somewhere else.</strong> Delete the messages you can still see. If you run servers, look for new webhooks, bots and roles.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>If the attacker changed your email address</h2>
+    <p>
+      Discord sends a message to the old address when this happens. Its undo
+      link works for 48 hours, and a real one starts with
+      <code>https://discord.com/wasntme/</code>. Look in spam and in deleted
+      items too. If the time is over, report the account at
+      <code>https://dis.gd/hackedaccount</code>. Discord does not offer help in
+      direct messages, so anyone who does is the next scam.
+    </p>
+  </section>
+
+  <section>
+    <h2>Why the password alone does not help</h2>
+    <p>
+      Discord keeps you signed in with a token. A stealer copies it from the
+      disk, and the attacker is in without your password and without a 2FA
+      code. Some stealers go one step further and change the Discord program on
+      your PC. From then on the client itself reports every login, every
+      password change, every new backup code and every card you enter.
+    </p>
+    <div class="table-scroll">
+    <table class="table">
+      <thead>
+        <tr><th>What is changed</th><th>Seen in</th><th>What the remover does</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>discord_desktop_core\index.js</code></td><td>NyxStealer, SILENT</td><td>Puts the original line back</td></tr>
+        <tr><td><code>resources\app</code> beside <code>app.asar</code></td><td>Cipher</td><td>Moves the folder to quarantine</td></tr>
+        <tr><td>Another module, such as <code>discord_voice</code></td><td>Older token grabbers</td><td>Moves the file to quarantine, then you reinstall Discord</td></tr>
+        <tr><td><code>app.asar</code> or <code>core.asar</code></td><td>Possible with the same method</td><td>Compares the files inside with their own checksums, then asks or removes</td></tr>
+        <tr><td>A copy in the Startup folder</td><td>VVS Stealer</td><td>Moves it to quarantine, so the change does not come back after a reinstall</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>How the attacker got in</h2>
+    <ul>
+      <li><strong>A pasted command.</strong> A page asks you to prove that you are human and gives you a command for the Run dialog.</li>
+      <li><strong>A program that was not what it said.</strong> A game mod, a cheat, a cracked program or a "test my game" file from a friend whose account was already taken.</li>
+      <li><strong>A fake extension.</strong> The Geaix extension for code editors is a documented case that ended with MrBeast spam.</li>
+      <li><strong>No malware at all.</strong> A fake login page, or a QR code you scanned and approved. In that case the scan is clean, and the account steps are what you need.</li>
+    </ul>
+    <p>
+      The theft and the spam can be days apart. In the documented Geaix case the
+      extension was installed on October 11 and the messages went out on
+      October 19. Think back at least two weeks when you look for the cause.
+    </p>
+  </section>
+
+  <section>
+    <h2>Other accounts on the same PC</h2>
+    <p>
+      The same stealers read saved browser passwords and cookies, crypto
+      wallets, and the sessions of Steam, Roblox, Minecraft and Telegram. Since
+      version 3.3.0 the remover writes a checklist that names the ones it finds
+      on your PC. It only looks whether the programs are there. It opens none of
+      their files, and nothing leaves the PC.
+    </p>
+    <p>
+      If a wallet was on the PC, move the funds to a new wallet with a new
+      recovery phrase, made on a clean device. A new password on the old wallet
+      does not protect it.
+    </p>
+  </section>
+
+  <section>
+    <h2>Questions people ask after the spam</h2>
+    <details open>
+      <summary>Why did my Discord account send a MrBeast giveaway?</summary>
+      <p>Someone else is signed in to it. In most cases an infostealer copied the token that keeps you logged in, so the attacker needed neither your password nor your 2FA code. It can also happen through a fake Discord login page or a QR code you approved.</p>
+    </details>
+    <details>
+      <summary>I changed my password. Am I safe now?</summary>
+      <p>Only if the PC is clean and the other sessions are closed. A stealer that is still running takes the new password too. Remove the malware first, change the password from another device, then sign out every device and remove unknown authorized apps.</p>
+    </details>
+    <details>
+      <summary>Does reinstalling Discord remove the malware?</summary>
+      <p>No. It replaces the files the malware changed inside Discord, but a program in the Startup folder can change them again at the next logon. VVS Stealer works that way. The browser passwords and cookies that were taken are not affected by a reinstall either.</p>
+    </details>
+    <details>
+      <summary>Why did none of my friends warn me?</summary>
+      <p>The spam bot can put them on your Ignored accounts list, so their replies stay hidden. One victim found 36 friends there. Open Settings, Content &amp; Social, Ignored accounts and remove them.</p>
+    </details>
+    <details>
+      <summary>The attacker changed my email address. Can I undo it?</summary>
+      <p>Look in the old mailbox for the message from Discord about the change, also in spam. Its undo link works for 48 hours and a real one starts with https://discord.com/wasntme/. After that, write to Discord support.</p>
+    </details>
+    <details>
+      <summary>The scan found nothing. Is my account safe?</summary>
+      <p>Not necessarily. The theft may have happened days earlier, on another PC, or without malware through a QR code or a fake login page. Follow the account steps anyway. The remover can write a checklist for your PC even when the scan is clean.</p>
+    </details>
+  </section>
+
+  <section>
+    <h2>Sources</h2>
+    <ul>
+      <li><a href="https://blog.techtransthai.org/posts/geaix-infostealer/">From a fake AI coding extension to the MrBeast scam</a>: a victim's own analysis, with the Ignored accounts trick</li>
+      <li><a href="https://unit42.paloaltonetworks.com/vvs-stealer/">Unit 42 on VVS Stealer</a>: Discord injection and the Startup copy</li>
+      <li><a href="https://research.jfrog.com/post/solara-cipher-npm/">JFrog on the Cipher stealer</a>: the <code>resources\app</code> change</li>
+      <li><a href="https://blog.gridinsoft.com/mrbeast-discord-crypto-spam/">Gridinsoft on the MrBeast Discord spam</a>: causes, including QR logins</li>
+      <li><a href="https://trojan-killer.net/mrbeast-virus-removal-discord-instagram-spam/">Trojan Killer on the MrBeast spam</a>: undoing an email change</li>
+    </ul>
+    <p class="note">
+      Not affiliated with MrBeast, YouTube, Discord or Microsoft. The stealers in
+      the table change Discord in the way described. That does not mean each of
+      them has been seen sending MrBeast spam.
+    </p>
+  </section>
+
+  <section>
+    <h2>Keep reading</h2>
+    <p>
+      <a href="remove-mrbeast-discord-scam.html">How to remove the MrBeast Discord scam malware</a> ·
+      <a href="adobearm-s836-removal.html">AdobeARM.exe, S836.ps1 and curandle.txt explained</a> ·
+      <a href="mrbeast-discord-scam-variants.html">Variants and detection limits</a> ·
+      <a href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/releases/latest">Download the latest release</a>
+    </p>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p><a href="index.html">Home</a> · <a href="remove-mrbeast-discord-scam.html">Removal guide</a> · <a href="discord-account-sent-mrbeast-scam.html">Account recovery</a> · <a href="adobearm-s836-removal.html">AdobeARM files</a> · <a href="mrbeast-discord-scam-analysis.html">Full analysis</a> · <a href="mrbeast-discord-scam-variants.html">Variants</a></p>
+    <p>MrBeast Discord Scam Remover · MIT license · 2026 · maintained by <a href="https://github.com/Pace1337">Pace1337</a></p>
+    <p>The tool targets one malware family. It is not an antivirus and it cannot clean other infections or restore stolen credentials.</p>
+  </div>
+</footer>
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Article",
+      "headline": "My Discord account sent a MrBeast scam message: what to do",
+      "description": "How to get a hijacked Discord account back after it sent the fake MrBeast giveaway, in the right order, and how to find the malware that caused it.",
+      "datePublished": "2026-12-25",
+      "dateModified": "2026-12-25",
+      "inLanguage": "en",
+      "mainEntityOfPage": "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/discord-account-sent-mrbeast-scam.html",
+      "author": {
+        "@type": "Person",
+        "name": "Pace1337",
+        "url": "https://github.com/Pace1337"
+      },
+      "publisher": {
+        "@type": "Person",
+        "name": "Pace1337",
+        "url": "https://github.com/Pace1337"
+      },
+      "about": [
+        "hacked Discord account",
+        "MrBeast Discord scam",
+        "Discord token stealer",
+        "account recovery"
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Why did my Discord account send a MrBeast giveaway?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Someone else is signed in to it. In most cases an infostealer copied the token that keeps you logged in, so the attacker needed neither your password nor your 2FA code. It can also happen through a fake Discord login page or a QR code you approved."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "I changed my password. Am I safe now?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Only if the PC is clean and the other sessions are closed. A stealer that is still running takes the new password too. Remove the malware first, change the password from another device, then sign out every device and remove unknown authorized apps."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does reinstalling Discord remove the malware?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. It replaces the files the malware changed inside Discord, but a program in the Startup folder can change them again at the next logon. VVS Stealer works that way. The browser passwords and cookies that were taken are not affected by a reinstall either."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Why did none of my friends warn me?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "The spam bot can put them on your Ignored accounts list, so their replies stay hidden. One victim found 36 friends there. Open Settings, Content & Social, Ignored accounts and remove them."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "The attacker changed my email address. Can I undo it?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Look in the old mailbox for the message from Discord about the change, also in spam. Its undo link works for 48 hours and a real one starts with https://discord.com/wasntme/. After that, write to Discord support."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "The scan found nothing. Is my account safe?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Not necessarily. The theft may have happened days earlier, on another PC, or without malware through a QR code or a fake login page. Follow the account steps anyway. The remover can write a checklist for your PC even when the scan is clean."
+          }
+        }
+      ]
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Discord account recovery",
+          "item": "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/discord-account-sent-mrbeast-scam.html"
+        }
+      ]
+    }
+  ]
+}
+</script>
+
+</body>
+</html>

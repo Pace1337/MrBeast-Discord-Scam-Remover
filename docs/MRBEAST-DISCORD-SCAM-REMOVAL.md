@@ -4,7 +4,7 @@ The short version: scan for the fake giveaway malware, say yes to remove and rep
 
 ## 1. Get the tool
 
-Download the latest `MrBeast-Discord-Scam-Remover-3.2.0.zip` from the Releases page and extract it. Inside the folder you get four files; two of them are the tool.
+Download the latest `MrBeast-Discord-Scam-Remover-3.3.0.zip` from the Releases page and extract it. Inside the folder you get four files; two of them are the tool.
 
 ## 2. Unblock it, if Windows asks
 
@@ -28,9 +28,11 @@ Since version 3.0.0 the tool resolves what it finds instead of only listing it. 
 - **Leftover traces, one question.** The pasted command in the Run dialog, File Explorer address bar and PowerShell history, and bad domains in the DNS cache.
 - **Evidence, left alone.** Prefetch, BAM, the PowerShell event log, recent writes to saved-password files, the Discord token store and known Discord mods. They are proof or your own choice, and there is nothing to remove.
 
-Read the findings. `HIGH` is this infection: the loader, the implant, its persistence, a Discord loader that looks like a token stealer, or one of the 2026 campaigns above. `MEDIUM` is suspicious but could be yours, so check the path. `LOW` and `INFO` are traces and context.
+Read the findings. `HIGH` is this infection: the loader, the implant, its persistence, a Discord client that contains stealer code, or a copy of stolen data. `MEDIUM` is suspicious but could be yours, so check the path. `LOW` and `INFO` are traces and context.
 
-The scan also reads the Discord client loader, `discord_desktop_core\index.js`, in Discord, Discord PTB, Canary and Development. A stock file is one line. A modified loader with token, webhook, network or code-evaluation indicators is reported as `HIGH`; known client mods such as BetterDiscord and Vencord are `INFO`, and an unknown change is `MEDIUM`. A `profapi.dll` inside a Discord `app-*` folder is `HIGH` too: that system DLL does not belong there. The tool saves a copy and puts the original one-line loader back after your yes, and moves the DLL to quarantine. Then change the password and revoke sessions. If Discord does not start afterwards, reinstall it from discord.com.
+The scan also checks the whole Discord client in Discord, Discord PTB, Canary and Development: the start file `discord_desktop_core\index.js`, every module, the `app.asar` and `core.asar` archives with their own checksums, an extra `resources\app` folder, unsigned programs, Windows DLL names such as `profapi.dll`, and the update address. Stealer code is `HIGH`, known client mods such as BetterDiscord and Vencord are `INFO`, and an unknown change is `MEDIUM` and asked about. The start file gets its original line back. If an archive or a module had to go, reinstall Discord from discord.com.
+
+The scan also looks for copies of stolen data that a stealer left on the PC, and for the program in the Startup folder that puts the Discord change back. After a cleanup the tool writes `account-recovery.html` into `%USERPROFILE%\MrBeastScam_Quarantine`: a checklist with the browsers, wallets, games and chat programs that were in reach on this PC. If the scan is clean but your account sent the spam, the tool offers the same list at the end.
 
 It also looks for indicators from the wider family. Strong markers and C2 domains in temp and profile folders are `HIGH` and are quarantined after one yes; copies in Desktop, Downloads and Public, generic markers and signed files are `MEDIUM` and asked about. Running `Berok.exe` or `Retev.exe` processes are stopped, C2 lines leave the hosts file, confirmed Edge profile DLLs (`domain_actions.dll`, `well_known_domains.dll`) are quarantined, and a malicious Visual Studio `PreBuildEvent` is emptied. Tasks from user-writable folders and an infected `windows.h` or `imgui_impl_win32.cpp` are asked about. Recent writes to browser saved-password files or the Discord token store are only reported.
 

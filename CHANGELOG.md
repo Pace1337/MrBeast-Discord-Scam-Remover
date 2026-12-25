@@ -2,6 +2,28 @@
 
 All notable changes to this project are documented here. Maintained by [Pace1337](https://github.com/Pace1337).
 
+## 3.3.0 - 2026-12-25
+
+The whole Discord client, the stolen data, and the way back into your account. Everything here deals with how a PC ends up sending the MrBeast spam.
+
+- **Discord is checked completely.** Until now the tool read one folder. It now covers:
+  - `app.asar` and `core.asar`, compared with the SHA-256 checksums Discord stores inside them, and searched for stealer code
+  - an extra `resources\app` folder that starts before the real client (Cipher stealer, JFrog)
+  - every module, not only the core (SANS ISC described the same trick with `discord_voice`)
+  - a `package.json` that starts a different file, which is repaired
+  - unsigned programs and 20 Windows DLL names in the Discord folder, before only `profapi.dll`
+  - an update address that points to another server
+- **Stealer code is recognised by what it does:** webhooks and Telegram bots, card and PayPal entries, logins and 2FA codes, QR code logins, and asking the client for the account token.
+- **Stolen data left on the PC.** `<user>_vault.zip` from VVS Stealer (Unit 42), the work folders of NyxStealer, Cipher and SILENT, and any folder or zip sorted into passwords, cookies, tokens and so on. Zip files are not unpacked, only their file names are read.
+- **What brings it back.** VVS Stealer copies itself to the Startup folder and changes Discord again after a reinstall. Known samples and packed Python programs are recognised there. Per-user redirects of Windows programs (SILENT stealer, Breakglass) are removed.
+- **Recovery checklist for your PC.** After a cleanup the tool writes `account-recovery.html` with the steps in order and the browsers, wallets, games and chat programs that were in reach. It opens none of their files. If the scan is clean but the account sent the spam, the tool offers the same list.
+- **New page:** [My Discord account sent a MrBeast scam message](docs/discord-account-sent-mrbeast-scam.html).
+- **Fixed:**
+  - a changed `index.js` that mentioned BetterDiscord or another mod was treated as that mod, even with stealer code in it
+  - only the first 64 KB of Discord scripts were read
+  - a pasted command that downloads with `Start-BitsTransfer`, as NyxStealer does, was missed
+- Six known samples added. The verification pass now re-runs 25 removal checks. Hosts block and firewall rules are unchanged: 27 domains and five addresses.
+
 ## 3.2.0 - 2026-12-25
 
 Back to one job: the malware behind the MrBeast giveaway spam on Discord. Every check was compared with the published reports on that scam. Campaigns with no known link to it are gone from the tool, the site and the indicator file.

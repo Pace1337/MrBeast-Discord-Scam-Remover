@@ -97,19 +97,34 @@
   <section>
     <h2>Discord client check</h2>
     <p>
-      Token stealers often replace <code>discord_desktop_core\index.js</code>
-      inside the Discord install. A stock client is a one-line loader. The tool
-      reads that file in Discord, Discord PTB, Canary and Development, and
-      reports a modified loader with token, webhook, network or code-evaluation
-      indicators as <strong>High</strong>. After one yes it saves a copy and puts the original one-line loader back. If Discord does not start afterwards, reinstall it from discord.com. Then change the password and revoke sessions.
+      Token stealers change the Discord program so that it reports your logins.
+      Since version 3.3.0 the tool checks the whole client in Discord, Discord
+      PTB, Canary and Development, not just one file:
     </p>
+    <ul>
+      <li><strong>Start file.</strong> <code>discord_desktop_core\index.js</code> is one line in a stock client, and <code>package.json</code> must start it. A changed file is repaired and a copy is saved.</li>
+      <li><strong>Archives.</strong> <code>app.asar</code> and <code>core.asar</code> contain a SHA-256 checksum for every file inside. The tool compares them, so a change inside the archive shows.</li>
+      <li><strong>Other modules and the start folder.</strong> Injected code in a module such as <code>discord_voice</code>, or a <code>resources\app</code> folder that starts before the real client.</li>
+      <li><strong>Programs and DLLs.</strong> Discord signs all of its programs. An unsigned one is asked about, and a Windows system name such as <code>profapi.dll</code> or <code>version.dll</code> is <strong>High</strong>.</li>
+      <li><strong>Update address.</strong> A setting that makes Discord take its updates from another server.</li>
+    </ul>
     <p>
-      Known client mods such as BetterDiscord and Vencord are reported as
-      <strong>Info</strong>, not malware. An unknown modification is
-      <strong>Medium</strong>. A <code>profapi.dll</code> inside a Discord
-      <code>app-*</code> folder is reported as a <strong>High</strong> finding;
-      that system DLL does not belong in the client folder, so it is quarantined. An unknown modification is asked about before anything is changed.
+      Code that sends data to a webhook, watches logins, cards or QR codes, or
+      asks for the account token is <strong>High</strong>. Known client mods such
+      as BetterDiscord and Vencord are <strong>Info</strong>, and an unknown
+      change is asked about. If an archive or a module had to go, reinstall
+      Discord from discord.com. Then change the password and revoke sessions.
     </p>
+  </section>
+
+  <section>
+    <h2>Stolen data and the way back in</h2>
+    <ul>
+      <li><strong>Copies of your data.</strong> Stealers collect passwords, cookies and tokens in a folder or a zip before they send it. If that copy is still on the PC, the tool finds it. It also shows you which accounts were taken.</li>
+      <li><strong>The part that restarts it.</strong> An unsigned program in the Startup folder can put the Discord change back after every reinstall. The tool recognises known samples and packed Python programs there, and is sure about them when Discord was changed too.</li>
+      <li><strong>Redirected Windows programs.</strong> Per-user entries that make a Windows tool start the malware with administrator rights are removed.</li>
+      <li><strong>Recovery checklist.</strong> After a cleanup the tool writes <code>account-recovery.html</code> for your PC, with the browsers, wallets, games and chat programs that were in reach. It opens none of their files. If the scan is clean but your account sent the spam, you can ask for the same list. The steps are also on the <a href="discord-account-sent-mrbeast-scam.html">account recovery page</a>.</li>
+    </ul>
   </section>
 
   <section>
@@ -277,7 +292,7 @@
   <section>
     <h2>How it works</h2>
     <pre>  +--------------------------------------------------------------------+
-  |  MrBeast Discord Scam Remover 3.2.0                                |
+  |  MrBeast Discord Scam Remover 3.3.0                                |
   |  MrBeast scam malware and AdobeARM implant: find and remove        |
   +--------------------------------------------------------------------+
 
@@ -293,7 +308,7 @@
   ...
   Verifying the cleanup
   ---------------------
-   Re-ran 24 removal checks: nothing from this family remains.
+   Re-ran 25 removal checks: nothing from this family remains.
   Quarantine folder: C:\Users\you\MrBeastScam_Quarantine\20261214-153000
   Report: C:\Users\you\MrBeastScam_Quarantine\20261214-153000\report.html
   Delete this quarantine folder for good? [y/N]</pre>
@@ -337,7 +352,7 @@
     </details>
     <details>
       <summary>Does the tool check the Discord client itself?</summary>
-      <p>Yes. It reads <code>discord_desktop_core\index.js</code> in Discord, Discord PTB, Canary and Development. A modified loader with token, webhook, network or code-evaluation indicators is a High finding: after one yes the tool saves a copy and puts the original one-line loader back. An unknown change is asked about first. Known client mods such as BetterDiscord and Vencord are reported as Info and left alone. Afterwards change your Discord password and revoke every session.</p>
+      <p>Yes, all of it since version 3.3.0. It reads the start file, every module, the app.asar and core.asar archives, an extra resources\app folder, the programs and DLLs in the Discord folder and the update address, in Discord, PTB, Canary and Development. Stealer code is a High finding: after one yes the start file gets its original line back and other changed parts move to quarantine. An unknown change is asked about first. Known client mods such as BetterDiscord and Vencord are reported as Info and left alone. Afterwards change your Discord password and revoke every session.</p>
     </details>
     <details>
       <summary>I pasted the command. Am I hacked?</summary>
@@ -387,6 +402,7 @@
     <h2>Documentation</h2>
     <ul>
       <li><a href="remove-mrbeast-discord-scam.html">Removal guide: how to remove the MrBeast Discord scam malware</a></li>
+      <li><a href="discord-account-sent-mrbeast-scam.html">My Discord account sent a MrBeast scam message: account recovery</a></li>
       <li><a href="adobearm-s836-removal.html">AdobeARM.exe, S836.ps1 and curandle.txt explained</a></li>
       <li><a href="mrbeast-discord-scam-analysis.html">Full chain analysis: fake Cloudflare, PowerShell loader, AdobeARM implant</a></li>
       <li><a href="mrbeast-discord-scam-variants.html">Variants, detection layers and what is not detected</a></li>
@@ -398,7 +414,7 @@
 
 <footer>
   <div class="wrap">
-    <p><a href="index.html">Home</a> · <a href="remove-mrbeast-discord-scam.html">Removal guide</a> · <a href="adobearm-s836-removal.html">AdobeARM files</a> · <a href="mrbeast-discord-scam-analysis.html">Full analysis</a> · <a href="mrbeast-discord-scam-variants.html">Variants</a></p>
+    <p><a href="index.html">Home</a> · <a href="remove-mrbeast-discord-scam.html">Removal guide</a> · <a href="discord-account-sent-mrbeast-scam.html">Account recovery</a> · <a href="adobearm-s836-removal.html">AdobeARM files</a> · <a href="mrbeast-discord-scam-analysis.html">Full analysis</a> · <a href="mrbeast-discord-scam-variants.html">Variants</a></p>
     <p>MrBeast Discord Scam Remover · MIT license · 2026 · maintained by <a href="https://github.com/Pace1337">Pace1337</a></p>
     <p>The tool targets one malware family. It is not an antivirus and it cannot clean other infections or restore stolen credentials.</p>
   </div>
@@ -413,7 +429,7 @@
       "name": "MrBeast Discord Scam Remover",
       "operatingSystem": "Windows 10, Windows 11",
       "applicationCategory": "SecurityApplication",
-      "softwareVersion": "3.2.0",
+      "softwareVersion": "3.3.0",
       "description": "Finds and removes the MrBeast Discord scam malware, the fake AdobeARM implant and its Startup persistence on Windows. Stops the malware, removes its scheduled tasks, Run values, logon hooks and browser or editor extensions, and repairs what it changed: the Discord loader, project files, browser shortcuts, the hosts file and Windows settings. Also covers the fake AI coding extensions and fake Java runtime DLLs tied to the same giveaway spam. Every change is backed up first and can be restored, items that could be yours are asked about one by one, and there are no command-line switches.",
       "dateModified": "2026-12-25",
       "url": "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/",
@@ -449,7 +465,7 @@
         {
           "@type": "Question",
           "name": "Does the tool check the Discord client itself?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Yes. It reads discord_desktop_core\\index.js in Discord, Discord PTB, Canary and Development. A modified loader with token, webhook, network or code-evaluation indicators is a High finding: after one yes the tool saves a copy and puts the original one-line loader back. An unknown change is asked about first. Known client mods such as BetterDiscord and Vencord are reported as Info and left alone. Afterwards change your Discord password and revoke every session." }
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes, all of it since version 3.3.0. It reads the start file, every module, the app.asar and core.asar archives, an extra resources\\app folder, the programs and DLLs in the Discord folder and the update address, in Discord, PTB, Canary and Development. Stealer code is a High finding: after one yes the start file gets its original line back and other changed parts move to quarantine. An unknown change is asked about first. Known client mods such as BetterDiscord and Vencord are reported as Info and left alone. Afterwards change your Discord password and revoke every session." }
         },
         {
           "@type": "Question",

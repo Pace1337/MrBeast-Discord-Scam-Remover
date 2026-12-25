@@ -301,6 +301,64 @@
       }
     ]
   },
+  "discord_client_injection": {
+    "description": "Stealers that change the Discord client or restart that change. They match the behaviour behind hijacked accounts; only VVS Stealer is named as an example in a public article about the MrBeast spam.",
+    "client_files": [
+      "discord_desktop_core\\index.js",
+      "discord_desktop_core\\package.json",
+      "discord_desktop_core\\core.asar",
+      "resources\\app.asar",
+      "resources\\app\\package.json",
+      "resources\\app\\index.js",
+      "discord_voice\\index.js"
+    ],
+    "leftovers": [
+      "%TEMP%\\<user>_vault.zip",
+      "%LOCALAPPDATA%\\nyx-local",
+      "%TEMP%\\MicrosoftServicingDevicingService",
+      "X7G8JQW9LFH3YD2KP6ZTQ4VMX5N8WB1RHFJQ.txt"
+    ],
+    "registry": [
+      "HKCU\\Software\\Classes\\ms-settings\\shell\\open\\command",
+      "HKCU\\Software\\Classes\\mscfile\\shell\\open\\command",
+      "HKCU\\Software\\Classes\\exefile\\shell\\runas\\command",
+      "HKCU\\Environment :: windir"
+    ],
+    "hashes": [
+      {
+        "sha256": "307D9CEFA7A3147EB78C69EDED273E47C08DF44C2004F839548963268D19DD87",
+        "family": "VVS Stealer"
+      },
+      {
+        "sha256": "7A1554383345F31F3482BA3729C1126AF7C1D9376ABB07AD3EE189660C166A2B",
+        "family": "VVS Stealer"
+      },
+      {
+        "sha256": "C7E6591E5E021DAA30F949A6F6E0699EF2935D2D7C06EA006E3B201C52666E07",
+        "family": "VVS Stealer"
+      },
+      {
+        "sha256": "1209F141BAE435F4A8EC0CC0D79360AE55EA01B6BA736FCD8AF6AB35823AE6D2",
+        "family": "NyxStealer downloader"
+      },
+      {
+        "sha256": "148AA39667EB2359601CCEABDD4CEE6C4C85B2F1BF28D0BD4CE92E4174EADE9F",
+        "family": "NyxStealer"
+      },
+      {
+        "sha256": "8B18F0218C28317B5870505B3A27D64536ED8E508A440638D56EAC6600740432",
+        "family": "Cipher stealer"
+      }
+    ],
+    "sources": [
+      "https://unit42.paloaltonetworks.com/vvs-stealer/",
+      "https://badrulmunir.com/posts/analysing-nyxstealer/",
+      "https://research.jfrog.com/post/solara-cipher-npm/",
+      "https://intel.breakglass.tech/post/dissecting-silent-a-full-stack-malware-as-a-service-operation-targeting-gamers",
+      "https://isc.sans.edu/diary/Compromized+Desktop+Applications+by+Web+Technologies/26384/",
+      "https://www.fenrai.app/blog/mrbeast-discord-scam"
+    ]
+  },
   "references": [
     "docs/MRBEAST-DISCORD-SCAM-ANALYSIS.md",
     "docs/MRBEAST-DISCORD-SCAM-VARIANTS.md"

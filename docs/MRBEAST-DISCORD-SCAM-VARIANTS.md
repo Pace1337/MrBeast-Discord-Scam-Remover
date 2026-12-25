@@ -26,7 +26,7 @@ The scanner does not depend on any single layer.
 
 | Layer | What it looks for | Weight |
 |---|---|---|
-| Known hash | The four samples from the analysis | Absolute |
+| Known hash | The four samples from the analysis, and six of VVS Stealer, NyxStealer and Cipher | Absolute |
 | Exact size | 5,938,176 bytes, 581,335 bytes | High |
 | Filename | `[A-Z]\d{3}\.ps1` in a temp folder | Strong |
 | Script content | `ScriptBlock::Create`, `VirtualAlloc` + `CreateThread`, `DownloadData`, `AesManaged` + `FromBase64String`, `GetConsoleWindow` + `ShowWindow`, `TR1991` | Strong |
@@ -40,6 +40,10 @@ The scanner does not depend on any single layer.
 | Geaix/Alpme editor extension | Brand folder names or family endpoints and markers in the first or last 256 KB of `extension.js`, in VS Code, VS Code Insiders, Antigravity, Cursor, Windsurf and Positron extension folders | High, quarantined |
 | Fake Java runtime sideload | `jli.dll` in `%TEMP%` folders named `<prefix>_<hex>` or `<prefix>-<hex>`: known fake hash or unsigned | Known hash or unsigned: High, DLL quarantined. Signed DLL and sibling files: asked about. `javaw` or `java` running from that folder: High, stopped |
 | Fake AI domains | Geaix/Alpme delivery and C2 domains in the DNS cache | Low trace; not added to hosts or firewall |
+| Discord client | Start file, modules, `app.asar` and `core.asar` with their own checksums, `resources\app`, unsigned programs, system DLL names, update address | Stealer code or a system DLL name: High. Any other change: asked about. Known mods: Info |
+| Stolen data | `<user>_vault.zip`, work folders of NyxStealer, Cipher and SILENT, folders and zips sorted into passwords, cookies, tokens, autofill, cards and history | Known name or four kinds of data: High. Three kinds: asked about |
+| Startup copy | Unsigned program in the Startup folder: known hash, or a packed Python program | Known hash, or packed Python on a PC with a changed Discord: High. Otherwise asked about |
+| Redirected Windows programs | `ms-settings`, `mscfile` and `exefile` commands and a `windir` value for the current user | High, removed |
 | Known processes | Running `Berok.exe` or `Retev.exe` | High, stopped |
 | Scheduled tasks | Commands from user-writable folders or with a long encoded argument | Asked about; hidden or encoded command lines are scored High and removed |
 | Network | Live connections to the five C2 addresses, hosts file entries, the 27 C2 domains in the hosts file or DNS cache | A connected program is stopped, C2 lines leave the hosts file and the DNS cache can be cleared; domains and addresses are blocked during the cleanup |
@@ -136,11 +140,12 @@ The check is deliberately simple: it measures the ratio of letters and spaces in
 - **Fileless stages.** The `.bba` shellcode never touches the disk. There is no file to find. It lives in the memory of the PowerShell process and disappears when that process ends.
 - **Data theft.** The tool can tell you what ran. It cannot tell you what was sent.
 - **New C2 infrastructure.** The hosts-file block and firewall rules cover the known addresses and domains only, and the hosts block is written only in an elevated window when you confirm the cleanup.
-- **Automatic repair of other software.** The tool repairs the Discord loader, changed scripts, project build events, browser shortcuts and the hosts file. It cannot rebuild an SDK header or a library file: it can move the infected file away, and you restore a clean copy. Browser and Discord credential-store writes are only reported.
+- **Automatic repair of other software.** The tool repairs the Discord start file, project build events, browser shortcuts and the hosts file. It cannot rebuild a Discord archive, an SDK header or a library file: it can move the infected file away, and you restore a clean copy. Browser and Discord credential-store writes are only reported.
 - **An ordinary install one-liner.** A plain `irm ... | iex` command without hidden or encoded PowerShell, a remote script host or the browser-cache trick is not treated as a ClickFix lure. PowerShell history is checked only in the last 5,000 lines, with multi-line windows only for strong fake verification markers. Script-block traces are missed when logging is disabled or the block is split across multiple 4104 events.
 - **A repacked editor extension.** New brand names, new endpoint strings or markers outside the first and last 256 KB of `extension.js` are not matched. Brand folder matches are name-based.
 - **A fake AI domain that left the DNS cache.** Those domains are reported from the DNS cache only and are never added to the hosts block or firewall rules.
 - **A clean repacked browser extension.** Family matching uses names, manifest metadata and the first and last 128 KB of up to 40 JavaScript files per installed extension. New brands, new endpoints or markers outside those edges are not matched. The policy check covers the listed browser keys and Firefox `policies.json`, not every Chromium fork, and an official store-installed extension is only asked about unless it matches the family.
+- **A Discord archive that was packed again.** The checksums are part of the archive, so a careful attacker can renew them. The search for stealer code still applies, unless that code is hidden as well.
 - **Hidden exclusions.** Defender exclusions can only be read in an administrator window and while Defender is on.
 - **Domain-managed logon scripts.** The logon hook check reads the current user and the local policy files. Scripts pushed by a company domain are not listed, and a hook you or your administrator set is Medium: the tool asks, and the default is no.
 

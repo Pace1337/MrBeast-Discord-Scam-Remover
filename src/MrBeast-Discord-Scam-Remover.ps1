@@ -18,15 +18,17 @@ anything is still there.
 Scope: the malware behind the MrBeast giveaway spam on Discord. That is the
 S836 and AdobeARM chain, a changed Discord client, the Luckyware giveaway
 kit, the Geaix fake AI extension, and the places where they start again.
-Campaigns with no known link to that scam do not belong here.
+Campaigns with no known link to that scam do not belong here. Stealers that
+rewrite the Discord client are in scope, because that is how a hijacked
+account keeps sending the spam.
 
-Version 3.2.0. MIT. Built by Pace1337.
+Version 3.3.0. MIT. Built by Pace1337.
 #>
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference    = 'SilentlyContinue'
 
-$script:Version = '3.2.0'
+$script:Version = '3.3.0'
 $script:RunId   = Get-Date -Format 'yyyyMMdd-HHmmss'
 
 $script:QuarantineRoot = Join-Path $env:USERPROFILE 'MrBeastScam_Quarantine'
@@ -54,6 +56,7 @@ $script:SigCache   = @{}
 $script:Actions    = New-Object System.Collections.Generic.List[object]
 $script:Targets    = @{}
 $script:Declined   = @{}
+$script:RecoveryPath = ''
 
 # The post-quarantine verification pass runs the removal checks with console
 # output muted and keeps its own finding list, so the report and the original
@@ -65,6 +68,7 @@ $script:VerificationChecks = @(
     'Test-LauncherFiles',
     'Test-PayloadFiles',
     'Test-DiscordClient',
+    'Test-StolenData',
     'Test-EditorExtensions',
     'Test-FamilySignatures',
     'Test-JavaSideload',
@@ -94,7 +98,45 @@ $script:KnownHashes = @{
     '732CB4ED71E84810C4EFFC9AD84734B67AF0D590E217EDE06C710E7B79200F46' = 'stage 2 payload / AdobeARM.exe'
     '17EE0D0015B14D44F2220E7C47F1198DF199F4A40C3CB62B9CE4803221505AB7' = 'AdobeARM.vbs launcher'
     '98750C970207C7E1AB191DB617A13CEF6FE6685B94F241BDC20108F3B78280F6' = 'startup shortcut'
+
+    # Stealers that inject the Discord client: Unit 42, JFrog, badrulmunir.com.
+    '307D9CEFA7A3147EB78C69EDED273E47C08DF44C2004F839548963268D19DD87' = 'VVS Stealer'
+    '7A1554383345F31F3482BA3729C1126AF7C1D9376ABB07AD3EE189660C166A2B' = 'VVS Stealer'
+    'C7E6591E5E021DAA30F949A6F6E0699EF2935D2D7C06EA006E3B201C52666E07' = 'VVS Stealer'
+    '1209F141BAE435F4A8EC0CC0D79360AE55EA01B6BA736FCD8AF6AB35823AE6D2' = 'NyxStealer downloader'
+    '148AA39667EB2359601CCEABDD4CEE6C4C85B2F1BF28D0BD4CE92E4174EADE9F' = 'NyxStealer'
+    '8B18F0218C28317B5870505B3A27D64536ED8E508A440638D56EAC6600740432' = 'Cipher stealer (fake Solara)'
 }
+
+# What injected Discord code does and the stock client files never do. Checked
+# against a clean client: none of these is in its archives or its modules.
+$script:DiscordStealerMarkers = @(
+    @('(?i)discord(app)?\.com/api/(v\d+/)?webhooks/\d{10,}', 'sends data to a Discord webhook'),
+    @('(?i)api\.telegram\.org/bot', 'sends data to a Telegram bot'),
+    @('(?i)api\.stripe\.com|paypal_accounts|braintree(-api|gateway)', 'watches card and PayPal entries'),
+    @('(?i)remote-auth-gateway', 'watches QR code logins'),
+    @('(?i)/auth/login[\s\S]{0,4000}/mfa/totp|/mfa/totp[\s\S]{0,4000}/auth/login', 'watches logins and 2FA codes'),
+    @('(?i)webpackChunkdiscord_app[\s\S]{0,600}getToken', 'asks the client for the account token'),
+    @('(?i)discord-injection|injection-obf|hackirby', 'names a known Discord injector')
+)
+$script:DiscordModPattern = '(?i)(betterdiscord|vencord|equicord|powercord|goosemod|replugged|openasar)'
+
+# Windows loads a DLL from the program folder first. Discord ships none of
+# these, so a copy beside Discord.exe is there to be loaded by it.
+$script:DiscordSideloadNames = @(
+    'profapi.dll', 'version.dll', 'winmm.dll', 'dbghelp.dll', 'uxtheme.dll', 'dwmapi.dll', 'cryptbase.dll',
+    'cryptsp.dll', 'userenv.dll', 'wtsapi32.dll', 'propsys.dll', 'msimg32.dll', 'winhttp.dll', 'wininet.dll',
+    'iphlpapi.dll', 'secur32.dll', 'sspicli.dll', 'netapi32.dll', 'dinput8.dll', 'xinput1_4.dll'
+)
+
+# Work folders and markers these stealers leave on the disk.
+$script:StealerLeftovers = @(
+    @('LocalAppData', 'nyx-local', 'NyxStealer hides its files in this folder'),
+    @('Temp', 'MicrosoftServicingDevicingService', 'the Cipher stealer collects stolen data in this folder; it is not a Windows service'),
+    @('Temp', 'X7G8JQW9LFH3YD2KP6ZTQ4VMX5N8WB1RHFJQ.txt', 'the SILENT stealer marks an infected PC with this file'),
+    @('LocalAppData', 'X7G8JQW9LFH3YD2KP6ZTQ4VMX5N8WB1RHFJQ.txt', 'the SILENT stealer marks an infected PC with this file'),
+    @('AppData', 'X7G8JQW9LFH3YD2KP6ZTQ4VMX5N8WB1RHFJQ.txt', 'the SILENT stealer marks an infected PC with this file')
+)
 
 $script:KnownSizes = @(5938176, 581335)
 $script:KnownC2    = @('85.234.100.31', '68.164.4.84', '81.127.234.248', '91.92.243.218', '188.114.96.11')
@@ -718,7 +760,7 @@ function Get-ClickFixVerdict {
 
     $isPowerShell = ($n -match '(^|[\s\\])(powershell|pwsh)(\.exe)?\b')
     $hasUrl       = ($n -match 'https?://')
-    $downloads    = ($n -match '\b(irm|iwr|invoke-restmethod|invoke-webrequest|downloadstring|downloadfile|net\.webclient|webclient)\b')
+    $downloads    = ($n -match '\b(irm|iwr|invoke-restmethod|invoke-webrequest|downloadstring|downloadfile|net\.webclient|webclient|start-bitstransfer)\b')
     $runsInline   = ($n -match '(\|\s*(iex|invoke-expression|powershell|pwsh|cmd|sh|bash)\b|\|\s*&\s*\(?\s*(iex|invoke-expression)\b|\biex\s*\(|\binvoke-expression\b|&\s*\(?\s*(irm|iwr|invoke-restmethod|invoke-webrequest|downloadstring|downloadfile)\b)')
     $obfIex       = (($n -match '&\s*\(?\s*iex\b') -and ($c -notmatch '\biex\b'))
 
@@ -922,6 +964,111 @@ function Get-CommandRisk {
     return [pscustomobject]@{ Score = $score; Reasons = $reasons }
 }
 
+function Get-DiscordMarkerHits {
+    param([string]$Text)
+
+    if (-not $Text) { return }
+    foreach ($marker in $script:DiscordStealerMarkers) {
+        if ($Text -match $marker[0]) { $marker[1] }
+    }
+}
+
+function Read-AsarArchive {
+    param([string]$Path)
+
+    # An .asar file is a JSON index followed by the files it lists. Discord
+    # writes the SHA-256 of every file into that index.
+    $archive = [pscustomobject]@{ Valid = $false; Bytes = $null; Base = 0; Entries = @() }
+    try {
+        $archive.Bytes = [IO.File]::ReadAllBytes($Path)
+        $bytes = $archive.Bytes
+        if ($bytes.Length -lt 20 -or [BitConverter]::ToUInt32($bytes, 0) -ne 4) { return $archive }
+        $headerSize = [BitConverter]::ToUInt32($bytes, 4)
+        $jsonSize = [BitConverter]::ToUInt32($bytes, 12)
+        if ($jsonSize -lt 2 -or $jsonSize -gt 8MB -or (16 + $jsonSize) -gt $bytes.Length) { return $archive }
+        $archive.Base = 8 + $headerSize
+        $index = [Text.Encoding]::UTF8.GetString($bytes, 16, [int]$jsonSize) | ConvertFrom-Json -ErrorAction Stop
+    } catch { return $archive }
+
+    $entries = New-Object System.Collections.Generic.List[object]
+    $queue = New-Object System.Collections.Generic.Queue[object]
+    $queue.Enqueue(@('', $index.files))
+    while ($queue.Count -gt 0) {
+        $prefix, $files = $queue.Dequeue()
+        if (-not $files) { continue }
+        foreach ($property in $files.PSObject.Properties) {
+            $node = $property.Value
+            if ($node.PSObject.Properties['files']) { $queue.Enqueue(@(($prefix + $property.Name + '/'), $node.files)); continue }
+            if (-not $node.PSObject.Properties['offset']) { continue }
+            $hash = ''
+            if ($node.PSObject.Properties['integrity']) { $hash = [string]$node.integrity.hash }
+            $entries.Add([pscustomobject]@{ Name = $prefix + $property.Name; Offset = [long]$node.offset; Size = [long]$node.size; Hash = $hash })
+        }
+    }
+    $archive.Entries = $entries.ToArray()
+    $archive.Valid = $true
+    return $archive
+}
+
+function Get-AsarVerdict {
+    param([string]$Path)
+
+    $verdict = [pscustomobject]@{ Kind = 'stock'; High = $false; Reasons = New-Object System.Collections.Generic.List[string] }
+    $archive = Read-AsarArchive -Path $Path
+    if (-not $archive.Valid) {
+        # A file in use can be unreadable. That says nothing about it.
+        if ($archive.Bytes -and $archive.Bytes.Length -gt 0) {
+            $verdict.Kind = 'modified'
+            $verdict.Reasons.Add('it is not a readable Discord archive')
+        }
+        return $verdict
+    }
+
+    $text = [Text.Encoding]::GetEncoding(28591).GetString($archive.Bytes)
+    foreach ($marker in @(Get-DiscordMarkerHits -Text $text)) {
+        $verdict.Reasons.Add($marker)
+        $verdict.High = $true
+    }
+
+    $changed = New-Object System.Collections.Generic.List[string]
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {
+        foreach ($entry in $archive.Entries) {
+            if (-not $entry.Hash) { continue }
+            $start = $archive.Base + $entry.Offset
+            if ($entry.Offset -lt 0 -or $entry.Size -lt 0 -or ($start + $entry.Size) -gt $archive.Bytes.Length) { $changed.Add($entry.Name); continue }
+            $actual = [BitConverter]::ToString($sha.ComputeHash($archive.Bytes, [int]$start, [int]$entry.Size)) -replace '-', ''
+            if ($actual -ine $entry.Hash) { $changed.Add($entry.Name) }
+        }
+    } finally { $sha.Dispose() }
+    if ($changed.Count -gt 0) {
+        $verdict.Reasons.Add('its own checksum does not match for ' + (($changed | Select-Object -First 3) -join ', '))
+    }
+
+    if ($verdict.High) { $verdict.Kind = 'suspicious' }
+    elseif ($text -match $script:DiscordModPattern -and $archive.Bytes.Length -lt 512KB) { $verdict.Kind = 'mod' }
+    elseif ($changed.Count -gt 0) { $verdict.Kind = 'modified' }
+    return $verdict
+}
+
+function Get-UpdateAddressOverride {
+    param([string]$Text)
+
+    # Discord reads its update server from settings.json when the key is
+    # there. A stock install has no such key.
+    foreach ($match in [regex]::Matches($Text, '(?i)"(?:NEW_)?UPDATE_ENDPOINT"\s*:\s*"([^"]*)"')) {
+        $address = $match.Groups[1].Value -replace '\\/', '/'
+        if ($address -and $address -notmatch '(?i)^https://([a-z0-9-]+\.)*discord(app)?\.com(/|$)') { $address }
+    }
+}
+
+function Remove-UpdateAddress {
+    param([string]$Text)
+
+    $clean = [regex]::Replace($Text, '(?i)\s*"(?:NEW_)?UPDATE_ENDPOINT"\s*:\s*"[^"]*"\s*,', '')
+    return [regex]::Replace($clean, '(?i),?\s*"(?:NEW_)?UPDATE_ENDPOINT"\s*:\s*"[^"]*"', '')
+}
+
 function Get-DiscordClientVerdict {
     param([string]$Text)
 
@@ -943,16 +1090,24 @@ function Get-DiscordClientVerdict {
         return $verdict
     }
 
-    if ($Text -match '(?i)(betterdiscord|vencord|equicord|powercord|goosemod|replugged)' -and
-        $Text -match '(?i)(require|asar|inject|patcher)') {
+    # A mod loader is short and only points at the mod. A stealer that merely
+    # mentions a mod does not get this pass.
+    $markers = @(Get-DiscordMarkerHits -Text $Text)
+    if ($markers.Count -eq 0 -and $Text.Length -lt 8192 -and $Text -match $script:DiscordModPattern -and
+        $Text -match '(?i)(require|asar|inject|patcher)' -and
+        $Text -notmatch '(?i)(api/webhooks|child_process|execSync|spawnSync)') {
         $verdict.Kind = 'mod'
         return $verdict
+    }
+    foreach ($marker in $markers) {
+        $verdict.Reasons.Add($marker)
+        $verdict.High = $true
     }
 
     $network     = $false
     $credentials = $false
 
-    if ($Text -match '(?i)discord(app)?\.com/api/webhooks') {
+    if ($Text -match '(?i)discord(app)?\.com/api/(v\d+/)?webhooks' -and $verdict.Reasons -notcontains 'sends data to a Discord webhook') {
         $verdict.Reasons.Add('contains a Discord webhook URL')
         $verdict.High = $true
     }
@@ -1275,6 +1430,13 @@ function Test-PayloadFiles {
                 $age = (Get-Date) - $file.LastWriteTime
                 if ($age.TotalDays -le 30 -and -not (Test-IsSigned $file.FullName)) {
                     $hash = Get-FileSha256 $file.FullName
+                    if ($hash -and $script:KnownHashes.ContainsKey($hash)) {
+                        Add-Finding -Rule 'PAYLOAD-EXE' -Severity High -Category File `
+                            -Title 'Known stealer program' -Target $file.FullName `
+                            -Detail ('known sample: ' + $script:KnownHashes[$hash]) -Sha256 $hash `
+                            -Removable -Action 'Quarantine' -ActionLabel 'move to quarantine'
+                        continue
+                    }
                     Add-Finding -Rule 'TEMP-UNSIGNED-EXE' -Severity Medium -Category File `
                         -Title 'Unsigned executable in the temporary folder' -Target $file.FullName `
                         -Detail ('{0}, created {1}' -f (Format-Size $file.Length), $file.LastWriteTime.ToString('yyyy-MM-dd HH:mm')) `
@@ -1309,10 +1471,165 @@ function Test-PayloadFiles {
     Stop-Check
 }
 
+function Test-DiscordPrograms {
+    param([string]$Folder, [hashtable]$Seen)
+
+    # Every program and DLL Discord ships is signed, so an unsigned one in its
+    # folder came from somewhere else or was changed.
+    $files = @(Get-ChildItem -LiteralPath $Folder -File -Force -ErrorAction SilentlyContinue |
+        Where-Object { @('.dll', '.exe') -contains $_.Extension.ToLowerInvariant() })
+    foreach ($file in $files) {
+        $key = $file.FullName.ToLowerInvariant()
+        if ($Seen.ContainsKey($key)) { continue }
+        $Seen[$key] = $true
+
+        if ($script:DiscordSideloadNames -contains $file.Name.ToLowerInvariant()) {
+            Add-Finding -Rule 'DISCORD-DLL' -Severity High -Category Discord `
+                -Title 'System DLL name inside the Discord client folder' -Target $file.FullName `
+                -Detail ('{0} is a Windows system DLL, not part of a stock Discord install. After the cleanup, change the Discord password and revoke sessions.' -f $file.Name) `
+                -Sha256 (Get-FileSha256 $file.FullName)
+            continue
+        }
+        if (Test-IsSigned $file.FullName) { continue }
+
+        $hash = Get-FileSha256 $file.FullName
+        if ($hash -and $script:KnownHashes.ContainsKey($hash)) {
+            Add-Finding -Rule 'DISCORD-PROGRAM' -Severity High -Category Discord `
+                -Title 'Known stealer inside the Discord client folder' -Target $file.FullName `
+                -Detail ('known sample: ' + $script:KnownHashes[$hash]) -Sha256 $hash
+        } else {
+            Add-Finding -Rule 'DISCORD-PROGRAM' -Severity Medium -Category Discord `
+                -Title 'Unsigned program in the Discord client folder' -Target $file.FullName `
+                -Detail 'Discord signs all of its programs, so this one was added or changed. If you say yes, reinstall Discord from discord.com afterwards.' -Sha256 $hash
+        }
+    }
+}
+
+function Test-DiscordResources {
+    param([string]$Folder, [hashtable]$Seen)
+
+    if (-not (Test-Path -LiteralPath $Folder)) { return }
+
+    # app.asar starts the client. Some stealers put a folder named "app" next
+    # to it, or change package.json there, so that their code starts first.
+    $appFolder = Join-Path $Folder 'app'
+    $archive = Join-Path $Folder 'app.asar'
+    if (Test-Path -LiteralPath $appFolder -PathType Container) {
+        $main = 'index.js'
+        try {
+            $package = Get-TextHead -Path (Join-Path $appFolder 'package.json') | ConvertFrom-Json -ErrorAction Stop
+            if ($package.main) { $main = [string]$package.main }
+        } catch { }
+        $text = ''
+        try { $text = Get-TextHead -Path (Join-Path $appFolder $main) -Bytes 2MB } catch { }
+        $verdict = Get-DiscordClientVerdict -Text $text
+        $after = ''
+        if (-not (Test-Path -LiteralPath $archive)) { $after = ' app.asar is missing, so reinstall Discord from discord.com afterwards.' }
+
+        if ($verdict.Kind -eq 'mod') {
+            Add-Finding -Rule 'DISCORD-MOD' -Severity Info -Category Discord `
+                -Title 'Discord client mod detected' -Target $appFolder `
+                -Detail 'the folder loads a known client mod. A mod is not malware, but a stolen token works with or without one.'
+        } elseif ($verdict.High) {
+            Add-Finding -Rule 'DISCORD-APP-FOLDER' -Severity High -Category Discord `
+                -Title 'Extra Discord start folder that looks like a token stealer' -Target $appFolder `
+                -Detail ('{0}: {1}.{2}' -f $main, (($verdict.Reasons | Select-Object -First 4) -join '; '), $after)
+        } else {
+            Add-Finding -Rule 'DISCORD-APP-FOLDER' -Severity Medium -Category Discord `
+                -Title 'Extra Discord start folder' -Target $appFolder `
+                -Detail ('a stock Discord install has only app.asar here. Say no if you installed a client mod.{0}' -f $after)
+        }
+    }
+
+    foreach ($file in @(Get-ChildItem -LiteralPath $Folder -File -Filter '*.asar' -ErrorAction SilentlyContinue)) {
+        Test-DiscordArchive -Path $file.FullName -Seen $Seen
+    }
+}
+
+function Test-DiscordArchive {
+    param([string]$Path, [hashtable]$Seen)
+
+    $key = $Path.ToLowerInvariant()
+    if ($Seen.ContainsKey($key)) { return }
+    $Seen[$key] = $true
+
+    $verdict = Get-AsarVerdict -Path $Path
+    $why = ($verdict.Reasons | Select-Object -First 4) -join '; '
+    if ($verdict.Kind -eq 'mod') {
+        Add-Finding -Rule 'DISCORD-MOD' -Severity Info -Category Discord `
+            -Title 'Discord client mod detected' -Target $Path `
+            -Detail 'the archive belongs to a known client mod. A mod is not malware, but a stolen token works with or without one.'
+    } elseif ($verdict.High) {
+        Add-Finding -Rule 'DISCORD-ARCHIVE' -Severity High -Category Discord `
+            -Title 'Discord program archive contains stealer code' -Target $Path `
+            -Detail ('{0}. Discord does not start without this file: reinstall it from discord.com afterwards.' -f $why) -Sha256 (Get-FileSha256 $Path)
+    } elseif ($verdict.Kind -eq 'modified') {
+        Add-Finding -Rule 'DISCORD-ARCHIVE' -Severity Medium -Category Discord `
+            -Title 'Discord program archive was changed' -Target $Path `
+            -Detail ('{0}. If you did not install a mod, say yes and reinstall Discord from discord.com afterwards.' -f $why) -Sha256 (Get-FileSha256 $Path)
+    }
+}
+
+function Test-DiscordModules {
+    param([string]$Modules, [hashtable]$Seen)
+
+    # Discord starts all of its modules, not just the core. Any of them can
+    # carry the injected code, and a repaired index.js would hide that.
+    foreach ($module in @(Get-ChildItem -LiteralPath $Modules -Directory -ErrorAction SilentlyContinue)) {
+        $isCore = $module.Name -like 'discord_desktop_core*'
+        $folders = @($module.FullName)
+        $folders += @(Get-ChildItem -LiteralPath $module.FullName -Directory -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
+        foreach ($folder in $folders) {
+            if ($isCore) {
+                $package = Join-Path $folder 'package.json'
+                if (Test-Path -LiteralPath $package) {
+                    $main = ''
+                    try { $main = [string](Get-TextHead -Path $package | ConvertFrom-Json -ErrorAction Stop).main } catch { }
+                    if ($main -and $main -notmatch '^(\./)?index\.js$') {
+                        Add-Finding -Rule 'DISCORD-PACKAGE' -Severity High -Category Discord `
+                            -Title 'Discord starts a different file' -Target $package `
+                            -Detail ('package.json starts {0}. The stock client starts index.js.' -f $main) -Data @{ Main = $main }
+                    }
+                }
+                foreach ($file in @(Get-ChildItem -LiteralPath $folder -File -Filter '*.asar' -ErrorAction SilentlyContinue)) {
+                    Test-DiscordArchive -Path $file.FullName -Seen $Seen
+                }
+                continue
+            }
+            foreach ($file in @(Get-ChildItem -LiteralPath $folder -File -Filter '*.js' -ErrorAction SilentlyContinue)) {
+                $key = $file.FullName.ToLowerInvariant()
+                if ($Seen.ContainsKey($key)) { continue }
+                $Seen[$key] = $true
+                $hits = @(Get-DiscordMarkerHits -Text (Get-TextHead -Path $file.FullName -Bytes 2MB))
+                if ($hits.Count -eq 0) { continue }
+                Add-Finding -Rule 'DISCORD-MODULE' -Severity High -Category Discord `
+                    -Title 'Discord module contains stealer code' -Target $file.FullName `
+                    -Detail ('{0}: {1}. Reinstall Discord from discord.com afterwards to get a clean copy.' -f $module.Name, (($hits | Select-Object -First 4) -join '; ')) `
+                    -Sha256 (Get-FileSha256 $file.FullName)
+            }
+        }
+    }
+}
+
 function Test-DiscordClient {
-    param([string[]]$Roots = @())
+    param([string[]]$Roots = @(), [string[]]$Settings = @())
 
     Start-Check 'Discord client files'
+
+    if (($null -eq $Roots -or $Roots.Count -eq 0) -and $Settings.Count -eq 0 -and $env:APPDATA) {
+        foreach ($name in @('discord', 'discordptb', 'discordcanary', 'discorddevelopment')) {
+            $Settings += (Join-Path $env:APPDATA ($name + '\settings.json'))
+        }
+    }
+    foreach ($file in $Settings) {
+        if (-not (Test-Path -LiteralPath $file)) { continue }
+        $address = @(Get-UpdateAddressOverride -Text (Get-TextHead -Path $file -Bytes 1MB)) | Select-Object -First 1
+        if ($address) {
+            Add-Finding -Rule 'DISCORD-UPDATER' -Severity Medium -Category Discord `
+                -Title 'Discord takes its updates from another server' -Target $file `
+                -Detail ('the update address is {0}. Some client mods set this; if you did not, changed files can come back after a cleanup.' -f $address)
+        }
+    }
 
     if (-not $Roots -or $Roots.Count -eq 0) {
         $Roots = @()
@@ -1329,26 +1646,16 @@ function Test-DiscordClient {
         if (-not $root -or -not (Test-Path -LiteralPath $root)) { continue }
         if (Test-QuietPath $root) { continue }
 
+        Test-DiscordPrograms -Folder $root -Seen $seen
+
         $apps = @(Get-ChildItem -LiteralPath $root -Directory -Filter 'app-*' -ErrorAction SilentlyContinue)
         foreach ($app in $apps) {
-            # A stock Discord install has no profapi.dll beside the client
-            # loader; the real one lives in System32. A copy here is a common
-            # DLL-injection drop. Report it and never touch the client files.
-            $profapi = Join-Path $app.FullName 'profapi.dll'
-            if (Test-Path -LiteralPath $profapi) {
-                $dllKey = $profapi.ToLowerInvariant()
-                if (-not $seen.ContainsKey($dllKey)) {
-                    $seen[$dllKey] = $true
-                    $dllHash = Get-FileSha256 $profapi
-                    Add-Finding -Rule 'DISCORD-DLL' -Severity High -Category Discord `
-                        -Title 'System DLL name inside the Discord client folder' -Target $profapi `
-                        -Detail ('profapi.dll is a Windows system DLL, not part of a stock Discord install. After the cleanup, change the Discord password and revoke sessions.') `
-                        -Sha256 $dllHash
-                }
-            }
+            Test-DiscordPrograms -Folder $app.FullName -Seen $seen
+            Test-DiscordResources -Folder (Join-Path $app.FullName 'resources') -Seen $seen
 
             $modules = Join-Path $app.FullName 'modules'
             if (-not (Test-Path -LiteralPath $modules)) { continue }
+            Test-DiscordModules -Modules $modules -Seen $seen
 
             $cores = @(Get-ChildItem -LiteralPath $modules -Directory -Filter 'discord_desktop_core*' -ErrorAction SilentlyContinue)
             foreach ($core in $cores) {
@@ -1362,8 +1669,13 @@ function Test-DiscordClient {
                     $key = $index.ToLowerInvariant()
                     if (-not $seen.ContainsKey($key)) {
                         $seen[$key] = $true
-                        $text = Get-TextHead -Path $index -Bytes 65536
+                        $text = Get-TextHead -Path $index -Bytes 2MB
                         $verdict = Get-DiscordClientVerdict -Text $text
+                        if ($verdict.Kind -ne 'mod' -and $text.Length -gt 100KB) {
+                            $verdict.Kind = 'suspicious'
+                            $verdict.High = $true
+                            $verdict.Reasons.Insert(0, ('it is {0}, the stock file is one line' -f (Format-Size $text.Length)))
+                        }
 
                         if ($verdict.Kind -eq 'mod') {
                             Add-Finding -Rule 'DISCORD-MOD' -Severity Info -Category Discord `
@@ -1395,7 +1707,7 @@ function Test-DiscordClient {
                     if ($seen.ContainsKey($key)) { continue }
                     $seen[$key] = $true
 
-                    $text = Get-TextHead -Path $file.FullName -Bytes 65536
+                    $text = Get-TextHead -Path $file.FullName -Bytes 2MB
                     $verdict = Get-DiscordClientVerdict -Text $text
 
                     if ($verdict.Kind -eq 'suspicious' -and $verdict.High) {
@@ -1414,6 +1726,109 @@ function Test-DiscordClient {
     }
 
     Stop-Check
+}
+
+function Get-LootCategories {
+    param([string[]]$Names)
+
+    # Stealers sort what they take into files named after it.
+    $map = @(
+        @('passwords', '(?i)^(.*[ _-])?(passwords?|logins?)([ _-].*)?\.(txt|json|csv|log)$'),
+        @('cookies', '(?i)^(.*[ _-])?cookies?([ _-].*)?\.(txt|json|csv|log)$'),
+        @('account tokens', '(?i)^(.*[ _-])?tokens?([ _-].*)?\.(txt|json|csv|log)$'),
+        @('autofill data', '(?i)^(.*[ _-])?auto[ _-]?fills?([ _-].*)?\.(txt|json|csv|log)$'),
+        @('cards', '(?i)^(.*[ _-])?(credit[ _-]?)?cards?([ _-].*)?\.(txt|json|csv|log)$'),
+        @('history', '(?i)^(.*[ _-])?history([ _-].*)?\.(txt|json|csv|log)$')
+    )
+    foreach ($entry in $map) {
+        foreach ($name in $Names) {
+            if ($name -match $entry[1]) { $entry[0]; break }
+        }
+    }
+}
+
+function Get-ArchiveNames {
+    param([string]$Path)
+
+    # Names only. Nothing is unpacked.
+    try {
+        Add-Type -AssemblyName System.IO.Compression -ErrorAction Stop
+        $stream = [IO.File]::Open($Path, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
+        try {
+            $zip = New-Object IO.Compression.ZipArchive($stream, [IO.Compression.ZipArchiveMode]::Read)
+            try { return @($zip.Entries | Select-Object -First 4000 | ForEach-Object { $_.Name }) } finally { $zip.Dispose() }
+        } finally { $stream.Dispose() }
+    } catch { return @() }
+}
+
+function Test-StolenData {
+    param(
+        [string]$Temp = $env:TEMP,
+        [string]$LocalAppData = $env:LOCALAPPDATA,
+        [string]$AppData = $env:APPDATA,
+        [string]$UserProfile = $env:USERPROFILE,
+        [string]$UserName = $env:USERNAME
+    )
+
+    Start-Check 'Stolen data left behind'
+
+    $bases = @{ Temp = $Temp; LocalAppData = $LocalAppData; AppData = $AppData }
+    foreach ($item in $script:StealerLeftovers) {
+        if (-not $bases[$item[0]]) { continue }
+        $path = Join-Path $bases[$item[0]] $item[1]
+        if ((Test-QuietPath $path) -or -not (Test-Path -LiteralPath $path)) { continue }
+        Add-Finding -Rule 'STEALER-LEFTOVER' -Severity High -Category File `
+            -Title 'Work files of a Discord stealer' -Target $path -Detail $item[2]
+    }
+
+    $advice = 'It shows what was taken. Read it in the quarantine folder, change those passwords, then delete the folder.'
+    foreach ($folder in @(@($Temp, $LocalAppData, $AppData, $UserProfile) | Where-Object { $_ } | Select-Object -Unique)) {
+        foreach ($zip in @(Get-ChildItem -LiteralPath $folder -File -Force -Filter '*.zip' -ErrorAction SilentlyContinue)) {
+            if (Test-QuietPath $zip.FullName) { continue }
+            $vault = ($UserName -and $zip.Name -ieq ($UserName + '_vault.zip'))
+            $taken = @()
+            if ($zip.Length -le 200MB) { $taken = @(Get-LootCategories -Names @(Get-ArchiveNames -Path $zip.FullName)) }
+            Add-LootFinding -Path $zip.FullName -Taken $taken -Known:$vault -Advice $advice
+        }
+    }
+
+    if ($Temp -and (Test-Path -LiteralPath $Temp)) {
+        $groups = @{}
+        $prefix = $Temp.TrimEnd('\').Length + 1
+        $files = @(Get-ChildItem -LiteralPath $Temp -File -Force -Recurse -Depth 3 -ErrorAction SilentlyContinue |
+            Where-Object { @('.txt', '.json', '.csv', '.log') -contains $_.Extension -and $_.DirectoryName.Length -gt $prefix })
+        foreach ($file in $files) {
+            $top = $file.FullName.Substring($prefix).Split('\')[0]
+            if (-not $groups.ContainsKey($top)) { $groups[$top] = New-Object System.Collections.Generic.List[string] }
+            $groups[$top].Add($file.Name)
+        }
+        foreach ($top in $groups.Keys) {
+            $path = Join-Path $Temp $top
+            if (Test-QuietPath $path) { continue }
+            Add-LootFinding -Path $path -Taken @(Get-LootCategories -Names $groups[$top].ToArray()) -Advice $advice
+        }
+    }
+
+    Stop-Check
+}
+
+function Add-LootFinding {
+    param([string]$Path, [string[]]$Taken = @(), [switch]$Known, [string]$Advice)
+
+    $Taken = @($Taken | Where-Object { $_ })
+    $secrets = @($Taken | Where-Object { @('passwords', 'cookies', 'account tokens') -contains $_ }).Count
+    $list = $Taken -join ', '
+    if ($Known) {
+        if (-not $list) { $list = 'browser data' }
+        Add-Finding -Rule 'STOLEN-DATA' -Severity High -Category File -Title 'Stolen data waiting on this PC' -Target $Path `
+            -Detail ('VVS Stealer packs browser data under this name ({0}). {1}' -f $list, $Advice)
+    } elseif ($Taken.Count -ge 4 -and $secrets -ge 2) {
+        Add-Finding -Rule 'STOLEN-DATA' -Severity High -Category File -Title 'Stolen data waiting on this PC' -Target $Path `
+            -Detail ('sorted the way stealers do it: {0}. {1}' -f $list, $Advice)
+    } elseif ($Taken.Count -eq 3 -and $secrets -ge 2) {
+        Add-Finding -Rule 'STOLEN-DATA' -Severity Medium -Category File -Title 'Files that look like stolen data' -Target $Path `
+            -Detail ('contains {0}. Say no if you exported this yourself.' -f $list)
+    }
 }
 
 function Test-FamilySignatures {
@@ -1509,6 +1924,23 @@ function Test-FamilySignatures {
 #endregion
 
 #region persistence checks
+
+function Test-IsPackedPython {
+    param([string]$Path)
+
+    # PyInstaller ends its archive with this signature.
+    try {
+        $stream = [IO.File]::Open($Path, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
+        try {
+            $size = [int][Math]::Min(65536, $stream.Length)
+            [void]$stream.Seek(-$size, [IO.SeekOrigin]::End)
+            $buffer = New-Object byte[] $size
+            $read = $stream.Read($buffer, 0, $size)
+            $tail = [Text.Encoding]::GetEncoding(28591).GetString($buffer, 0, $read)
+            return $tail.Contains(('MEI' + [char]12 + [char]11 + [char]10 + [char]11 + [char]14))
+        } finally { $stream.Dispose() }
+    } catch { return $false }
+}
 
 function Test-StartupFolders {
     param([string[]]$Folders = $null)
@@ -1620,10 +2052,26 @@ function Test-StartupFolders {
                 continue
             }
 
-            if ($extension -eq '.exe' -and -not (Test-IsSigned $file.FullName)) {
-                Add-Finding -Rule 'STARTUP-EXE' -Severity Medium -Category File `
-                    -Title 'Unsigned executable in a Startup folder' -Target $file.FullName `
-                    -Detail 'runs on every logon'
+            if (@('.exe', '.scr', '.com', '.pif') -contains $extension -and -not (Test-IsSigned $file.FullName)) {
+                # VVS Stealer and its relatives are packed Python programs that
+                # copy themselves here, and put the injection back after every
+                # Discord reinstall.
+                $hash = Get-FileSha256 $file.FullName
+                $known = ($hash -and $script:KnownHashes.ContainsKey($hash))
+                $packed = Test-IsPackedPython $file.FullName
+                $injected = @($script:Findings | Where-Object { $_.Severity -eq 'High' -and $_.Rule -match '^(DISCORD-|STOLEN-DATA|STEALER-)' }).Count -gt 0
+                $detail = 'runs on every logon'
+                if ($packed) { $detail += '; it is a packed Python program, the way most Discord stealers are built' }
+                if ($known) { $detail = 'known sample: ' + $script:KnownHashes[$hash] + '; ' + $detail }
+                elseif ($packed -and $injected) { $detail += '. Discord or stolen data on this PC shows the same infection' }
+
+                if ($known -or ($packed -and $injected)) {
+                    Add-Finding -Rule 'STARTUP-STEALER' -Severity High -Category File `
+                        -Title 'Stealer that starts with Windows' -Target $file.FullName -Detail $detail -Sha256 $hash
+                } else {
+                    Add-Finding -Rule 'STARTUP-EXE' -Severity Medium -Category File `
+                        -Title 'Unsigned executable in a Startup folder' -Target $file.FullName -Detail $detail -Sha256 $hash
+                }
             }
         }
     }
@@ -1922,8 +2370,35 @@ function Test-HostsC2File {
     }
 }
 
+function Test-ShellHandlers {
+    param([string]$Classes = 'HKCU:\Software\Classes', [string]$Environment = 'HKCU:\Environment')
+
+    # Windows starts some of its own programs with administrator rights and
+    # without asking. These per-user entries make them start something else.
+    # The SILENT stealer uses them, and Windows never creates them itself.
+    foreach ($entry in @(@('ms-settings', 'open'), @('mscfile', 'open'), @('exefile', 'open'), @('exefile', 'runas'))) {
+        $key = '{0}\{1}\shell\{2}' -f $Classes, $entry[0], $entry[1]
+        $command = ''
+        try { $command = [string](Get-Item -LiteralPath ($key + '\command') -ErrorAction Stop).GetValue('') } catch { continue }
+        if (-not $command -or $command -match '^"%1" %\*$') { continue }
+        Add-Finding -Rule 'SHELL-HANDLER' -Severity High -Category Registry `
+            -Title 'A Windows program was redirected' -Target $key `
+            -Detail ('{0} starts: {1}' -f $entry[0], $command) -Data @{ Path = $key }
+    }
+
+    $windir = ''
+    try { $windir = [string](Get-Item -LiteralPath $Environment -ErrorAction Stop).GetValue('windir') } catch { }
+    if ($windir -and $windir.TrimEnd('\') -ine $env:SystemRoot.TrimEnd('\')) {
+        Add-Finding -Rule 'WINDIR-OVERRIDE' -Severity High -Category Registry `
+            -Title 'The Windows folder was redirected for your account' -Target ($Environment + ' :: windir') `
+            -Detail $windir -Data @{ Path = $Environment; Name = 'windir' }
+    }
+}
+
 function Test-SystemTampering {
     Start-Check 'System-wide autostart tampering'
+
+    Test-ShellHandlers
 
     $appInit = @(
         'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Windows',
@@ -3969,6 +4444,17 @@ $script:RemedyRules = @{
     'DISCORD-EXTRA'          = @('Quarantine', 'Auto')
     'DISCORD-INJECTED'       = @('RepairDiscord', 'Fix')
     'DISCORD-MODIFIED'       = @('RepairDiscord', 'Review')
+    'DISCORD-PACKAGE'        = @('RepairPackage', 'Fix')
+    'DISCORD-UPDATER'        = @('RepairUpdater', 'Review')
+    'DISCORD-PROGRAM'        = @('Quarantine', 'Auto')
+    'DISCORD-APP-FOLDER'     = @('Quarantine', 'Auto')
+    'DISCORD-ARCHIVE'        = @('Quarantine', 'Auto')
+    'DISCORD-MODULE'         = @('Quarantine', 'Fix')
+    'STARTUP-STEALER'        = @('Quarantine', 'Fix')
+    'STOLEN-DATA'            = @('Quarantine', 'Auto')
+    'STEALER-LEFTOVER'       = @('Quarantine', 'Fix')
+    'SHELL-HANDLER'          = @('RemoveKey', 'Fix')
+    'WINDIR-OVERRIDE'        = @('RemoveValue', 'Fix')
     'EDITOR-EXTENSION'       = @('Quarantine', 'Fix')
     'BROWSER-EXT-FAMILY'     = @('Quarantine', 'Fix')
     'BROWSER-EXT-UNPACKED'   = @('Quarantine', 'Review')
@@ -4011,6 +4497,8 @@ $script:RemedyRules = @{
 $script:RemedyLabels = @{
     'Quarantine'            = 'move to quarantine'
     'RepairDiscord'         = 'put the original Discord loader back'
+    'RepairPackage'         = 'make Discord start index.js again'
+    'RepairUpdater'         = 'remove the update address and keep the other settings'
     'RepairProject'         = 'empty the malicious build command and keep the project'
     'RepairShortcut'        = 'remove the flag and keep the shortcut'
     'RemoveForcedExtension' = 'remove the policy that forces the extension'
@@ -4034,6 +4522,7 @@ $script:RemedyLabels = @{
 $script:RemedyOrder = @(
     'StopProcess', 'DisableService', 'UnregisterTask', 'RemoveWmiConsumer', 'RemoveForcedExtension',
     'RemoveValue', 'RemoveKey', 'SetValue', 'RemovePolicyScript', 'Quarantine', 'RepairDiscord',
+    'RepairPackage', 'RepairUpdater',
     'RepairProject', 'RepairShortcut', 'RemoveHostsLine', 'RemoveHistoryLine',
     'FlushDns', 'ClearClipboard', 'EnableDefender',
     'RemoveExclusion', 'RestoreDefenderCloud'
@@ -4741,12 +5230,12 @@ function Get-AffectedApps {
         @('(?i)\\Google\\Chrome\\', 'chrome'), @('(?i)\\Microsoft\\Edge\\', 'msedge'),
         @('(?i)\\BraveSoftware\\', 'brave'), @('(?i)\\Vivaldi\\', 'vivaldi'), @('(?i)\\Mozilla\\Firefox\\', 'firefox'),
         @('(?i)\\DiscordPTB\\', 'DiscordPTB'), @('(?i)\\DiscordCanary\\', 'DiscordCanary'),
-        @('(?i)\\DiscordDevelopment\\', 'DiscordDevelopment'), @('(?i)\\Discord\\app-', 'Discord'),
+        @('(?i)\\DiscordDevelopment\\', 'DiscordDevelopment'), @('(?i)\\Discord\\', 'Discord'),
         @('(?i)\\\.vscode\\', 'Code'), @('(?i)\\\.vscode-insiders\\', 'Code - Insiders'), @('(?i)\\\.cursor\\', 'Cursor'),
         @('(?i)\\\.windsurf\\', 'Windsurf'), @('(?i)\\\.antigravity\\', 'Antigravity'), @('(?i)\\\.positron\\', 'Positron')
     )
     foreach ($target in $Targets) {
-        if (@('Quarantine', 'RepairDiscord') -notcontains $target.Action) { continue }
+        if (@('Quarantine', 'RepairDiscord', 'RepairPackage', 'RepairUpdater') -notcontains $target.Action) { continue }
         foreach ($pair in $map) {
             if ($target.Target -match $pair[0] -and -not $apps.Contains($pair[1])) { $apps.Add($pair[1]) }
         }
@@ -5040,6 +5529,19 @@ function Invoke-Finding {
                 }
             }
 
+            'RepairPackage' {
+                $backup = Edit-FileText -Path $Finding.Target -Edit {
+                    param($text)
+                    [regex]::Replace($text, '(?i)("main"\s*:\s*)"[^"]*"', '$1"index.js"')
+                }
+                Set-RepairResult -Result $result -Original $Finding.Target -Backup $backup
+            }
+
+            'RepairUpdater' {
+                $backup = Edit-FileText -Path $Finding.Target -Edit { param($text) Remove-UpdateAddress -Text $text }
+                Set-RepairResult -Result $result -Original $Finding.Target -Backup $backup
+            }
+
             'RepairProject' {
                 $backup = Edit-FileText -Path $Finding.Target -Edit { param($text) Remove-BadBuildCommand $text }
                 Set-RepairResult -Result $result -Original $Finding.Target -Backup $backup
@@ -5166,6 +5668,9 @@ function Write-QuarantineReadme {
     $lines.Add('')
     $lines.Add('If you are sure this is malware, answer yes when the tool asks to delete')
     $lines.Add('this folder. That is permanent, and it deletes the backups too.')
+    $lines.Add('')
+    $lines.Add('account-recovery.html, one folder up, is the checklist for your accounts.')
+    $lines.Add('It is written after an infection was removed, or when you ask for it.')
     $lines.Add('')
     $lines.Add('Nothing here is uploaded anywhere.')
 
@@ -5796,14 +6301,260 @@ function Write-NextSteps {
     Write-Section 'After the cleanup'
     Write-Host '   1. Reboot.' -ForegroundColor White
     Write-Host '   2. Run the tool again. The high findings should be gone.' -ForegroundColor White
+    $reinstall = @('DISCORD-ARCHIVE', 'DISCORD-MODULE', 'DISCORD-PROGRAM')
+    if (@($script:Actions | Where-Object { $reinstall -contains $_.Rule -and $_.Result -eq 'quarantined' }).Count -gt 0) {
+        Write-Host '      Reinstall Discord from discord.com. A part of it was replaced' -ForegroundColor White
+        Write-Host '      by the malware and is now in quarantine.' -ForegroundColor White
+    }
     Write-Host '   3. Change passwords from a different device: email first,' -ForegroundColor White
     Write-Host '      then Discord (password, 2FA, Devices, remove all sessions),' -ForegroundColor White
-    Write-Host '      then Steam, Roblox, banking, exchanges and wallets.' -ForegroundColor White
+    Write-Host '      then the other accounts in the recovery checklist.' -ForegroundColor White
+    Write-Host '   4. On Discord, open Settings, Content & Social, Ignored accounts.' -ForegroundColor White
+    Write-Host '      The spam bot hides your friends there so you miss their warnings.' -ForegroundColor White
     Write-Host ''
     Write-Host '   Removing the file does not log the attacker out. A password change' -ForegroundColor DarkGray
     Write-Host '   does not end an open session. Revoking the sessions is the step' -ForegroundColor DarkGray
     Write-Host '   that matters.' -ForegroundColor DarkGray
+
+    $path = Write-RecoveryGuide -Infected
+    if ($path) {
+        Write-Host ''
+        Write-InfoLine ('Recovery checklist for this PC: ' + $path) 'Green'
+        Write-InfoLine 'It stays there when you delete the quarantine folder.' 'DarkGray'
+    }
 }
+
+#endregion
+
+#region account recovery
+
+function Get-AccountExposure {
+    param(
+        [string]$LocalAppData = $env:LOCALAPPDATA,
+        [string]$AppData = $env:APPDATA,
+        [string[]]$SteamFolders = $null
+    )
+
+    # Lists the places the stealers behind this spam read, when they exist on
+    # this PC. Only names of folders and files are looked at. Nothing is
+    # opened, so no password, cookie or token is ever read here.
+    $list = New-Object System.Collections.Generic.List[object]
+    $add = {
+        param($group, $name, $detail)
+        $list.Add([pscustomobject]@{ Group = $group; Name = $name; Detail = $detail })
+    }
+
+    $wallets = @{
+        'nkbihfbeogaeaoehlefnkodbefgpgknn' = 'MetaMask'
+        'ejbalbakoplchlghecdalmeeeajnimhm' = 'MetaMask'
+        'bfnaelmomeimhlpmgjnjophhpkkoljpa' = 'Phantom'
+        'hnfanknocfeofbddgcijnmhnfnkdnaad' = 'Coinbase Wallet'
+        'egjidjbpglichdcondbcbdnbeeppgdph' = 'Trust Wallet'
+        'fhbohimaelbohpjbbldcngcnapndodjp' = 'Binance Wallet'
+        'aholpfdialjgjfhomihkjbmgjidlcdno' = 'Exodus'
+    }
+
+    $browsers = @()
+    if ($LocalAppData) {
+        $browsers += , @('Google Chrome', (Join-Path $LocalAppData 'Google\Chrome\User Data'))
+        $browsers += , @('Microsoft Edge', (Join-Path $LocalAppData 'Microsoft\Edge\User Data'))
+        $browsers += , @('Brave', (Join-Path $LocalAppData 'BraveSoftware\Brave-Browser\User Data'))
+        $browsers += , @('Vivaldi', (Join-Path $LocalAppData 'Vivaldi\User Data'))
+        $browsers += , @('Yandex Browser', (Join-Path $LocalAppData 'Yandex\YandexBrowser\User Data'))
+    }
+    if ($AppData) {
+        $browsers += , @('Opera', (Join-Path $AppData 'Opera Software\Opera Stable'))
+        $browsers += , @('Opera GX', (Join-Path $AppData 'Opera Software\Opera GX Stable'))
+    }
+    foreach ($browser in $browsers) {
+        if (-not (Test-Path -LiteralPath $browser[1])) { continue }
+        $profiles = @($browser[1]) + @(Get-ChildItem -LiteralPath $browser[1] -Directory -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
+        $profiles = @($profiles | Where-Object { Test-Path -LiteralPath (Join-Path $_ 'Login Data') })
+        if ($profiles.Count -eq 0) { continue }
+        & $add 'Browser' $browser[0] ('{0} profile(s): saved passwords, and every site you were signed in to' -f $profiles.Count)
+        $found = @()
+        foreach ($folder in $profiles) {
+            foreach ($id in $wallets.Keys) {
+                if ((Test-Path -LiteralPath (Join-Path $folder ('Extensions\' + $id))) -or
+                    (Test-Path -LiteralPath (Join-Path $folder ('Local Extension Settings\' + $id)))) { $found += $wallets[$id] }
+            }
+        }
+        foreach ($name in @($found | Sort-Object -Unique)) { & $add 'Wallet' $name ('extension in {0}' -f $browser[0]) }
+    }
+    if ($AppData) {
+        $firefox = Join-Path $AppData 'Mozilla\Firefox\Profiles'
+        $count = @(Get-ChildItem -LiteralPath $firefox -Directory -ErrorAction SilentlyContinue |
+            Where-Object { (Test-Path -LiteralPath (Join-Path $_.FullName 'logins.json')) -or (Test-Path -LiteralPath (Join-Path $_.FullName 'cookies.sqlite')) }).Count
+        if ($count -gt 0) { & $add 'Browser' 'Mozilla Firefox' ('{0} profile(s): saved passwords, and every site you were signed in to' -f $count) }
+
+        foreach ($pair in @(@('Discord', 'discord'), @('Discord PTB', 'discordptb'), @('Discord Canary', 'discordcanary'))) {
+            if (Test-Path -LiteralPath (Join-Path $AppData ($pair[1] + '\Local Storage\leveldb'))) { & $add 'Discord' $pair[0] 'the token that keeps the account signed in' }
+        }
+        $apps = @(
+            @('Chat', 'Telegram', 'Telegram Desktop\tdata', 'the open session'),
+            @('Games', 'Minecraft', '.minecraft\launcher_accounts.json', 'the launcher session'),
+            @('Games', 'Minecraft', '.minecraft\launcher_accounts_microsoft_store.json', 'the launcher session'),
+            @('Wallet', 'Exodus', 'Exodus\exodus.wallet', 'the wallet files'),
+            @('Wallet', 'Atomic Wallet', 'atomic\Local Storage\leveldb', 'the wallet files'),
+            @('Wallet', 'Electrum', 'Electrum\wallets', 'the wallet files'),
+            @('Wallet', 'Bitcoin Core', 'Bitcoin\wallets', 'the wallet files'),
+            @('Wallet', 'Guarda', 'Guarda\Local Storage\leveldb', 'the wallet files'),
+            @('Wallet', 'Coinomi', 'Coinomi\Coinomi\wallets', 'the wallet files')
+        )
+        foreach ($app in $apps) {
+            if (Test-Path -LiteralPath (Join-Path $AppData $app[2])) { & $add $app[0] $app[1] $app[3] }
+        }
+    }
+    if ($LocalAppData -and (Test-Path -LiteralPath (Join-Path $LocalAppData 'Roblox\LocalStorage\RobloxCookies.dat'))) {
+        & $add 'Games' 'Roblox' 'the cookie that keeps the account signed in'
+    }
+
+    if ($null -eq $SteamFolders) {
+        $SteamFolders = @()
+        try { $SteamFolders += [string](Get-Item -LiteralPath 'HKCU:\Software\Valve\Steam' -ErrorAction Stop).GetValue('SteamPath') } catch { }
+        if (${env:ProgramFiles(x86)}) { $SteamFolders += (Join-Path ${env:ProgramFiles(x86)} 'Steam') }
+    }
+    foreach ($folder in $SteamFolders) {
+        if ($folder -and (Test-Path -LiteralPath (Join-Path $folder 'config\loginusers.vdf'))) { & $add 'Games' 'Steam' 'the session files'; break }
+    }
+
+    # Two files or two browsers can point at the same thing.
+    $seen = @{}
+    foreach ($item in $list) {
+        $key = $item.Group + '|' + $item.Name + '|' + $item.Detail
+        if (-not $seen.ContainsKey($key)) { $seen[$key] = $true; $item }
+    }
+}
+
+function Get-RecoverySteps {
+    param([object[]]$Exposure = @(), [switch]$Infected)
+
+    $names = @($Exposure | ForEach-Object { $_.Name })
+    $groups = @($Exposure | ForEach-Object { $_.Group })
+    $step = { param($title, $lines) [pscustomobject]@{ Title = $title; Lines = @($lines) } }
+
+    $clean = @('Reboot and run the tool again until nothing high is left. A password typed on an infected PC is stolen again.')
+    if (-not $Infected) { $clean = @('This scan did not remove an infection. The account can still be stolen: the theft may have happened days ago, on another PC, through a fake login page or through a QR code you approved.') }
+    & $step 'Start from a clean place' ($clean + 'Do the steps below on a different device, such as your phone.')
+
+    & $step 'Email first' @(
+        'Change the password of the mailbox that belongs to your Discord account and sign out its other sessions.',
+        'Delete forwarding addresses and mail rules you did not create. They hide the warnings Discord sends.',
+        'If the attacker changed the address of your Discord account, look for the message from Discord in the old mailbox, also in spam. Its undo link works for 48 hours. A real one starts with https://discord.com/wasntme/')
+    & $step 'Discord' @(
+        'Change the password. Use one you have never used before.',
+        'Settings, Devices: sign out every device you do not know. If in doubt, sign out all of them.',
+        'Settings, Authorized Apps: remove every app you do not know.',
+        'Turn two-factor authentication on. If it was on already, make new backup codes, because the old ones may be stolen.',
+        'Settings, Content & Social, Ignored accounts: put your friends back. The spam bot ignores them so that you do not see their warnings.',
+        'If you own or moderate servers, look for new webhooks, bots and roles.',
+        'Never approve a login or scan a QR code that somebody sent you.')
+    & $step 'Tell people' @(
+        'Warn your friends somewhere else that the MrBeast message was not from you, and delete the ones you can still see.',
+        'If you cannot get in, write to Discord at https://dis.gd/hackedaccount. Discord never offers help in a direct message.')
+
+    if ($groups -contains 'Browser') {
+        & $step 'Passwords saved in the browser' @(
+            ('Found on this PC: {0}.' -f (@($Exposure | Where-Object { $_.Group -eq 'Browser' } | ForEach-Object { $_.Name }) -join ', ')),
+            'Change every password that was saved there, starting with bank, shops and social media.',
+            'On each important site use "sign out of all devices". A stolen cookie keeps working after a password change on some sites.',
+            'Call your bank if a card was saved in the browser.')
+    }
+    if ($groups -contains 'Wallet') {
+        & $step 'Crypto wallets' @(
+            ('Found on this PC: {0}.' -f (@($Exposure | Where-Object { $_.Group -eq 'Wallet' } | ForEach-Object { $_.Name } | Sort-Object -Unique) -join ', ')),
+            'Do this today. Make a new wallet with a new recovery phrase on a clean device and move the funds there. A new password on the old wallet does not help.')
+    }
+    $other = @()
+    if ($names -contains 'Steam') { $other += 'Steam: change the password, then Steam Guard, Manage, "Deauthorize all devices". Delete an API key you did not make.' }
+    if ($names -contains 'Roblox') { $other += 'Roblox: change the password, then Settings, Security, "Log out of all other sessions".' }
+    if ($names -contains 'Minecraft') { $other += 'Minecraft: change the password of the Microsoft account and use "Sign me out" on its security page.' }
+    if ($names -contains 'Telegram') { $other += 'Telegram: Settings, Devices, "Terminate all other sessions", then set a two-step password.' }
+    if ($other.Count -gt 0) { & $step 'Games and chat on this PC' $other }
+
+    & $step 'A day later' @(
+        'Check Devices and Authorized Apps on Discord once more. If a new spam message was sent after all of this, the attacker still has a way in: start again with the first step.')
+}
+
+function New-RecoveryHtml {
+    param([object[]]$Exposure = @(), [switch]$Infected)
+
+    $css = @'
+:root { color-scheme: light dark; --bg: #f2f5f7; --card: #fff; --text: #172026; --muted: #566571; --line: #d8e0e6; --brand: #0e5968; }
+@media (prefers-color-scheme: dark) { :root { --bg: #0d1317; --card: #151e24; --text: #e7eef2; --muted: #9db0bc; --line: #293843; --brand: #7bd3de; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 "Segoe UI", Roboto, Arial, sans-serif; }
+main { max-width: 760px; margin: 0 auto; padding: 28px 20px; }
+h1 { margin: 0 0 6px; font-size: 28px; line-height: 1.2; }
+h2 { margin: 0 0 8px; font-size: 18px; }
+p { margin: 0 0 14px; }
+.muted { color: var(--muted); font-size: 14px; }
+section { background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--brand); border-radius: 8px; padding: 16px 18px; margin: 0 0 14px; }
+label { display: flex; gap: 10px; padding: 5px 0; overflow-wrap: anywhere; }
+input { flex: none; width: 18px; height: 18px; margin: 3px 0 0; }
+input:checked + span { color: var(--muted); text-decoration: line-through; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+td { padding: 7px 8px 7px 0; border-top: 1px solid var(--line); vertical-align: top; }
+@media print { body { background: #fff; color: #000; } section { break-inside: avoid; } }
+'@
+
+    $html = New-Object Text.StringBuilder
+    foreach ($line in @('<!doctype html>', '<html lang="en">', '<head>', '<meta charset="utf-8">',
+            '<meta name="viewport" content="width=device-width, initial-scale=1">', '<title>Account recovery checklist</title>',
+            '<style>', $css, '</style>', '</head>', '<body>', '<main>', '<h1>Get your accounts back</h1>')) { [void]$html.AppendLine($line) }
+    [void]$html.AppendLine('<p class="muted">Made on this PC on ' + (Get-Date).ToString('yyyy-MM-dd HH:mm') + ' by MrBeast Discord Scam Remover ' + $script:Version + '. Print it or send it to your phone, then work from top to bottom.</p>')
+
+    $number = 0
+    foreach ($step in @(Get-RecoverySteps -Exposure $Exposure -Infected:$Infected)) {
+        $number++
+        [void]$html.AppendLine('<section><h2>' + $number + '. ' + (ConvertTo-HtmlText $step.Title) + '</h2>')
+        foreach ($line in $step.Lines) { [void]$html.AppendLine('<label><input type="checkbox"><span>' + (ConvertTo-HtmlText $line) + '</span></label>') }
+        [void]$html.AppendLine('</section>')
+    }
+
+    if ($Exposure.Count -gt 0) {
+        [void]$html.AppendLine('<section><h2>What this malware could read here</h2><table>')
+        foreach ($item in $Exposure) {
+            [void]$html.AppendLine('<tr><td>' + (ConvertTo-HtmlText $item.Group) + '</td><td><strong>' + (ConvertTo-HtmlText $item.Name) + '</strong></td><td>' + (ConvertTo-HtmlText $item.Detail) + '</td></tr>')
+        }
+        [void]$html.AppendLine('</table></section>')
+    }
+    [void]$html.AppendLine('<p class="muted">The tool only looked whether these programs are installed. It opened none of their files. This page has no scripts, loads nothing and was not uploaded. It names programs on this PC, so do not post it in public.</p>')
+    foreach ($line in @('</main>', '</body>', '</html>')) { [void]$html.AppendLine($line) }
+    return $html.ToString()
+}
+
+function Write-RecoveryGuide {
+    param([switch]$Infected)
+
+    # Beside the quarantine folders, so it is still there after they are gone.
+    try {
+        if (-not (Test-Path -LiteralPath $script:QuarantineRoot)) { New-Item -ItemType Directory -Path $script:QuarantineRoot -Force -ErrorAction Stop | Out-Null }
+        $path = Join-Path $script:QuarantineRoot 'account-recovery.html'
+        $markup = New-RecoveryHtml -Exposure @(Get-AccountExposure) -Infected:$Infected
+        [IO.File]::WriteAllText($path, $markup, (New-Object Text.UTF8Encoding($false)))
+        $script:RecoveryPath = $path
+        return $path
+    } catch { return '' }
+}
+
+function Show-RecoveryOffer {
+    # An account can be hijacked while this PC is clean: through a QR code, a
+    # fake login page or another computer. Those people need the steps too.
+    if (-not $script:CanPrompt -or $script:RecoveryPath) { return }
+
+    Write-Section 'Did your Discord account send the MrBeast message?'
+    Write-InfoLine 'A clean PC does not mean a safe account. The checklist covers Discord, email and the programs on this PC.' 'Gray'
+    if ((Get-Answer 'Write a recovery checklist for this PC?' 'N') -ne 'Y') { return }
+    $path = Write-RecoveryGuide
+    if (-not $path) { Write-InfoLine 'Could not write the checklist.' 'Red'; return }
+    Write-InfoLine ('Saved: ' + $path) 'Green'
+    try { Start-Process -FilePath $path -ErrorAction Stop } catch { }
+}
+
+#endregion
+
+#region report
 
 function New-ReportHtml {
     param($Report)
@@ -6343,6 +7094,7 @@ function Invoke-Main {
     Test-LauncherFiles
     Test-PayloadFiles
     Test-DiscordClient
+    Test-StolenData
     Test-EditorExtensions
     Test-FamilySignatures
     Test-JavaSideload
@@ -6386,6 +7138,8 @@ function Invoke-Main {
             Write-Host '   Nothing here has a safe automatic fix. Read the note under each finding.' -ForegroundColor Yellow
         }
     }
+
+    Show-RecoveryOffer
 
     Write-Host ''
     if ($script:CanPrompt) {

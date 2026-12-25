@@ -10,7 +10,7 @@ It is one PowerShell file and one `.cmd` you double-click. No installer, no acco
 
 ```text
   +--------------------------------------------------------------------+
-  |  MrBeast Discord Scam Remover 3.2.0                                |
+  |  MrBeast Discord Scam Remover 3.3.0                                |
   |  MrBeast scam malware and AdobeARM implant: find and remove        |
   +--------------------------------------------------------------------+
 
@@ -38,7 +38,7 @@ It is one PowerShell file and one `.cmd` you double-click. No installer, no acco
   ...
   Verifying the cleanup
   ---------------------
-   Re-ran 24 removal checks: nothing from this family remains.
+   Re-ran 25 removal checks: nothing from this family remains.
   Quarantine folder: C:\Users\you\MrBeastScam_Quarantine\20261214-153000
   Report: C:\Users\you\MrBeastScam_Quarantine\20261214-153000\report.html
   Delete this quarantine folder for good? [y/N]
@@ -83,8 +83,8 @@ So this is the tool I wanted at the start, plus the notes I took along the way. 
 
 You need Windows 10 or 11. PowerShell 5.1 is already installed on both.
 
-1. Open the [Releases](../../releases) page and download the latest `MrBeast-Discord-Scam-Remover-3.2.0.zip`.
-2. Extract the zip anywhere. Desktop is fine. The archive has one top-level folder, so WinRAR and Explorer both unpack everything inside `MrBeast-Discord-Scam-Remover-3.2.0`.
+1. Open the [Releases](../../releases) page and download the latest `MrBeast-Discord-Scam-Remover-3.3.0.zip`.
+2. Extract the zip anywhere. Desktop is fine. The archive has one top-level folder, so WinRAR and Explorer both unpack everything inside `MrBeast-Discord-Scam-Remover-3.3.0`.
 3. Double-click **`MrBeast-Discord-Scam-Remover.cmd`**.
 4. Let Windows ask for administrator rights. Scheduled tasks, services and WMI cannot be read without them. If you refuse, the tool still runs and skips those checks.
 5. Read the findings, then answer the questions. Confirmed infection items get one question. Items that could be yours are asked about one by one, and the default is no. The tool removes and repairs what you agreed to, re-checks its removal rules and records whether anything is left. Then it opens the folder with `report.html`, a readable summary you can open in a browser, plus `README.txt` and `manifest.csv`. The last question is whether to delete that folder. The default is no.
@@ -120,7 +120,19 @@ There is no `irm ... | iex` one-liner in this project, on purpose. This tool exi
 
 It also checks `AppInit_DLLs`, `Winlogon` shell and userinit, `Image File Execution Options`, `SilentProcessExit`, a redirected Startup folder, the hosts file for C2 addresses and domains, the DNS cache, and live connections to the five known C2 addresses. A changed `Winlogon` value goes back to the Windows default, a `SilentProcessExit` monitor and C2 lines in the hosts file are removed, and a program connected to a C2 address is stopped. The others can be set by real software, so the tool asks first.
 
-It also checks the Discord client itself. Token stealers often replace the `discord_desktop_core\index.js` loader inside Discord. A stock install is one line; a modified file with token, webhook, network or code-evaluation indicators is a High finding, and so is `profapi.dll` inside a Discord `app-*` folder, since that system DLL does not belong there. After one yes the tool closes Discord if you allow it, saves a copy of the modified loader, puts the original line back and quarantines the DLL. An unknown change is asked about first. Known client mods such as BetterDiscord and Vencord are reported as Info and left alone. If Discord does not start afterwards, reinstall it from discord.com. Either way, change the password and revoke sessions.
+**The whole Discord client.** A hijacked account keeps sending the spam because stealers change the Discord program itself. Since version 3.3.0 the tool checks all of it, in Discord, PTB, Canary and Development:
+
+- **Start file.** `discord_desktop_core\index.js` is one line in a stock client, and `package.json` must start it. A changed file is repaired and a copy is saved.
+- **Archives.** `app.asar` and `core.asar` hold a SHA-256 checksum for every file inside. The tool compares them, so a change inside the archive shows.
+- **Modules and start folder.** Injected code in any module, such as `discord_voice`, or a `resources\app` folder that starts before the real client.
+- **Programs and DLLs.** Discord signs all of its programs. An unsigned one is asked about; a Windows system name such as `profapi.dll` or `version.dll` is High.
+- **Update address.** A setting that makes Discord take its updates from another server is asked about.
+
+Code that sends data to a webhook, watches logins, cards or QR codes, or asks for the account token is a High finding. Known client mods such as BetterDiscord and Vencord are reported as Info and left alone, and an unknown change is asked about first. The tool closes Discord only if you allow it. If an archive or a module had to go, reinstall Discord from discord.com. Either way, change the password and revoke sessions.
+
+**Stolen data and restarts.** Stealers collect passwords, cookies and tokens in a folder or a zip before they send it. A copy that is still on the PC is found and moved to quarantine, where it shows you which accounts were taken. An unsigned program in the Startup folder can put the Discord change back after every reinstall; known samples and packed Python programs are recognised there. Per-user entries that make a Windows tool start the malware with administrator rights are removed.
+
+**Recovery checklist.** After a cleanup the tool writes `account-recovery.html` for your PC. It names the browsers, wallets, games and chat programs that were in reach, and lists the steps in order. The tool only looks whether those programs are there and opens none of their files. If the scan is clean but your account sent the spam, it offers the same list. The steps are also online: [My Discord account sent a MrBeast scam message](https://pace1337.github.io/MrBeast-Discord-Scam-Remover/discord-account-sent-mrbeast-scam.html).
 
 The wider family is covered too. Running `Berok.exe` or `Retev.exe` processes are stopped. `domain_actions.dll` and `well_known_domains.dll` in the Edge profile `Domain Actions` and `Well Known Domains` folders are quarantined when they are confirmed. A malicious Visual Studio `PreBuildEvent` is emptied and the project file is kept. Scheduled tasks that run from a user-writable folder, and an infected Windows SDK `windows.h` or `imgui_impl_win32.cpp`, are asked about; for those source files you then restore a clean copy. Very recent writes to browser saved-password files and the Discord token store are only reported, because the files are yours.
 

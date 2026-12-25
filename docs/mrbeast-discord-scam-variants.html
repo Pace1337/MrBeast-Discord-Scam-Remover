@@ -83,7 +83,7 @@
           <tr><th>Layer</th><th>What it looks for</th><th>Weight</th></tr>
         </thead>
         <tbody>
-          <tr><td>Known hash</td><td>The four samples from the analysis</td><td>Absolute</td></tr>
+          <tr><td>Known hash</td><td>The four samples from the analysis, and six of VVS Stealer, NyxStealer and Cipher</td><td>Absolute</td></tr>
           <tr><td>Exact size</td><td>5,938,176 bytes, 581,335 bytes</td><td>High</td></tr>
           <tr><td>Filename</td><td><code>[A-Z]\d{3}\.ps1</code> in a temp folder</td><td>Strong</td></tr>
           <tr><td>Script content</td><td><code>ScriptBlock::Create</code>, <code>VirtualAlloc</code> + <code>CreateThread</code>, <code>DownloadData</code>, <code>AesManaged</code> + <code>FromBase64String</code>, <code>GetConsoleWindow</code> + <code>ShowWindow</code>, <code>TR1991</code></td><td>Strong</td></tr>
@@ -97,6 +97,10 @@
           <tr><td>Geaix/Alpme editor extension</td><td>Brand folder names or family endpoints and markers in the first or last 256 KB of <code>extension.js</code>, in VS Code, VS Code Insiders, Antigravity, Cursor, Windsurf and Positron extension folders</td><td>High, quarantined</td></tr>
           <tr><td>Fake Java runtime sideload</td><td><code>jli.dll</code> in <code>%TEMP%</code> folders named <code>&lt;prefix&gt;_&lt;hex&gt;</code> or <code>&lt;prefix&gt;-&lt;hex&gt;</code>: known fake hash or unsigned</td><td>Known hash or unsigned: High, DLL quarantined. Signed DLL and sibling files: asked about. <code>javaw</code> or <code>java</code> running from that folder: High, stopped</td></tr>
           <tr><td>Fake AI domains</td><td>Geaix/Alpme delivery and C2 domains in the DNS cache</td><td>Low trace; not added to hosts or firewall</td></tr>
+          <tr><td>Discord client</td><td>Start file, modules, <code>app.asar</code> and <code>core.asar</code> with their own checksums, <code>resources\app</code>, unsigned programs, system DLL names, update address</td><td>Stealer code or a system DLL name: High. Any other change: asked about. Known mods: Info</td></tr>
+          <tr><td>Stolen data</td><td><code>&lt;user&gt;_vault.zip</code>, work folders of NyxStealer, Cipher and SILENT, folders and zips sorted into passwords, cookies, tokens, autofill, cards and history</td><td>Known name or four kinds of data: High. Three kinds: asked about</td></tr>
+          <tr><td>Startup copy</td><td>Unsigned program in the Startup folder: known hash, or a packed Python program</td><td>Known hash, or packed Python on a PC with a changed Discord: High. Otherwise asked about</td></tr>
+          <tr><td>Redirected Windows programs</td><td><code>ms-settings</code>, <code>mscfile</code> and <code>exefile</code> commands and a <code>windir</code> value for the current user</td><td>High, removed</td></tr>
           <tr><td>Known processes</td><td>Running <code>Berok.exe</code> or <code>Retev.exe</code></td><td>High, stopped</td></tr>
           <tr><td>Scheduled tasks</td><td>Commands from user-writable folders or with a long encoded argument</td><td>Asked about; hidden or encoded command lines are scored High and removed</td></tr>
           <tr><td>Network</td><td>Live connections to the five C2 addresses, hosts file entries, the 27 C2 domains in the hosts file or DNS cache</td><td>A connected program is stopped, C2 lines leave the hosts file and the DNS cache can be cleared; domains and addresses are blocked during the cleanup</td></tr>
@@ -211,11 +215,12 @@
       <li><strong>Fileless stages.</strong> The <code>.bba</code> shellcode never touches the disk. There is no file to find. It lives in the memory of the PowerShell process and disappears when that process ends.</li>
       <li><strong>Data theft.</strong> The tool can tell you what ran. It cannot tell you what was sent.</li>
       <li><strong>New C2 infrastructure.</strong> The hosts-file block and firewall rules cover the known addresses and domains only, and the hosts block is written only in an elevated window when you confirm the cleanup.</li>
-      <li><strong>Automatic repair of other software.</strong> The tool repairs the Discord loader, changed scripts, project build events, browser shortcuts and the hosts file. It cannot rebuild an SDK header or a library file: it can move the infected file away, and you restore a clean copy. Browser and Discord credential-store writes are only reported.</li>
+      <li><strong>Automatic repair of other software.</strong> The tool repairs the Discord start file, project build events, browser shortcuts and the hosts file. It cannot rebuild a Discord archive, an SDK header or a library file: it can move the infected file away, and you restore a clean copy. Browser and Discord credential-store writes are only reported.</li>
       <li><strong>An ordinary install one-liner.</strong> A plain <code>irm ... | iex</code> command without hidden or encoded PowerShell, a remote script host or the browser-cache trick is not treated as a ClickFix lure. PowerShell history is checked only in the last 5,000 lines, with multi-line windows only for strong fake verification markers. Script-block traces are missed when logging is disabled or the block is split across multiple 4104 events.</li>
       <li><strong>A repacked editor extension.</strong> New brand names, new endpoint strings or markers outside the first and last 256 KB of <code>extension.js</code> are not matched. Brand folder matches are name-based.</li>
       <li><strong>A fake AI domain that left the DNS cache.</strong> Those domains are reported from the DNS cache only and are never added to the hosts block or firewall rules.</li>
       <li><strong>A clean repacked browser extension.</strong> Family matching uses names, manifest metadata and the first and last 128 KB of up to 40 JavaScript files per installed extension. New brands, new endpoints or markers outside those edges are not matched. The policy check covers the listed browser keys and Firefox <code>policies.json</code>, not every Chromium fork, and an official store-installed extension is only asked about unless it matches the family.</li>
+      <li><strong>A Discord archive that was packed again.</strong> The checksums are part of the archive, so a careful attacker can renew them. The search for stealer code still applies, unless that code is hidden as well.</li>
       <li><strong>Hidden exclusions.</strong> Defender exclusions can only be read in an administrator window and while Defender is on.</li>
       <li><strong>Domain-managed logon scripts.</strong> The logon hook check reads the current user and the local policy files. Scripts pushed by a company domain are not listed, and a hook you or your administrator set is Medium: the tool asks, and the default is no.</li>
     </ul>
@@ -251,6 +256,7 @@
   <section>
     <h2>Keep reading</h2>
     <p>
+      <a href="discord-account-sent-mrbeast-scam.html">My Discord account sent a MrBeast scam message</a> ·
       <a href="remove-mrbeast-discord-scam.html">How to remove the MrBeast Discord scam malware</a> ·
       <a href="adobearm-s836-removal.html">AdobeARM.exe, S836.ps1 and curandle.txt explained</a> ·
       <a href="mrbeast-discord-scam-analysis.html">Full chain analysis with hashes</a> ·
@@ -262,7 +268,7 @@
 
 <footer>
   <div class="wrap">
-    <p><a href="index.html">Home</a> · <a href="remove-mrbeast-discord-scam.html">Removal guide</a> · <a href="adobearm-s836-removal.html">AdobeARM files</a> · <a href="mrbeast-discord-scam-analysis.html">Full analysis</a> · <a href="mrbeast-discord-scam-variants.html">Variants</a></p>
+    <p><a href="index.html">Home</a> · <a href="remove-mrbeast-discord-scam.html">Removal guide</a> · <a href="discord-account-sent-mrbeast-scam.html">Account recovery</a> · <a href="adobearm-s836-removal.html">AdobeARM files</a> · <a href="mrbeast-discord-scam-analysis.html">Full analysis</a> · <a href="mrbeast-discord-scam-variants.html">Variants</a></p>
     <p>MrBeast Discord Scam Remover · MIT license · 2026 · maintained by <a href="https://github.com/Pace1337">Pace1337</a></p>
     <p>The tool targets one malware family. It is not an antivirus and it cannot clean other infections or restore stolen credentials.</p>
   </div>

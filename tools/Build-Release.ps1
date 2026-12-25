@@ -5,7 +5,7 @@
 #
 # CI passes the version from the tag. Locally, the default is fine.
 param(
-    [string]$Version = '3.1.0'
+    [string]$Version = '3.2.0'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -28,7 +28,7 @@ Copy-Item -LiteralPath (Join-Path $root 'src\MrBeast-Discord-Scam-Remover.ps1') 
 Copy-Item -LiteralPath (Join-Path $root 'docs\MRBEAST-DISCORD-SCAM-REMOVAL.md') -Destination (Join-Path $stage 'MRBEAST-DISCORD-SCAM-REMOVAL.md')
 
 $readme = @'
-MrBeast Discord Scam Remover 3.1.0
+MrBeast Discord Scam Remover 3.2.0
 by Pace1337
 
 Double-click MrBeast-Discord-Scam-Remover.cmd.
@@ -38,7 +38,7 @@ what it found. Nothing changes until you answer its questions:
 
 1. Confirmed infection. One yes stops the malware, moves its files to
    quarantine, removes its scheduled tasks, Run values, logon hooks and
-   extensions, and repairs what it changed: the Discord loader, your scripts,
+   extensions, and repairs what it changed: the Discord loader,
    project files, browser shortcuts, the hosts file and Windows settings.
 2. Items that could be yours, such as an unsigned program or a service in a
    user folder. The tool asks about each one. The default is no.
@@ -61,10 +61,7 @@ Defender have nothing to put back.
 What it covers: the MrBeast loader and AdobeARM implant, a modified Discord
 client, ClickFix lures on the clipboard and in your history, fake AI coding
 editor extensions, fake Java runtime DLLs, hijacked browser extensions,
-policies and shortcuts, and the 2026 campaigns that use the same trick: the
-fake PDF Viewer AI agent, TerminalFix, ClickFix DLL sideloading, the KongTuke
-worm (SUOMIRAT), CrashFix (NexShield, ModeloRAT), and the fake game cheats and
-GTA 6 installers that carry Mops Stealer or REVSTEALER. It also reads hidden
+policies and shortcuts, and the giveaway kit programs. It also reads hidden
 logon hooks such as logon scripts, AutoRun and local Group Policy scripts, and
 repairs Windows Defender exclusions and other settings that malware weakens.
 
@@ -75,9 +72,7 @@ Prefetch, BAM and the PowerShell event log are evidence. They are reported and
 left alone.
 
 Removing the malware does not log the attacker out. Reboot, run the tool again,
-then change your passwords from another device and revoke every session. If
-SUOMIRAT was found, disconnect the PC from the network and run the tool on
-every PC that shares folders with it.
+then change your passwords from another device and revoke every session.
 
 There are no switches to remember.
 

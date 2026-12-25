@@ -4,7 +4,7 @@ The short version: scan for the fake giveaway malware, say yes to remove and rep
 
 ## 1. Get the tool
 
-Download the latest `MrBeast-Discord-Scam-Remover-3.1.0.zip` from the Releases page and extract it. Inside the folder you get four files; two of them are the tool.
+Download the latest `MrBeast-Discord-Scam-Remover-3.2.0.zip` from the Releases page and extract it. Inside the folder you get four files; two of them are the tool.
 
 ## 2. Unblock it, if Windows asks
 
@@ -23,7 +23,7 @@ The tool prints what it is checking. A line that ends with `clean` means nothing
 Since version 3.0.0 the tool resolves what it finds instead of only listing it. Every finding falls into one of these groups:
 
 - **Confirmed infection, one question.** Files and folders move to quarantine. Running malware is stopped. Run values, scheduled tasks, WMI consumers, logon hooks and forced extensions are removed. Changed Windows settings such as `Winlogon\Shell` go back to their default.
-- **Repaired, not deleted.** A modified Discord loader gets its original line back. The worm block is cut out of your scripts. A malicious `PreBuildEvent` is emptied and the project stays. A bad launch flag is taken off a browser shortcut. C2 lines are removed from the hosts file. These are part of the same question.
+- **Repaired, not deleted.** A modified Discord loader gets its original line back. A malicious `PreBuildEvent` is emptied and the project stays. A bad launch flag is taken off a browser shortcut. C2 lines are removed from the hosts file. These are part of the same question.
 - **Could be yours, asked one by one.** Unsigned programs, unknown tasks, a service in a user folder, unpacked extensions, debugger entries, your own logon script, broad Defender exclusions, SmartScreen or Windows Defender turned off, or a blocked Task Manager. The default is no.
 - **Leftover traces, one question.** The pasted command in the Run dialog, File Explorer address bar and PowerShell history, and bad domains in the DNS cache.
 - **Evidence, left alone.** Prefetch, BAM, the PowerShell event log, recent writes to saved-password files, the Discord token store and known Discord mods. They are proof or your own choice, and there is nothing to remove.
@@ -36,7 +36,7 @@ It also looks for indicators from the wider family. Strong markers and C2 domain
 
 Version 2.6.0 also checks three things from the 2026 wave:
 
-- **Clipboard lure.** A ClickFix-style command on the clipboard (hidden or encoded PowerShell download-and-run, remote `mshta` or `msiexec`, remote `regsvr32`/`rundll32`, the browser-cache batch trick or fake verification ZIP names) is a `MEDIUM` finding with a clear action. A plain `irm ... | iex` install one-liner is ignored unless another signal is present. Lures that reference the 2026 AI agent campaign domain `wln.ink` or its `run-ai.ps1` / `prompt-default.json` runner are scored as ClickFix lures too. The same patterns in Run dialog history and the last 5,000 lines of PowerShell history (`ConsoleHost_history.txt`) are `LOW` traces and can be cleaned after one yes, with a copy saved first.
+- **Clipboard lure.** A ClickFix-style command on the clipboard (hidden or encoded PowerShell download-and-run, remote `mshta` or `msiexec`, remote `regsvr32`/`rundll32`, the browser-cache batch trick or fake verification ZIP names) is a `MEDIUM` finding with a clear action. A plain `irm ... | iex` install one-liner is ignored unless another signal is present. The same patterns in Run dialog history and the last 5,000 lines of PowerShell history (`ConsoleHost_history.txt`) are `LOW` traces and can be cleaned after one yes, with a copy saved first.
 - **Fake AI editor extension.** The Geaix/Alpme family spreads as trojanized extensions in VS Code, VS Code Insiders, Antigravity, Cursor, Windsurf and Positron. Brand folders or family endpoint markers in `extension.js` are a `HIGH` finding. After one yes the extension folder moves to quarantine. Then change passwords and revoke sessions from a clean device.
 - **Fake Java runtime sideload.** A rogue `jli.dll` dropped in a `%TEMP%` update-style folder such as `wuauclt-b38806a7` or `runtime_d43f300e` next to a signed `javaw.exe`. The known fake hash or an unsigned `jli.dll` is `HIGH` and is quarantined after one yes; a signed DLL and the other files in the folder are asked about. A `javaw.exe` or `java.exe` running from that folder is stopped. Fake AI domains in the DNS cache are `LOW` traces only and are not added to hosts or firewall rules.
 
@@ -49,57 +49,14 @@ Version 2.7.0 adds a browser hijack guard:
 
 Since version 3.0.0 confirmed hijacks are fixed after one yes: the family extension moves to quarantine, the policy that forces a non-store extension is removed with a backup, and the flag is taken off the shortcut while the shortcut stays. A store policy, an unpacked extension or a debugging flag could be yours, so each one is asked about and the default is no. The browser has to close for some of these, and the tool asks before it closes it. Then change passwords and revoke sessions from a clean device.
 
-Version 2.8.0 adds an AI agent abuse guard for the December 2026 ClickFix campaign that abuses AI coding agents such as OpenCode as a task runner (Microsoft Security Blog, 2026-12-08):
-
-- **Fake PDF Viewer staging folders.** `%LOCALAPPDATA%\PDFViewer`, `%LOCALAPPDATA%\PDFViewerExt` and folders with those names under `%TEMP%` are checked for `run-ai.ps1`, `prompt.md` and `prompt-default.json`. Runner files present is `HIGH`; the folder alone is a `MEDIUM` review note.
-- **Fake PDF Viewer extension.** Chromium extension folders with the known campaign ID `kklpcoclpjjfiboodbmcpogicnanoopp` or a `manifest.json` that references `wln.ink`, and the known-ID `Local Extension Settings` folder, are `HIGH`.
-- **Hourly task and processes.** The `PDFViewerMaintenance` scheduled task, or a task that references the campaign files, is `HIGH`. Processes whose command line or path references `wln.ink`, `run-ai.ps1`, `prompt-default.json` or the PDFViewer folders are `HIGH`.
-- **OpenCode configuration.** An `OPENCODE_CONFIG` override pointing at the campaign files, and OpenCode config files that reference `wln.ink` or the runner, are `HIGH`; a PDFViewer-only mention is `MEDIUM`.
-
-Since version 3.0.0 these are removed after one yes: the process is stopped, the task and the `OPENCODE_CONFIG` override are removed with a backup, and the staging folder, the extension and an infected OpenCode config file move to quarantine. A folder or config with only a PDFViewer name could be yours, so it is asked about. Then change passwords and revoke sessions from a clean device. `wln.ink` is not added to the hosts block or firewall rules.
-
-Version 2.9.0 adds a TerminalFix guard for the December 2026 ClickFix variant that tells you to paste a fake Cloudflare verification script into Windows Terminal instead of the Run dialog (Huntress, 2026-12-15). The chain runs `wt.exe -> WindowsTerminal.exe -> powershell.exe`, and the full payload can remain in PowerShell history.
-
-- **Staging folders.** Hidden backup-vendor-themed folders under `ProgramData` (`ArcserveUDP`, `VeritasAltaRecoveryVault`, `CommvaultCompleteBackup`, `AzureRecoveryServices`) that are hidden or contain `bin.exe`, a hidden three-digit folder in the profile root with `bin.exe`, and `C:\Users\Public\python\client.py` are `HIGH` findings.
-- **Run values, tasks and processes.** Run values pointing at those paths (including `snowflake`), scheduled tasks whose action runs from them (including the hourly `ArcserveUDP` task), and processes running from those paths are `HIGH` findings. A running process with a live ClickFix-style command line is also `HIGH`.
-- **Expanded ClickFix scoring.** The lure verdict now recognises `&('i'+'e'+'x')`-style obfuscated Invoke-Expression, custom request headers, JSON-escaped `http:\/\/` URLs, headless `conhost --headless ... powershell`, fake Cloudflare terminal banners, `cloudredirect.online`, `forest-pet.com`, `qurl.sh`, `get_verify?i=`, `debug_info?i=`, `&runned=`, and a download with `attrib +h +s` and a `CurrentVersion\Run` value. A plain `irm ... | iex` install one-liner is still ignored.
-- **Paste forensics.** PowerShell history is scanned in 12-line windows for multi-line TerminalFix pastes. Single-part interactive blocks in the PowerShell Operational script-block log (event ID 4104, last 30 days, up to 1,500 newest events) are checked for ClickFix-style commands. File-backed blocks and the engine marker are skipped. These traces are `LOW` findings. The history line can be cleaned with a copy saved first; the event log is left in place.
-
-Since version 3.0.0 these are removed after one yes: matching processes are stopped, the Run value and the task are removed with a backup, and the folders move to quarantine. Then change passwords and revoke sessions from a clean device. The three TerminalFix domains are not added to the hosts block or firewall rules.
-
-Version 2.10.0 adds a ClickFix DLL-sideload staging guard for the 2026 chains that copy a signed executable into a user-writable folder beside a rogue DLL (Huntress, 2026-11-10; Elastic Security Labs, 2026-08-28; Deception.Pro, 2026-12-15):
-
-- **Known hosts and hashes.** `CertEnrollCtrl.exe` (original name `EnrollComServer.exe`) or `LockScreenContentServer.exe` in a user-writable staging folder, even without a DLL; a renamed signed third-party host such as `topoedit.exe` as `OptMatrix.exe`, `HearthstoneDeckTracker.exe` as `SignExplorer32.exe` or `vb7to8.exe`; and the known malicious `dui70.dll` (`ed37c12fc4beea98722f6f308cec45e6440c3089e1a002c837bed147fbeb0c52`) or `tedutil.dll` (`041111392197f7d3b868b2cc03da05ef2900d419e5684aa49b7e24a173d77956`) hashes are `HIGH` findings (`SIDELOAD-STAGING`).
-- **Sideload pairs.** A signed executable beside an unsigned DLL is `HIGH` when the DLL copies a Windows system DLL name or the executable was renamed and the folder has a random staging name (16-character hex folder under `ProgramData`, `DutekBot`, 13-digit or random alphanumeric Temp folder). An ordinary-named folder, or an unsigned Windows-named DLL alone, is a `MEDIUM` review note (`SIDELOAD-REVIEW`). `Update.exe`, common bundled runtime DLLs, Electron/Chromium-style app bundles and folders with more than eight DLLs are skipped by the pair heuristic.
-- **Persistence.** Run values and scheduled tasks named `CertEnrollCtrl_Y0db6oZq9` or `LockScreenContentServer_qQrRrJiHX`, or pointing at the known staging paths (`ProgramData` hex folders, `DutekBot`, 13-digit Temp folders, `%TEMP%\<random>\vb7to8.exe`), are `HIGH` findings (`SIDELOAD-RUN`, `SIDELOAD-TASK`).
-
-The guard reads `%TEMP%`, Windows Temp, `C:\Users\Public`, `ProgramData`, Downloads, non-standard profile folders and the `%LOCALAPPDATA%` root. Since version 3.0.0 a confirmed pair moves to quarantine after one yes, and the matching Run value or task is removed with a backup. A Medium pair could be a program you installed, so it is asked about and the default is no. Do not run anything from the folder. Then change passwords and revoke sessions from a clean device. The staging names and hashes are not added to the hosts block or firewall rules.
-
-**KongTuke worm and CrashFix guard.** Version 2.11.0 adds a guard for two campaigns that reach victims through KongTuke, a network of hacked websites showing fake "verify you are human" pages: the SUOMIRAT backdoor, which carries a worm that can spread to shared folders (Elastic Security Labs, 2026-12-18), and CrashFix, which starts with a fake ad blocker (Huntress, January 2026; Microsoft, 2026-02-05). Since version 3.0.0 confirmed items are removed or repaired after one yes, with a backup.
-
-- **SUOMIRAT files (High).** `vclreg.exe`, `vclx370.dat`, `vclx370.bpl` and related files in `%APPDATA%\Microsoft\Windows\Themes`, or copied to `C:\Users\Public` by the worm. Any other program or script in the Themes folder is a Medium review note. Some of these names are also real Delphi packages, so a name outside those folders is ignored.
-- **Scripts changed by the worm (High).** The worm inserts a launch block into `.bat`, `.cmd`, `.ps1`, `.vbs` and `.js` files it can write to, between two marker comments. Startup, Desktop, Documents and Public are checked for that block, up to four levels deep. The tool cuts the block out and keeps your script; a copy of the changed file goes to quarantine.
-- **Hidden browser profile (High).** The folder `%LOCALAPPDATA%\Microsoft\Windows\Explorer\b0`, where the backdoor stores captured browser activity.
-- **CrashFix (High).** The NexShield extension (`cpcdkmjddocikjdkbbeiaafnpdbdafmi`), ModeloRAT scripts such as `modes.py` in a `WPy64-*` folder in AppData, and `finger.exe` renamed to `ct.exe` in `%TEMP%`.
-- **Persistence and processes.** The `ThemeCache` and `MonitoringService` Run values, matching scheduled tasks, and running processes.
-
-**Fake game cheats and GTA 6 installers.** Version 3.1.0 adds a guard for the December 2026 wave that targets players: fake cheats, Roblox script executors, cracked programs and "GTA 6 for PC" installers. It covers Mops Stealer (Socket, 2026-12-07; Huntress, 2026-12-10), fake GitHub release pages that make you paste a command (SafeDep, 2026-12-09; JFrog, 2026-12-01), REVSTEALER (Huntress) and the hidden task from fake install pages for AI coding tools (Push Security, 2026-12-18). Confirmed items are removed after one yes:
-
-- **Fake Windows process.** `RuntimeBroker.exe` in `C:\ProgramData\Windows\Microsoft`. The real one is only in System32. The loader folders `pkgcache_*`, `appdata_*`, `localapp_*` and `pkg_*` with `Application.exe`, dropped `dat-<8 hex>.exe` files and the script that weakens Defender are quarantined too.
-- **Installed infostealers.** Product folders in `%USERPROFILE%\.local\bin` with `pkg.cache` or a program posing as the Windows color calibration tool, `%LOCALAPPDATA%\EcoPower Innovations`, and `%LOCALAPPDATA%\runtime-8.5.4611-win-x64`. Real tools in `.local\bin`, such as uv, are left alone.
-- **Downloads you have not opened.** Files in Downloads, on the Desktop and in Temp with a name used by the campaigns are compared with 126 known hashes, including 104 fake cheat archives. A name alone is never enough.
-- **Tasks hidden among the Windows ones.** Four task names below `\Microsoft\`, the `SolarCraft` and `Hospital` tasks of the AutoIt loader, and a task that starts PowerShell every minute through `conhost --headless`, together with the script it runs.
-- **Registry storage.** Modules kept in `HKCU\Software\WinRAR\Libs` and the server address saved in `HKCU\Software\Microsoft\EventSystem`. Only the malicious entries are removed, with a backup.
-- **FileFix and hidden commands.** The File Explorer address bar history is checked like the Run dialog. The tool also sees through `%PUBLIC:~-1%url` spelling and long runs of spaces that push the command out of view.
-
 **Weakened security settings.** Infostealers turn protections off first and leave them off. The tool now checks these settings and repairs them:
 
-- **Defender exclusions.** Exclusions that Mops Stealer adds are removed after one yes, together with the broad ones next to them. A whole drive, Downloads, Temp, all `.exe` files or `powershell.exe` on the list is asked about, because you may have added it. An exclusion for a single game or project folder is ignored.
+- **Defender exclusions.** Exclusions for the scam's own files, such as `%APPDATA%\Adobe\ARM` or the fake Java folder, are removed after one yes, together with the broad ones next to them. A whole drive, Downloads, Temp, all `.exe` files or `powershell.exe` on the list is asked about, because you may have added it. An exclusion for a single game or project folder is ignored.
 - **Defender cloud protection.** If cloud reporting and sample submission are both off, the tool offers to turn them back on.
 - **SmartScreen and blocked tools.** SmartScreen switched off, and Task Manager, Registry Editor or Command Prompt blocked by a policy. The tool asks first, since a school or a company can set this.
 - **Undo.** The old value is saved in quarantine, and a restore puts it back.
 
-**Hidden logon hooks and policy scripts.** Version 2.11.0 also reads the places that start a program at logon without showing up in the Startup folder or in Task Manager. SUOMIRAT looks through these same places when it installs itself. A confirmed hook is removed after one yes; any other is asked about first:
+**Hidden logon hooks and policy scripts.** Version 2.11.0 also reads the places that start a program at logon without showing up in the Startup folder or in Task Manager. A confirmed hook is removed after one yes; any other is asked about first:
 
 - **Logon hooks.** `UserInitMprLogonScript`, the Command Processor `AutoRun` value, the legacy Windows `Load` and `Run` values, and a screen saver stored outside the Windows and Program Files folders.
 - **Group Policy scripts.** Startup, shutdown, logon and logoff scripts in the local `scripts.ini` and `psscripts.ini` files.
@@ -162,11 +119,10 @@ Removing the file does not close the session the attacker already has. Revoking 
 - To undo a quarantine you kept, run the tool again and answer `y` to "Put everything back before scanning?" It checks each file against the manifest first and refuses anything that changed. A saved clipboard lure is kept in the folder and is never put back on the clipboard.
 - If the clipboard holds a ClickFix command, do not paste it. Answer yes when the tool asks to clear it: the copy is saved first, then the clipboard is emptied.
 - The scan itself never changes anything. You can close the window before answering the first question.
-- The fake AI domains from 2.6.0, the ClickFix AI agent domain `wln.ink`, the TerminalFix, KongTuke and fake cheat domains and the ClickFix DLL-sideload staging names and hashes are not added to the hosts-file block; it still lists the 27 known C2 domains and the firewall rules cover the five known C2 addresses.
+- The fake AI domains from 2.6.0 are not added to the hosts-file block; it still lists the 27 known C2 domains and the firewall rules cover the five known C2 addresses.
 - Files, folders, registry values, tasks and repaired files are backed up first and can be put back on the next run. A stopped process, the DNS cache and Windows Defender have nothing to put back, a clipboard copy is never put back, and a WMI consumer is saved as text and has to be re-created by hand.
 - If the tool removed something you want to keep, restore the run as above. A repaired file is only put back if you have not edited it since.
-- Fake cheat findings match the folders, task names, registry entries and hashes reported in December 2026. The programs are rebuilt for every download, so a new archive in Downloads can be missed until it runs. Defender exclusions can only be read in an administrator window and while Defender is on.
-- KongTuke guard findings match known file names, hashes, markers and the NexShield extension ID. SUOMIRAT changes its domains by algorithm, so only a few fixed names are looked up in the DNS cache. A renamed file or a new marker is missed, and changed scripts on other PCs or network drives are not checked: run the tool on each PC.
+- Defender exclusions can only be read in an administrator window and while Defender is on.
 - The logon hook check reads the current user and the local policy files. Scripts pushed by a company domain are not listed, and a hook you or your administrator set is Medium: the tool asks, and the default is no.
 - The readable report is `report.html` inside the quarantine folder. It opens offline and runs no scripts. `report.json` carries the same data for scripts.
 - The firewall rules are named `MrBeastScamRemover - C2 block <ip>`. Remove them in Windows Firewall if you want. The hosts block sits between the lines `# MrBeastScamRemover C2 block start` and `# MrBeastScamRemover C2 block end`; delete those lines and the domain lines between them to undo it.

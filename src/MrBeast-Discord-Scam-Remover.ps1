@@ -13,20 +13,20 @@ first, and at the end it asks whether to delete that folder for good. The
 folder gets report.html and report.json alongside the manifest, and restore
 checks each backup hash before putting it back.
 After a cleanup it runs the removal checks again and records whether
-anything is still there. It also checks browser extensions, policies and
-launch flags for hijacks, looks for ClickFix and TerminalFix paste
-traces in PowerShell history and script-block logs, and checks
-user-writable folders for ClickFix DLL-sideload staging pairs. It looks
-for the KongTuke worm and CrashFix files, and reads the logon hooks and
-policy scripts that never show up in the Startup folder.
+anything is still there.
 
-Version 3.1.0. MIT. Built by Pace1337.
+Scope: the malware behind the MrBeast giveaway spam on Discord. That is the
+S836 and AdobeARM chain, a changed Discord client, the Luckyware giveaway
+kit, the Geaix fake AI extension, and the places where they start again.
+Campaigns with no known link to that scam do not belong here.
+
+Version 3.2.0. MIT. Built by Pace1337.
 #>
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference    = 'SilentlyContinue'
 
-$script:Version = '3.1.0'
+$script:Version = '3.2.0'
 $script:RunId   = Get-Date -Format 'yyyyMMdd-HHmmss'
 
 $script:QuarantineRoot = Join-Path $env:USERPROFILE 'MrBeastScam_Quarantine'
@@ -66,11 +66,6 @@ $script:VerificationChecks = @(
     'Test-PayloadFiles',
     'Test-DiscordClient',
     'Test-EditorExtensions',
-    'Test-AiAgentAbuse',
-    'Test-KongTuke',
-    'Test-FakeCheat',
-    'Test-TerminalFix',
-    'Test-SideloadStaging',
     'Test-FamilySignatures',
     'Test-JavaSideload',
     'Test-MaliciousProcesses',
@@ -212,254 +207,6 @@ $script:BrowserExtensionNeedles = @(
 )
 $script:BrowserExtensionNeedlesLower = @($script:BrowserExtensionNeedles | ForEach-Object { $_.ToLowerInvariant() })
 $script:BrowserExecutables = @('msedge.exe', 'chrome.exe', 'brave.exe', 'vivaldi.exe', 'chromium.exe', 'firefox.exe', 'opera.exe')
-
-# 2026 ClickFix campaign that abuses AI coding agents (Microsoft, 2026-12-08).
-# The fake "PDF Viewer" browser extension comes with an OpenCode task runner.
-# wln.ink stays out of the KnownC2Domains hosts block on purpose.
-$script:AiAgentStagingNames = @('PDFViewer', 'PDFViewerExt')
-$script:AiAgentExtensionId  = 'kklpcoclpjjfiboodbmcpogicnanoopp'
-$script:AiAgentTaskName     = 'PDFViewerMaintenance'
-$script:AiAgentRunnerNames  = @('run-ai.ps1', 'prompt.md', 'prompt-default.json')
-$script:AiAgentDomain       = 'wln.ink'
-
-# 2026 TerminalFix lure and intrusion artifacts (Huntress, 2026-12-15).
-# These names stay out of the KnownC2Domains hosts block on purpose.
-$script:TerminalFixStagingNames = @(
-    'ArcserveUDP',
-    'VeritasAltaRecoveryVault',
-    'CommvaultCompleteBackup',
-    'AzureRecoveryServices'
-)
-$script:TerminalFixDomains = @(
-    'cloudredirect.online',
-    'forest-pet.com',
-    'qurl.sh'
-)
-
-# 2026 ClickFix DLL-sideload staging campaigns (Huntress 2026-11-10,
-# Elastic Security Labs 2026-08-28, Deception.Pro 2026-12-15).
-# These recognise sideloading folders in user-writable staging locations.
-# No domains or names are added to the hosts block or firewall.
-$script:SideloadSystemHosts = @(
-    'certenrollctrl.exe',
-    'enrollcomserver.exe',
-    'lockscreencontentserver.exe'
-)
-$script:SideloadNamedHosts = @(
-    'topoedit.exe',
-    'hearthstonedecktracker.exe',
-    'vb7to8.exe'
-)
-$script:SideloadKnownHashes = @{
-    'ED37C12FC4BEEA98722F6F308CEC45E6440C3089E1A002C837BED147FBEB0C52' = 'dui70.dll (Huntress ClickFix sideload chain)'
-    '041111392197F7D3B868B2CC03DA05EF2900D419E5684AA49B7E24A173D77956' = 'tedutil.dll (Deception.Pro SnappyClient chain)'
-}
-$script:SideloadKnownPersistence = @(
-    'certenrollctrl_y0db6ozq9',
-    'lockscreencontentserver_qqrrrjihx'
-)
-$script:SideloadStagingFolderNames = @('dutekbot')
-# Random-looking folder names seen in the reports: 16 hex characters
-# (ProgramData), 13 digits (Temp) and mixed-case alphanumeric with digits
-# (Temp). Normal app folders do not match.
-$script:SideloadStagingNamePattern = '^(?:[0-9a-f]{12,32}|[0-9]{8,20}|(?=[a-z0-9]{10,32}$)(?=.*[0-9])[a-z0-9]{10,32})$'
-$script:SideloadIgnoredDllPattern = '^(msvcp|msvcr|vcruntime|concrt|vccorlib|vcomp|ucrtbase|d3dcompiler)[a-z0-9_]*\.dll$'
-$script:SideloadAppMarkers = @(
-    '*.pak', 'icudtl.dat', 'ffmpeg.dll', 'libEGL.dll', 'libGLESv2.dll',
-    'vk_swiftshader.dll', 'v8_context_snapshot.bin', 'snapshot_blob.bin'
-)
-$script:SideloadAppDirs = @('locales', 'resources')
-$script:SideloadStandardProfileNames = @(
-    '3D Objects', 'AppData', 'Contacts', 'Desktop', 'Documents', 'Downloads',
-    'Favorites', 'Links', 'Music', 'Pictures', 'Saved Games', 'Searches',
-    'SendTo', 'Videos'
-)
-
-# 2026 KongTuke campaigns: the SUOMIRAT backdoor and worm (Elastic Security
-# Labs, 2026-12-18) and CrashFix with ModeloRAT (Huntress 2026-01, Microsoft
-# 2026-02-05). The domains are only looked up in the DNS cache
-# and stay out of the hosts block and firewall.
-$script:KongTukeFileNames = @(
-    'vclreg.exe', 'vclx370.dat', 'vclx370.bpl', 'vclimg370.bpl',
-    'vclimg370-host.exe', '.vclimg370.tmp', 'wx.ps1'
-)
-$script:KongTukeCodeExtensions = @('.exe', '.dll', '.bpl', '.bat', '.cmd', '.ps1', '.vbs', '.js', '.scr')
-$script:KongTukeScriptExtensions = @('.bat', '.cmd', '.ps1', '.vbs', '.vbe', '.js', '.jse')
-$script:KongTukeScriptMarker = 'vclimg370'
-$script:KongTukeExtensionId  = 'cpcdkmjddocikjdkbbeiaafnpdbdafmi'
-$script:KongTukeKnownHashes = @{
-    '2E6D1FBB7B63F4F284931D61A4FE8D7CA796812D14350289E5CAB82E9862B48F' = 'SUOMIRAT module'
-    '8232E7C54717DD64532A0942A2E16D59C9713BA73AD4028922B039527515D0B1' = 'SUOMIRAT module'
-    '182464195B349309998C3EB07AE16E5FCAA12867F16089C6D946880C9A3EA87C' = 'SUOMIRAT module'
-    'ED3C5DE5A9A9A3082B3E66D3138E866D26435B3A9EB518EBC05D4242EA77CFA0' = 'SUOMIRAT module'
-    'CC35A8C69DEC2140C8DF50C95BA3B0FAA2B83E794846C067265F619966086372' = 'SUOMIRAT batch file'
-    '84B732858159DE26BA44B079870CDEA0E90583C0165E85A840108EC8039ED775' = 'SUOMIRAT batch file'
-    '101415CCDB892B1D2B567FC719AFC063F7844CA517A919A2452989B74F138B1E' = 'SUOMIRAT batch file'
-    '0A24F3799389010FFE3DCCBCA13FA9D4A91C429D1E7DB5F25A9293263D546DC5' = 'SUOMIRAT batch file'
-    'AA0507D4629F1D74A13BC9B78D486322B9EDE87C48D925BFF6C4044589E8D43A' = 'SUOMIRAT batch file'
-    '0FA6F0913269FA1390EC1EE288D023B336C2D87BA0B1C06CC5806AE39931ED81' = 'SUOMIRAT batch file'
-}
-$script:KongTukeDomains = @(
-    'cdnbox7258.com', 'syncjob4080.com', 'webupdate6281.net', 'authmail8781.net',
-    'syncservice9638.com', 'linktrust1611.com', 'glegchner.com', 'nexsnield.com'
-)
-
-# 2026 fake game cheats, script executors and GTA 6 installers: Mops Stealer
-# (Socket 2026-12-07, Huntress 2026-12-10), the GitHub ClickFix cheat pages
-# (SafeDep 2026-12-09, JFrog 2026-12-01), REVSTEALER (Huntress) and InstallFix
-# (Push Security 2026-12-18). Names and hosts stay out of the hosts block and
-# firewall. Addresses are only compared with connections that are open now.
-$script:FakeCheatHashes = @{
-    '548BF4F4BAF538E7EDAB61AFA5D56AA0E7FD1B55C23DAE3B0670B1A9A66D6A53' = 'Mops Stealer dropper'
-    '9CFBC29F6D8E2487DA7A477186963B8C1074B506E1251902C00B87F027AF6B3A' = 'Mops Stealer loader'
-    '83923AE73DA008CD76E3691A1C69E8214651C9CF43E2EEE556F6226CA7DF751B' = 'Mops Stealer plugin'
-    'D6AE7051CC76C2174E65DCCFA3C04D87A18BBB041CB34182E669512F5F8CB110' = 'fake gta6.exe with Mops Stealer'
-    '68B2975A46D43D6351EC037CF31D77F0D0DF530AC3D8854A2DB5054DBD137A82' = 'fake GTA 6 Install.exe with Mops Stealer'
-    '586171FF2E021D64A58D0764FE1EC7B5A0677A1839D0B1319F679328C35B6857' = 'fake libcurl.dll with Mops Stealer'
-    'D4D962763D643A2D2E1228CDD3740D6BA6B18D90CE0E0152FA7E406637753FD4' = 'Mops Stealer backdoor'
-    '05D9EB20548298C6663A3BF323A099325AD0312318983FA04DFC819CD0268BD8' = 'Mops Stealer backdoor'
-    '948E7A5C92E42B64C0EE6CBC83DD33EB026D19010422764093496F8CF2A851A1' = 'Mops Stealer backdoor'
-    'DCF285BE919E7621C5AC0A8A8ACF0380D65CBCE34DDF0A345C21610367BFF3A1' = 'fake GTA 6 archive (gta-stable-win64.zip)'
-    '31568291DD5BD782667043F7438F44D7B9F1D1BD4B580971C84EF3183768AE0D' = 'fake GTA 6 archive (PASS.2026.zip)'
-    '0B1724EDEFBCBED4C33E4D739A8815BB4AAA4A3A9DBD9127007BC43555474C0C' = 'fake GTA 6 emulator archive'
-    'CE6A32E8ABFD7D005095F2F2083F8090ADBA8036A9BC290E23E8AC0459A03B9B' = 'fake GTA 6 emulator archive'
-    'E9ACA52E2EA8DF9516EBFC554176FAE0F45B271EB2B0E09AE576CBACE77D56CC' = 'fake GTA 6 emulator loader (vim64.dll)'
-    '95E2F6AA3AE6E3CD6E16539B481F067E63B7876C528C5825F80710C3B2F0EF41' = 'fake GTA 6 emulator AutoIt script'
-    '21141C8D127D4D0A888B82870DBC60A163EA38762782B1C4D1EE69A2703A40E5' = 'fake GTA 6 installer archive with REVSTEALER'
-    'DE96D03C151CC5D70C026602E632A46B6BE058A3F07769F2D9D678CD4FB8F5A0' = 'fake GTA 6 installer with REVSTEALER'
-    '866B214B0C5991BB16AC6EE75C684C216A4F4739A6353FA0EB73C2FE707272BD' = 'REVSTEALER add-on (validation.node)'
-    '4FD02CBDF9C53FDAA2ADCCD3ECA3BE05C848738EE3AA9D047ABF9656D632B31D' = 'REVSTEALER add-on (bufferutil.node)'
-    '1ADCE50988E21BDB0ECE4B7D27190E0CE4BA3DC1B556A8F9CF33869C6B37694A' = 'GitHub cheat page infostealer (123_crypted.exe)'
-    '88101C260B855DDFE5B2502D477D8FDC7F6DA4F2D2840B97152505D0C4EA005C' = 'PeroxideScriptGUI infostealer'
-    '14D3AE0736E28AED5E14316677F38FADBF35F69CDFA13DC44743D0CAD59C481F' = 'PeroxideScriptGUI payload'
-}
-
-# Archives from the Mops Stealer GitHub repositories, listed by Socket.
-$script:FakeCheatArchiveHashes = @'
-00F16578D0861D4AB2B2670DA565300339FF5B2ECB4AF4B8CA4A035A91F79090
-06CB3EA3AFCD7FD04B5875C9B1B690BA4B21E9DEE27873DB39CCAFB3C39DF744
-0FD696377765B4127C5A259BBC782835B1492E004C477971C376FDE83F2DA56D
-10C96AD20F96420112772C4F27B070E612BBECEBA0145A9BF89B41C7662DF283
-13B55D1C90AFB4E666B09E065459CB6FC4F9CC377DA2EFD2671D2B27F9554501
-17A96E7667BF2CDD25F1B10F7C2C5DC66D4BA22BDC519EB33201105CDD10DBD8
-183FEEE94332758847C7599FC11623BECD97AC41D35E0C794A907330E4B3E61A
-1BE48AFBEF933872292C3EF2094F46AF2BFF41C79AD7307E2A5B6338DD68950B
-1C4D92A331613A57AC7ACEEA9980A86EDF4605EB4031DC93703B4A423783DF3E
-1F068F4607D058CD68BA7C444A8A323AAB5568688976FCD25F85019AAC9F4313
-1F39991EB5624ADC2433549FA2C5ACB56DD3673DBE9AE6C12226843A7A66CC23
-1F45D183408C5E1111609F4CC68A331E59FD24714AF16559F9A0CF78DCB69D18
-20331F61AD600F193B8ADF21F87CAEF040B305C24745EF2EFF9F567E1EE19439
-24166EA6948ACCB41356A4290ED444CEFD3330107B2C36CE4A45A504374EF7D6
-2586FAEC612115E40D5A06C6A23B796A592227C3AD0E144B3069D9508A2480A2
-26C35BE0041CB6CEF67C0F94F439C2ED98397C9DA2451967F6273A3F5E6ADA3A
-2E97F5D949FD98B54A6914ADBF4F265AFCA6D4FFD11F29F8A24504A6B2C6AD9B
-32C6EB367326F8771FBF717BAE7660F3D3A0717C1E0331828644F3A816546AA8
-339BC437DA81A4C2936C8EA1127733D789DC9A93BCAD9EC21C1C6878AE03FFBF
-3F2A3567AB79C9965AB83A88C5BD5945C96A4738CB143FCF4D817CAB05FF7959
-41187A62155517DC59CF367A2F7C5CB962987CE64BC9242D572FA909CCBA531E
-42068F609B393D76BF79FE4E04C82EC90273C1737D3BAD7DCCDB73EB82C95F0E
-428AA4F91C1F865C155017A1EEF44C2E93F203FB26A97720DA08D54609C887A0
-48A2964DAFD7A8A329CA64868583B15C4164AB4694CFAAC215AE4972F115B973
-48EDE1B3363D6643FFA285BED8B549711137F940722526C0EBAB0B607F8C7B3E
-4A7B93C44F70EF350EBC3E45EF4B35357A520C66F66D0466EDB0C77749DEE5AF
-4AD6214110643F75721B9EF7E117884511DD0B08B78FC4FD934D9CC8CC772732
-4BFA44EA08FD849F9928D6077C1D45D76E995EF5C751E23407A52FF0F78E95B4
-4EBDF9DB8AF7DFA254FC980AB963A80846E9008FCB32E860098641F3E6251753
-4FAB6158264BD47B383D70960E9C2C9F29EAA4DBBE7EE9F76C18DB819A52B1CE
-50BCC019114ECE4C2222F409C3726C01AC175BB86E419ACAB80C0437F4754D9D
-510FB20178835CD8D242C07508F3BDE5023121559A7D1B68FA5F08F253F1B480
-518BE78F111B4D27329B574A8521D1576ACCB826B16275B33053CD11BA2D6FBC
-51B0819969DF01E1351187B24F5813F2EA2E9709DEE8CBA7BEA20F39623D23C3
-54147B27D3515E30D18635F71CE8DF87A4C07FA3C1FF46070625D7A2E2DD0166
-5449177F9BF4544A3601DBD6F31842DD4902A8FF504F561165B5C69A9FBBDDC8
-551F7D73F4A8AB0CD921A71B497BC88E6E5A741DA5E2E8C5D0AA650F417CE1DE
-57568F24C84E09719903FB17A623F28C38C2F684894265192A69559CB3CA7A75
-58B98670945377B205CB9DFFAB1C5C8C07965D99E175CD9D37812B795E363064
-595EC409EC9FA54B21C38FD313BB7047806C3B56F570EB9A0018B1012C1EEAAC
-5C5567EEF853FDF71D80499B477FE120ACF47A0DC880FB0BE85DA45DF23FFAF3
-5E006F4C94EA3DB7F153CBFE598002046B2F0B994B1E68B8B1A618DEAE2429A5
-5E19119B124111055610E3F20F9D8F135EB320BDA3644B70A6AFB6D0AF6863FD
-5F87E336A4B6FD631787785E4303FDE0B8DF154FEDCD7A4041D03A8428FFE8DC
-60FE35CC4C8C98B0B80E1CA9E0B6E65F5756CE9CE4CC8B5600B5A2E0E83E6B97
-652C6B4CED23538E9AC7719086B952E30D587CF3418224944B6AA741F66F1541
-65347CFD72B63298CE0C9FC170280659055A908A87ABEC419546BDBF160F6F81
-66842B05970E3FEC6AF15ECD35A5BE488BDBF3CE9658C51C9B329ACC89BC2EEE
-66CE43DB320EEA7C02BAAB1DA98A5C82016CF87D57DC971CCAE4171A2B076EA7
-66FD623398B7D808CDB40D78464254D21E064E2C7C94E7296E6F5D6BE31E4B74
-6B9522CC0ADC16CCFF030F63C42366BEB9F73CC5B9B55E9189575EF1CB243D2E
-6CA57A7E7C181FCD1DF8E40AE207E0E8C3486264D04437447E882D67421051FC
-6EEA8FADF8289A2B1C8A780DDFCFE073C6D687F7B78A52D8927082DC0C84CE3E
-710BB7699E2522AA84E091D437890958AC67B6D366042788924977E5E0FB0D4F
-7177F1A9ABEB34E6E51E6F7A874084F80758D1683A12B64DBB6425737D6AF388
-71E0ABAB79A75DED4F450AEF380B34B2AE6F4B64E39551CA0CF912CF3508A197
-72C2CDB053BCB9F3527B10D86A313E811D77A24C8DED865D5B1AEB0DC5050413
-750E3F807449DCD4109E959F2E22AFABE73E46462490BB69B4BFAD775E56350F
-772A397869400C874522D7C614082B0961B84F6676CA74FDD106F116D27EDA82
-77780B49BD65FCEBDC66B06CB5DBFB9605EF4755D56A9B23A26A756AB9BCDDF5
-7ABD8D43A41EE46A653EE791F0507E670908B84924E6EDA0D653C1AB6DD57FF1
-7B9C525B55605CEA892DA8DE4FB4288E7F3D877382D625799C5DB8BAF35AFF80
-7E4B9E85B4E58E4A9F035956EA65635FA552B6FC12400852A11B091F7E471BFE
-81A46D1439FFE5FC7AAE0DDDBC3C94BEA0F877055C5250F0C3D591CBD7A413A7
-8619D3F616E4661583E8F8180AC43A88B52E24570D77DD70E7EE1E9775E01D36
-88DD7E842E6FCA34D9CBA6D10F6704A4C02B31881468FB13CC7A420C30E0CB9C
-8B158D636DF7198CCE7FD3F687EDBED63723261D49C79C8AC50D989594B90BE0
-8B4B9105DFFD62F39A4AA0B25976750E89C58FAD5A9951122043681500D10208
-8B6BBD9A930A2F0794764EBA447469D9112B9867531EA91C5D7B6B5B935CF017
-976C740F703980A51FD76ED75E0105FE576766626420710EB5A1AF2513D09095
-98F2EEC56677B84EB8A641E8430626F2B0E59D36A2C2874DF8BB97C896E98E19
-9AC14D2C214749719B47207E881B7A94E7167604A566C902CF2B528C515017C2
-9C177C151DA26EB72CF5CBB495D75311A8D3E42FAF4F389D7ED5FF45708FF013
-9E8C935A07E2B44325339100D40228AF27398D95B7B35E818CCB37CCC8FB41E7
-A368B2B15D11B59E0537872A7BED1D1E8991EEB8BA8A2937664A024F12564C03
-A3C8664B606C5D5D0114114179119E70457C4EEC6642515C796A30D9AB2BEBCC
-A645F2025939AE10547D194DA3005B98B4980BE6A8467132A7F7C5CE4664EDD7
-A6FC1A84EDD11F992C16186A915326FB19633476497D34D3522AACAB810C8832
-AA64424AF66C313048A5A3E4B6AB105CC68A1E18838E2716BA3DAAEE9DA390AF
-AC0426ED3EDAED073A62E6F213C0647F348D989D9647ADF42E68D01E068B0C04
-AD21A947EBA6A25AD51B80859D9ADFB6DF651FA92CA037F434D1DD78A1CCF9DA
-AD6C77DF6A37F5BE8C385D0DA8E93717B891313359649A77BC93808FD30612A1
-B092E2CB408110E7243E58E7B7628312F2E542949A52E0F49C2FAE2DB50EA0A7
-B26653FD4E21F660603D13E2F396A2FC46762ECB287EC4CACA616302BEB70064
-B59F92F38089DCF42F61EA152A976F8A4DEA657A73146ACE21D20CA5CD28F8A4
-B5BC97991302AB9D62D2C3E48FD42991644608775CAB4A49A7AF48EA746A40B7
-C19360CCA6435CCCA7C9E4BACAC539058741A2E32E416F4022B07E7541C2EA7A
-C2A758B9F4983B8127F3D9639CBD9E489BA1A644876C3140DC309CD01E8C7ECF
-C938202EDE79670C25576090EA0DD3A73174C2955BA5B00FEEB8FC7409F7421B
-CC4E522E2A3BFD6CDD9EA95D362E86AA60AE6D7DCCF946BCF4A1BBBB1774B43F
-CC6E0DB658E47E6A0521B463D1FC0649A2E20C0231CD2F04376A2D7428382BA0
-CFE0C0F75F5BDBAD78B0213324D5F3DF13252B3C06F0480682134FCC42BDD5C3
-D29C7938D58951B0A67000CB2ACAA988E34FF5F9ED8619C4E83F51C3CE83C28D
-D3100BB47E24794140FE0844AC83D98A9489FD88143A0C74CD7F6DEFDF1E26A9
-D767E31DFC276F9E370FAF220FEB867ACF7A0B029DEA9C6D8A75D02FC4CA3CD2
-D84BD03E1EB221377F391D66290F5A30039D5A760E613BB331C6CEC0CB78B1AC
-D88B9C9AC69A95970B99D5E5C2E02A0A789D7894F0C3AACC98FB181A51AA719E
-E9FB2AB3342534A571EC090DB5304DB915A54128D47B85EBBB71DBCACF03C66C
-EF9224AAC608010CDF7050034D97F16458B2C35B0DDF7BB52D21665312AE26BE
-F0447D8BD69EA57F527F8643A398E6CB488D1FF70EF16F1BC1185E0CFF7261DF
-F3206B0EDB56CCD4A89D1DC2049544C1C7DDC2399A2A22F3953CBB5DE2C9F968
-F6A61784F174DA328A00CE1D1410D0D97DCFDB1145E6176BA3AACDD995E403F2
-F751F29841C0267664091BE18EF3C5059D292BF402EC43DF19344534C05EC61C
-FBE791327451906A706547E93C2F84CBEC74066E13B8346BA26BE334A90A0449
-'@
-foreach ($hash in ($script:FakeCheatArchiveHashes -split '\s+')) {
-    if ($hash.Length -eq 64) { $script:FakeCheatHashes[$hash] = 'fake cheat archive with Mops Stealer' }
-}
-
-# Only files with one of these names are hashed, which keeps the check fast.
-$script:FakeCheatNamePattern = '(?i)^(?:dat-[0-9a-f]{8}\.exe|\.%SuX\.+[0-9a-f]{16}\.ps1|Dangerous\.au3|J\.au3|(?:gta6|install|application|runtimebroker|123_crypted|displaycolorcalibration|peroxidescriptgui-setup)\.exe|instailer.*\.(?:msi|zip)|(?:libcurl|vim64)\.dll|(?:validation|bufferutil)\.node|gta-stable-win64.*\.zip|pass\.2026.*\.zip|(?:gta6_ps5_x|emulatorps5_x_64bit).*\.rar|.*-v\d+\.\d+\.\d+-win64(?: ?\(\d+\))?\.zip)$'
-$script:FakeCheatTasks = @(
-    '\Microsoft\Windows\SoftwareProtectionPlatform\SvcRestartTaskWindowsLogins',
-    '\Microsoft\Windows\RegisterDeviceAccountChange\ProgramDataUpdate',
-    '\Microsoft\Windows\EDP\ScheduledDef',
-    '\Microsoft\Location\MicrosoftUpdaterMachineCore'
-)
-$script:FakeCheatDomains = @(
-    'moooooooooooops.cv', 'mopsteam.cc', 'simpol.info', 'tefhvibe.com', 'voltolse.com',
-    'devpse.wiki', 'buggergame.onl', 'warnoff5.info', 'keyw0rd.com', 'afforabl3.com',
-    'registry.grove-canvas.work', 'flicknr4.com', 'mile9376.com'
-)
-$script:FakeCheatFallbackPattern = '\b(?:lav|ini){6}\.duckdns\.org\b'
-$script:FakeCheatAddresses = @('192.162.199.167', '93.152.211.32')
 
 $script:FamilyNeedles      = @($script:KnownC2Domains) + @($script:FamilyMarkers)
 $script:FamilyNeedlesLower = @($script:FamilyNeedles | ForEach-Object { $_.ToLowerInvariant() })
@@ -1028,35 +775,9 @@ function Get-ClickFixVerdict {
         $signals.Add('references a fake verification package')
     }
 
-    if ($n -match 'wln\.ink') {
-        $score += 6
-        $signals.Add('references the 2026 ClickFix AI agent domain')
-    }
-
-    if ($n -match '(run-ai\.ps1|prompt-default\.json)') {
-        $score += 4
-        $signals.Add('references the 2026 ClickFix AI agent task runner')
-    }
-
     if ($n -match 'i am not a robot\s*-\s*cloudflare id|starting cloudflare verification') {
         $score += 6
         $signals.Add('fake Cloudflare terminal verification banner')
-    }
-
-    if ($n -match 'get_verify\?i=|debug_info\?i=|&runned=') {
-        $score += 5
-        $signals.Add('references the 2026 TerminalFix verification panel')
-    }
-
-    foreach ($domain in $script:TerminalFixDomains) {
-        if (-not $n.Contains($domain)) { continue }
-        if ($domain -eq 'qurl.sh') {
-            $score += 3
-            $signals.Add('references the 2026 TerminalFix hosting domain (qurl.sh)')
-        } else {
-            $score += 6
-            $signals.Add(('references the 2026 TerminalFix delivery domain ({0})' -f $domain))
-        }
     }
 
     if (($n -match 'conhost(\.exe)?\b') -and ($n -match '--headless') -and ($n -match '\b(powershell|pwsh)\b')) {
@@ -1069,9 +790,8 @@ function Get-ClickFixVerdict {
         $signals.Add('downloads, hides a folder and adds a Run key')
     }
 
-    # KongTuke pastes: curl saves a batch file and the same line runs it, or
-    # a copy of finger.exe pipes the reply into cmd. One-line curl installers
-    # do the first part too, so that alone stays below the threshold.
+    # curl saves a batch file and the same line runs it. One-line installers
+    # do that too, so that alone stays below the threshold.
     if (($n -match '\bcurl(\.exe)?\b') -and $hasUrl) {
         $saved = [regex]::Match($n, '\s(?:-o|--output)\s*([^\s&|;<>]+\.(?:bat|cmd|vbs|js|ps1|hta))\b')
         if ($saved.Success) {
@@ -1086,10 +806,6 @@ function Get-ClickFixVerdict {
             $score += 3
             $signals.Add('hides the curl address behind a pipe')
         }
-        if ($n -match 'microsoft\\windows\\themes') {
-            $score += 3
-            $signals.Add('downloads into the Windows Themes folder')
-        }
         if ($n -match '\bstart\b[^&|]*\s/min\b') {
             $score += 2
             $signals.Add('starts a minimized command window')
@@ -1101,14 +817,8 @@ function Get-ClickFixVerdict {
         $signals.Add('uses the Windows finger tool to fetch commands')
     }
 
-    if ($n -match '\bvclreg(\.exe)?\s+-q\b') {
-        $score += 6
-        $signals.Add('starts the SUOMIRAT loader')
-    }
-
-    # Fake download pages of game cheats: curl output goes straight into
-    # PowerShell, or a long run of spaces pushes the command out of view and
-    # leaves only a harmless-looking path in the box.
+    # curl output goes straight into PowerShell, or a long run of spaces
+    # pushes the command out of view and leaves a harmless path in the box.
     $spaced = $c -replace '["'']', ' '
     if ($spaced -match '\bcurl(\.exe)?\s[^|]*https?://[^|]*\|\s*(powershell|pwsh|cmd|iex)(\.exe)?\b') {
         $score += 4
@@ -1118,12 +828,6 @@ function Get-ClickFixVerdict {
         $score += 3
         $signals.Add('long run of spaces hides the command from view')
     }
-    foreach ($domain in $script:FakeCheatDomains) {
-        if (-not $n.Contains($domain)) { continue }
-        $score += 6
-        $signals.Add(('references a 2026 fake cheat campaign domain ({0})' -f $domain))
-    }
-
     if ($n -match '-enc(odedcommand)?\b') {
         $score += 4
         $signals.Add('encoded PowerShell command')
@@ -2474,7 +2178,7 @@ function Test-Network {
     }
 
     foreach ($connection in $Connections) {
-        if (@($script:KnownC2 + $script:FakeCheatAddresses) -notcontains [string]$connection.RemoteAddress) { continue }
+        if ($script:KnownC2 -notcontains [string]$connection.RemoteAddress) { continue }
 
         $processName = ''
         $processPath = ''
@@ -2523,20 +2227,6 @@ function Test-Network {
         Add-Finding -Rule 'EXT-DNS' -Severity Low -Category Trace `
             -Title 'Fake AI extension domain in the DNS cache' -Target $domain `
             -Detail 'recent lookup; the Geaix/Alpme stealer family and its delivery sites use this name'
-    }
-
-    foreach ($domain in @(Get-DnsCacheC2Hits -Text $DnsText -Domains $script:KongTukeDomains)) {
-        Add-Finding -Rule 'KONGTUKE-DNS' -Severity Low -Category Trace `
-            -Title 'KongTuke campaign domain in the DNS cache' -Target $domain `
-            -Detail 'recent lookup; the SUOMIRAT and CrashFix campaigns used this name'
-    }
-
-    $fakeCheat = @(Get-DnsCacheC2Hits -Text $DnsText -Domains $script:FakeCheatDomains)
-    $fakeCheat += @([regex]::Matches([string]$DnsText, '(?i)' + $script:FakeCheatFallbackPattern) | ForEach-Object { $_.Value.ToLowerInvariant() } | Select-Object -Unique)
-    foreach ($domain in $fakeCheat) {
-        Add-Finding -Rule 'FAKECHEAT-DNS' -Severity Low -Category Trace `
-            -Title 'Fake cheat campaign domain in the DNS cache' -Target $domain `
-            -Detail 'recent lookup; fake game cheats and GTA 6 installers used this name in December 2026'
     }
 
     Stop-Check
@@ -2735,1157 +2425,6 @@ function Test-EditorExtensions {
     Stop-Check
 }
 
-#region AI agent abuse guard
-
-function Get-AiAgentProcessField {
-    param([object]$Process, [string[]]$Names)
-
-    if (-not $Process) { return '' }
-    foreach ($name in $Names) {
-        try {
-            $value = $Process.$name
-            if ($null -ne $value -and [string]$value) { return [string]$value }
-        } catch { }
-    }
-    return ''
-}
-
-function Test-AiAgentAbuse {
-    param(
-        [string]$LocalAppData = $env:LOCALAPPDATA,
-        [string]$AppData = $env:APPDATA,
-        [string]$UserProfile = $env:USERPROFILE,
-        [string]$TempDir = $env:TEMP,
-        [string]$ProgramDataDir = $env:ProgramData,
-        [object[]]$Tasks = $null,
-        [object[]]$Processes = $null,
-        [string]$OpenCodeConfig = $null,
-        [string[]]$ConfigPaths = $null
-    )
-
-    Start-Check 'AI agent abuse guard'
-
-    # The fake "PDF Viewer" staging folders from the December 2026 ClickFix
-    # campaign: extension source plus the AI task runner files.
-    $staging = @()
-    if ($LocalAppData) {
-        foreach ($name in $script:AiAgentStagingNames) { $staging += (Join-Path $LocalAppData $name) }
-    }
-    if ($TempDir) {
-        foreach ($name in $script:AiAgentStagingNames) { $staging += (Join-Path $TempDir $name) }
-    }
-
-    foreach ($folder in $staging) {
-        if (-not $folder -or -not (Test-Path -LiteralPath $folder -PathType Container)) { continue }
-        if (Test-QuietPath $folder) { continue }
-
-        $files = @()
-        try { $files = @(Get-ChildItem -LiteralPath $folder -File -Recurse -Depth 2 -Force -ErrorAction SilentlyContinue) } catch { $files = @() }
-
-        $runners = @($files | Where-Object { $script:AiAgentRunnerNames -contains $_.Name.ToLowerInvariant() })
-        $severity = 'Medium'
-        $evidence = 'folder present; no campaign runner files seen'
-        if ($runners.Count -gt 0) {
-            $severity = 'High'
-            $evidence = 'runner files: ' + ((@($runners | Select-Object -First 4) | ForEach-Object { $_.Name }) -join ', ')
-        }
-
-        Add-Finding -Rule 'AIAGENT-STAGING' -Severity $severity -Category 'AI agent' `
-            -Title 'Fake PDF Viewer staging folder from the 2026 ClickFix campaign' -Target $folder `
-            -Detail 'Microsoft reported this folder as part of the December 2026 ClickFix campaign that uses an AI coding agent as a task runner. Do not run run-ai.ps1.' `
-            -Evidence $evidence
-    }
-
-    # Installed fake extension: known ID or a manifest that calls wln.ink.
-    if ($LocalAppData) {
-        $browsers = @(
-            @{ Name = 'Edge';     Path = (Join-Path $LocalAppData 'Microsoft\Edge\User Data') },
-            @{ Name = 'Chrome';   Path = (Join-Path $LocalAppData 'Google\Chrome\User Data') },
-            @{ Name = 'Brave';    Path = (Join-Path $LocalAppData 'BraveSoftware\Brave-Browser\User Data') },
-            @{ Name = 'Chromium'; Path = (Join-Path $LocalAppData 'Chromium\User Data') },
-            @{ Name = 'Vivaldi';  Path = (Join-Path $LocalAppData 'Vivaldi\User Data') }
-        )
-
-        foreach ($browser in $browsers) {
-            if (-not (Test-Path -LiteralPath $browser.Path)) { continue }
-
-            $profiles = @()
-            try { $profiles = @(Get-ChildItem -LiteralPath $browser.Path -Directory -Force -ErrorAction SilentlyContinue) } catch { $profiles = @() }
-
-            foreach ($profile in $profiles) {
-                if (Test-QuietPath $profile.FullName) { continue }
-
-                $extRoot = Join-Path $profile.FullName 'Extensions'
-                if (Test-Path -LiteralPath $extRoot) {
-                    $folders = @()
-                    try { $folders = @(Get-ChildItem -LiteralPath $extRoot -Directory -Force -ErrorAction SilentlyContinue) } catch { $folders = @() }
-
-                    foreach ($extension in $folders) {
-                        $hit = ''
-                        if ($extension.Name -ieq $script:AiAgentExtensionId) {
-                            $hit = 'known campaign extension ID ' + $script:AiAgentExtensionId
-                        } else {
-                            $manifests = @()
-                            try { $manifests = @(Get-ChildItem -LiteralPath $extension.FullName -Filter 'manifest.json' -File -Recurse -Depth 2 -ErrorAction SilentlyContinue) } catch { $manifests = @() }
-                            foreach ($manifest in $manifests) {
-                                $text = Get-TextEdges -Path $manifest.FullName -Bytes 65536
-                                if ($text -and $text.ToLowerInvariant().Contains($script:AiAgentDomain)) {
-                                    $hit = 'extension manifest references ' + $script:AiAgentDomain
-                                    break
-                                }
-                            }
-                        }
-
-                        if ($hit) {
-                            Add-Finding -Rule 'AIAGENT-EXTENSION' -Severity High -Category 'AI agent' `
-                                -Title 'Fake PDF Viewer browser extension from the 2026 ClickFix campaign' -Target $extension.FullName `
-                                -Detail ('{0} ({1} profile). After the cleanup, change passwords and revoke sessions from a clean device.' -f $browser.Name, $profile.Name) `
-                                -Evidence $hit
-                        }
-                    }
-                }
-
-                $settings = Join-Path $profile.FullName ('Local Extension Settings\' + $script:AiAgentExtensionId)
-                if (Test-Path -LiteralPath $settings) {
-                    Add-Finding -Rule 'AIAGENT-EXTENSION' -Severity High -Category 'AI agent' `
-                        -Title 'Browser storage for the fake PDF Viewer extension' -Target $settings `
-                        -Detail ('{0} ({1} profile). The campaign extension kept its data here. Change passwords from a clean device.' -f $browser.Name, $profile.Name) `
-                        -Evidence ('known campaign extension ID ' + $script:AiAgentExtensionId)
-                }
-            }
-        }
-    }
-
-    # Hourly persistence task: PDFViewerMaintenance.
-    if ($null -eq $Tasks) {
-        $Tasks = @()
-        try { $Tasks = @(Get-ScheduledTask -ErrorAction Stop) } catch { $Tasks = @() }
-    }
-
-    foreach ($task in @($Tasks)) {
-        if (-not $task) { continue }
-        $taskName = ''
-        $taskPath = ''
-        try { $taskName = [string]$task.TaskName; $taskPath = [string]$task.TaskPath } catch { }
-
-        $actions = @()
-        try { $actions = @($task.Actions) } catch { $actions = @() }
-
-        $commands = @()
-        foreach ($action in $actions) {
-            if (-not $action) { continue }
-            $line = ('{0} {1}' -f $action.Execute, $action.Arguments).Trim()
-            if ($line) { $commands += $line }
-        }
-        $joined = $commands -join ' ; '
-
-        $hit = ''
-        if ($taskName -ieq $script:AiAgentTaskName) {
-            $hit = 'known campaign task name ' + $script:AiAgentTaskName
-        } elseif ($joined -match '(?i)(wln\.ink|run-ai\.ps1|prompt-default\.json|pdfviewer)') {
-            $hit = 'task action references the campaign files'
-        }
-        if (-not $hit) { continue }
-
-        $shown = 'no action command'
-        if ($joined) { $shown = Format-ShortPath $joined }
-        $fullName = ('{0}{1}' -f $taskPath, $taskName)
-
-        Add-Finding -Rule 'AIAGENT-TASK' -Severity High -Category Task `
-            -Title 'Scheduled task from the 2026 ClickFix AI agent campaign' -Target $fullName `
-            -Detail ('{0}  [{1}]. The hourly task brings the fake PDF Viewer extension and the task runner back.' -f $shown, $hit) `
-            -Evidence $hit
-    }
-
-    # Running OpenCode or script host with the campaign runner on the command line.
-    if ($null -eq $Processes) {
-        $Processes = @()
-        try { $Processes = @(Get-CimInstance Win32_Process -ErrorAction Stop) } catch { $Processes = @() }
-    }
-
-    foreach ($process in @($Processes)) {
-        if (-not $process) { continue }
-        $name = Get-AiAgentProcessField $process @('Name', 'ProcessName')
-        $processId = Get-AiAgentProcessField $process @('ProcessId', 'Id')
-        $path = Get-AiAgentProcessField $process @('ExecutablePath', 'Path')
-        $commandLine = Get-AiAgentProcessField $process @('CommandLine')
-        $text = ($commandLine + ' ' + $path)
-
-        $hit = ''
-        if ($text -match '(?i)wln\.ink') {
-            $hit = 'command line or path references ' + $script:AiAgentDomain
-        } elseif ($text -match '(?i)(run-ai\.ps1|prompt-default\.json)') {
-            $hit = 'command line or path references the campaign task runner'
-        } elseif ($path -match '(?i)\\PDFViewer(Ext)?\\') {
-            $hit = 'running from the fake PDF Viewer folder'
-        }
-        if (-not $hit) { continue }
-
-        if (-not $name) { $name = 'process' }
-        if (-not $processId) { $processId = '?' }
-        $previewText = $commandLine
-        if (-not $previewText) { $previewText = $path }
-        $shown = ''
-        if ($previewText) { $shown = Get-CommandPreview $previewText 120 }
-
-        Add-Finding -Rule 'AIAGENT-PROCESS' -Severity High -Category Process `
-            -Title 'Process running the 2026 ClickFix AI agent campaign' -Target ('{0} (PID {1})' -f $name, $processId) `
-            -Detail ('{0}' -f $shown) `
-            -Evidence $hit
-    }
-
-    # OPENCODE_CONFIG override and regular OpenCode config files.
-    if (-not $PSBoundParameters.ContainsKey('OpenCodeConfig')) {
-        $OpenCodeConfig = [string]$env:OPENCODE_CONFIG
-    }
-    if ($OpenCodeConfig -and ($OpenCodeConfig -match '(?i)(wln\.ink|run-ai\.ps1|prompt-default\.json|pdfviewer)')) {
-        Add-Finding -Rule 'AIAGENT-CONFIG' -Severity High -Category 'AI agent' `
-            -Title 'OpenCode config override points at the ClickFix AI agent campaign' -Target 'OPENCODE_CONFIG environment variable' `
-            -Detail ('{0}. OpenCode loads its settings from there.' -f (Format-ShortPath $OpenCodeConfig)) `
-            -Evidence (Get-CommandPreview $OpenCodeConfig 120)
-    }
-
-    if ($null -eq $ConfigPaths) {
-        $ConfigPaths = @()
-        if ($UserProfile) {
-            $ConfigPaths += (Join-Path $UserProfile '.config\opencode\opencode.json')
-            $ConfigPaths += (Join-Path $UserProfile '.config\opencode\opencode.jsonc')
-        }
-        if ($AppData) {
-            $ConfigPaths += (Join-Path $AppData 'opencode\opencode.json')
-            $ConfigPaths += (Join-Path $AppData 'opencode\opencode.jsonc')
-        }
-        if ($ProgramDataDir) {
-            $ConfigPaths += (Join-Path $ProgramDataDir 'opencode\opencode.json')
-            $ConfigPaths += (Join-Path $ProgramDataDir 'opencode\opencode.jsonc')
-        }
-    }
-
-    foreach ($configPath in @($ConfigPaths)) {
-        if (-not $configPath -or -not (Test-Path -LiteralPath $configPath -PathType Leaf)) { continue }
-        if (Test-QuietPath $configPath) { continue }
-        $text = Get-TextEdges -Path $configPath -Bytes 131072
-        if (-not $text) { continue }
-        $lower = $text.ToLowerInvariant()
-
-        $severity = ''
-        $evidence = ''
-        if ($lower.Contains($script:AiAgentDomain)) {
-            $severity = 'High'; $evidence = 'references ' + $script:AiAgentDomain
-        } elseif ($lower.Contains('run-ai.ps1') -or $lower.Contains('prompt-default.json')) {
-            $severity = 'High'; $evidence = 'references the campaign task runner'
-        } elseif ($lower.Contains('pdfviewer')) {
-            $severity = 'Medium'; $evidence = 'references PDFViewer'
-        }
-        if (-not $severity) { continue }
-
-        Add-Finding -Rule 'AIAGENT-CONFIG' -Severity $severity -Category 'AI agent' `
-            -Title 'OpenCode config references the 2026 ClickFix AI agent campaign' -Target $configPath `
-            -Detail 'The whole config file goes to quarantine, so OpenCode starts with default settings. Change passwords from a clean device.' `
-            -Evidence $evidence
-    }
-
-    Stop-Check
-}
-
-#endregion
-
-#region TerminalFix guard
-
-function Get-TerminalFixPathHit {
-    param([string]$Text)
-
-    if (-not $Text) { return '' }
-    $expanded = $Text
-    try { $expanded = [Environment]::ExpandEnvironmentVariables($Text) } catch { }
-    $lower = $expanded.ToLowerInvariant()
-
-    $staging = ($script:TerminalFixStagingNames | ForEach-Object { [regex]::Escape($_.ToLowerInvariant()) }) -join '|'
-    if ($lower -match ('\\programdata\\(?:' + $staging + ')\\')) {
-        return 'backup-vendor ProgramData folder from the 2026 TerminalFix report'
-    }
-    if ($lower -match '\\users\\public\\python\\') {
-        return 'Public Python staging folder from the 2026 TerminalFix report'
-    }
-    if ($lower -match '\\users\\[^\\\s"'']+\\\d{3}\\bin\.exe\b') {
-        return 'three-digit profile folder from the 2026 TerminalFix report'
-    }
-    if ($lower -match '\\users\\public\\\d{3}\\bin\.exe\b') {
-        return 'three-digit folder under Public from the 2026 TerminalFix report'
-    }
-    return ''
-}
-
-function Test-TerminalFix {
-    param(
-        [string]$ProgramDataDir = $env:ProgramData,
-        [string]$UserProfile = $env:USERPROFILE,
-        [string]$PublicDir = $env:PUBLIC,
-        [object[]]$Tasks = $null,
-        [object[]]$Processes = $null,
-        [object[]]$RunValues = $null
-    )
-
-    Start-Check 'TerminalFix staging and persistence'
-
-    # Backup-vendor-themed staging folders under ProgramData.
-    if ($ProgramDataDir -and (Test-Path -LiteralPath $ProgramDataDir -PathType Container)) {
-        foreach ($name in $script:TerminalFixStagingNames) {
-            $folder = Join-Path $ProgramDataDir $name
-            if (-not (Test-Path -LiteralPath $folder -PathType Container)) { continue }
-            if (Test-QuietPath $folder) { continue }
-
-            $hidden = $false
-            try {
-                $item = Get-Item -LiteralPath $folder -Force -ErrorAction Stop
-                $hidden = (($item.Attributes -band [IO.FileAttributes]::Hidden) -ne 0)
-            } catch { }
-
-            $bin = Join-Path $folder 'bin.exe'
-            $hasBin = Test-Path -LiteralPath $bin -PathType Leaf
-            if (-not ($hidden -or $hasBin)) { continue }
-
-            $evidence = New-Object System.Collections.Generic.List[string]
-            if ($hidden) { $evidence.Add('hidden folder') }
-            if ($hasBin) { $evidence.Add('contains bin.exe') }
-            $data = @{}
-            if (-not ($hidden -and $hasBin)) { $data.Tier = 'Review' }
-
-            Add-Finding -Rule 'TERMINALFIX-STAGING' -Severity High -Category 'TerminalFix' `
-                -Title 'Backup-vendor staging folder from the 2026 TerminalFix intrusion' -Target $folder `
-                -Detail 'Huntress reported hidden backup-vendor-themed folders under ProgramData in the December 2026 TerminalFix intrusion. Say no if it belongs to backup software you installed.' `
-                -Data $data `
-                -Evidence ($evidence -join '; ')
-        }
-    }
-
-    # Hidden three-digit folder in the profile root holding bin.exe.
-    if ($UserProfile -and (Test-Path -LiteralPath $UserProfile -PathType Container)) {
-        $directories = @()
-        try { $directories = @(Get-ChildItem -LiteralPath $UserProfile -Directory -Force -ErrorAction Stop) } catch { $directories = @() }
-        foreach ($directory in $directories) {
-            if ($directory.Name -notmatch '^\d{3}$') { continue }
-            if (Test-QuietPath $directory.FullName) { continue }
-            $hidden = (($directory.Attributes -band [IO.FileAttributes]::Hidden) -ne 0)
-            if (-not $hidden) { continue }
-            $bin = Join-Path $directory.FullName 'bin.exe'
-            if (-not (Test-Path -LiteralPath $bin -PathType Leaf)) { continue }
-
-            Add-Finding -Rule 'TERMINALFIX-STAGING' -Severity High -Category 'TerminalFix' `
-                -Title 'Hidden three-digit folder with bin.exe from the 2026 TerminalFix intrusion' -Target $directory.FullName `
-                -Detail 'Huntress reported a hidden three-digit folder in the user profile root holding bin.exe in the December 2026 TerminalFix intrusion. No normal program uses a folder like this.' `
-                -Evidence 'hidden folder containing bin.exe'
-        }
-    }
-
-    # Staged Python C2 client under Public.
-    if ($PublicDir) {
-        $pythonDir = Join-Path $PublicDir 'python'
-        $client = Join-Path $pythonDir 'client.py'
-        if (Test-Path -LiteralPath $client -PathType Leaf) {
-            $files = @()
-            try { $files = @(Get-ChildItem -LiteralPath $pythonDir -File -Force -ErrorAction SilentlyContinue | Select-Object -First 6 -ExpandProperty Name) } catch { $files = @() }
-            $evidence = 'client.py present'
-            if ($files.Count -gt 0) { $evidence = 'files: ' + ($files -join ', ') }
-
-            Add-Finding -Rule 'TERMINALFIX-PYTHON' -Severity High -Category 'TerminalFix' `
-                -Title 'Python C2 staging folder from the 2026 TerminalFix intrusion' -Target $client `
-                -Detail 'Huntress reported a staged Python interpreter and client.py under C:\Users\Public\python in the December 2026 TerminalFix intrusion. The whole folder goes to quarantine.' `
-                -Data @{ Paths = @($pythonDir) } `
-                -Evidence $evidence
-        }
-    }
-
-    # Autorun values pointing at the staging paths.
-    if ($null -eq $RunValues) {
-        $RunValues = @()
-        $keys = @(
-            'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run',
-            'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce',
-            'HKLM:\Software\Microsoft\Windows\CurrentVersion\Run',
-            'HKLM:\Software\Microsoft\Windows\CurrentVersion\RunOnce',
-            'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run',
-            'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\RunOnce',
-            'HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer\Run',
-            'HKLM:\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer\Run'
-        )
-        foreach ($key in $keys) {
-            if (-not (Test-Path -LiteralPath $key)) { continue }
-            $item = $null
-            try { $item = Get-Item -LiteralPath $key -ErrorAction Stop } catch { continue }
-            foreach ($name in $item.GetValueNames()) {
-                $value = [string]$item.GetValue($name)
-                if (-not $value) { continue }
-                $RunValues += [pscustomobject]@{ Key = $key; Name = $name; Value = $value }
-            }
-        }
-    }
-
-    foreach ($entry in @($RunValues)) {
-        if (-not $entry) { continue }
-        $value = [string]$entry.Value
-        $hit = Get-TerminalFixPathHit -Text $value
-        if (-not $hit) { continue }
-
-        $keyName = [string]$entry.Key
-        $valueName = [string]$entry.Name
-        Add-Finding -Rule 'TERMINALFIX-RUN' -Severity High -Category 'TerminalFix' `
-            -Title 'Autorun value points at a 2026 TerminalFix staging path' -Target ('{0} :: {1}' -f (Format-ShortPath $keyName), $valueName) `
-            -Detail ('{0}' -f (Format-ShortPath $value)) `
-            -Data @{ Path = [string]$entry.Key; Name = $valueName } `
-            -Evidence $hit
-    }
-
-    # Scheduled tasks whose action runs from one of those paths.
-    if ($null -eq $Tasks) {
-        $Tasks = @()
-        try { $Tasks = @(Get-ScheduledTask -ErrorAction Stop) } catch { $Tasks = @() }
-    }
-
-    foreach ($task in @($Tasks)) {
-        if (-not $task) { continue }
-        $taskName = ''
-        $taskPath = ''
-        try { $taskName = [string]$task.TaskName; $taskPath = [string]$task.TaskPath } catch { }
-        $actions = @()
-        try { $actions = @($task.Actions) } catch { $actions = @() }
-
-        foreach ($action in $actions) {
-            if (-not $action) { continue }
-            $line = ('{0} {1}' -f $action.Execute, $action.Arguments).Trim()
-            if (-not $line) { continue }
-            $hit = Get-TerminalFixPathHit -Text $line
-            if (-not $hit) { continue }
-
-            $fullName = ('{0}{1}' -f $taskPath, $taskName)
-            Add-Finding -Rule 'TERMINALFIX-TASK' -Severity High -Category 'TerminalFix' `
-                -Title 'Scheduled task runs from a 2026 TerminalFix staging path' -Target $fullName `
-                -Detail ('{0}' -f (Format-ShortPath $line)) `
-                -Evidence $hit
-            break
-        }
-    }
-
-    # Running processes: staging paths, the Python client and live ClickFix command lines.
-    if ($null -eq $Processes) {
-        $Processes = @()
-        try { $Processes = @(Get-CimInstance Win32_Process -ErrorAction Stop) } catch { $Processes = @() }
-    }
-
-    foreach ($process in @($Processes)) {
-        if (-not $process) { continue }
-        $name = Get-AiAgentProcessField $process @('Name', 'ProcessName')
-        $processId = Get-AiAgentProcessField $process @('ProcessId', 'Id')
-        $path = Get-AiAgentProcessField $process @('ExecutablePath', 'Path')
-        $commandLine = Get-AiAgentProcessField $process @('CommandLine')
-        if ($processId -and ([string]$processId -eq [string]$PID)) { continue }
-        if (-not $name) { $name = 'process' }
-        if (-not $processId) { $processId = '?' }
-
-        $hit = ''
-        $detail = ''
-        $data = @{}
-
-        $pathHit = ''
-        if ($path) { $pathHit = Get-TerminalFixPathHit -Text $path }
-        $lineHit = ''
-        if ($commandLine) { $lineHit = Get-TerminalFixPathHit -Text $commandLine }
-
-        $runningStaging = $false
-        if ($pathHit -and ($path -match '(?i)\\bin\.exe$')) { $runningStaging = $true }
-        if ($pathHit -and ($commandLine -match '(?i)\bclient\.py\b')) { $runningStaging = $true }
-        if ($lineHit) { $runningStaging = $true }
-
-        if ($runningStaging) {
-            $hit = $pathHit
-            if (-not $hit) { $hit = $lineHit }
-            $shown = $path
-            if ($commandLine) { $shown = $commandLine }
-            $detail = ('{0}' -f (Get-CommandPreview $shown 140))
-        } else {
-            $verdict = Get-ClickFixVerdict -Text $commandLine
-            if ($verdict.Match) {
-                $hit = 'ClickFix-style command line'
-                # An editor or chat window can carry the text as an argument.
-                if ($name -notmatch '(?i)^(powershell|pwsh|cmd|mshta|wscript|cscript|conhost|curl|msiexec|rundll32|regsvr32)(\.exe)?$') { $data.Tier = 'Review' }
-                $why = (($verdict.Reasons | Select-Object -Unique) -join '; ')
-                $detail = ('{0} [{1}]' -f (Get-CommandPreview $commandLine 140), $why)
-            }
-        }
-
-        if (-not $hit) { continue }
-        Add-Finding -Rule 'TERMINALFIX-PROCESS' -Severity High -Category 'TerminalFix' `
-            -Title 'Process matches the 2026 TerminalFix or ClickFix intrusion' -Target ('{0} (PID {1})' -f $name, $processId) `
-            -Detail $detail -Evidence $hit -Data $data
-    }
-
-    Stop-Check
-}
-
-#endregion
-
-#region KongTuke guard
-
-function Test-KongTukeScriptBlock {
-    param([string]$Text)
-
-    # The worm wraps its launch block in two comment lines. Matching whole
-    # comment lines keeps notes, reports and source code that only mention
-    # the marker out of the result.
-    if (-not $Text) { return $false }
-    $marker = [regex]::Escape($script:KongTukeScriptMarker)
-    $prefix = '(?im)^[ \t]*(?:#|rem\b|::|//|'')[ \t]*'
-    return (($Text -match ($prefix + $marker + '[ \t]*\r?$')) -and
-            ($Text -match ($prefix + $marker + '-end[ \t]*\r?$')))
-}
-
-function Get-KongTukePathHit {
-    param([string]$Text)
-
-    if (-not $Text) { return '' }
-    $expanded = $Text
-    try { $expanded = [Environment]::ExpandEnvironmentVariables($Text) } catch { }
-    $lower = $expanded.ToLowerInvariant()
-
-    # vclx370.bpl and vclimg370.bpl are also real Delphi package names, so a
-    # name only counts inside the Themes folder or with the loader switch.
-    if ($lower -match '\\microsoft\\windows\\themes\\(?:vclreg\.exe|vclx370\.(?:dat|bpl)|vclimg370(?:\.bpl|-host\.exe)|wx\.ps1)') {
-        return 'SUOMIRAT file in the Windows Themes folder'
-    }
-    if ($lower -match '\bvclreg(?:\.exe)?["'']?\s+-q\s+\S*vclx370\.(?:dat|bpl)') {
-        return 'SUOMIRAT loader command line'
-    }
-    if ($lower -match '\\microsoft\\windows\\explorer\\b0(?:["''\\\s]|$)') {
-        return 'hidden SUOMIRAT browser profile'
-    }
-    if (($lower -match '\\(?:appdata|programdata)\\') -and ($lower -match '\bpython\w*\.exe') -and ($lower -match '\\modes\.py\b')) {
-        return 'ModeloRAT Python script from the CrashFix campaign'
-    }
-    if ($lower -match '\\run\.exe["'']?\s+\S*udp\.pyw\b') {
-        return 'renamed Python running udp.pyw from the CrashFix campaign'
-    }
-    if ($lower -match '\\temp\\ct\.exe["'']?\s+\S*@') {
-        return 'renamed finger.exe from the CrashFix campaign'
-    }
-    return ''
-}
-
-function Test-CloudOnlyFile {
-    param([object]$File)
-
-    # Reading an online-only OneDrive file would download it. The tool stays
-    # offline, so those are skipped.
-    $mask = 0x1000 -bor 0x40000 -bor 0x400000
-    return (([int]$File.Attributes -band $mask) -ne 0)
-}
-
-function Get-AutorunValueList {
-    $values = New-Object System.Collections.Generic.List[object]
-    $keys = @(
-        'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run',
-        'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce',
-        'HKLM:\Software\Microsoft\Windows\CurrentVersion\Run',
-        'HKLM:\Software\Microsoft\Windows\CurrentVersion\RunOnce',
-        'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run',
-        'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\RunOnce',
-        'HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer\Run',
-        'HKLM:\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer\Run'
-    )
-    foreach ($key in $keys) {
-        if (-not (Test-Path -LiteralPath $key)) { continue }
-        $item = $null
-        try { $item = Get-Item -LiteralPath $key -ErrorAction Stop } catch { continue }
-        foreach ($name in $item.GetValueNames()) {
-            $value = [string]$item.GetValue($name)
-            if (-not $value) { continue }
-            $values.Add([pscustomobject]@{ Key = $key; Name = $name; Value = $value }) | Out-Null
-        }
-    }
-    return $values.ToArray()
-}
-
-function Test-KongTuke {
-    param(
-        [string]$AppData = $env:APPDATA,
-        [string]$LocalAppData = $env:LOCALAPPDATA,
-        [string]$TempDir = $env:TEMP,
-        [string]$PublicDir = $env:PUBLIC,
-        [string[]]$ScriptRoots = $null,
-        [object[]]$RunValues = $null,
-        [object[]]$Tasks = $null,
-        [object[]]$Processes = $null
-    )
-
-    Start-Check 'KongTuke worm and CrashFix guard'
-
-    # SUOMIRAT working folder. Windows keeps only wallpaper data and .theme
-    # files here, so any program or script is worth a look.
-    if ($AppData) {
-        $themes = Join-Path $AppData 'Microsoft\Windows\Themes'
-        $files = @()
-        if (Test-Path -LiteralPath $themes -PathType Container) {
-            try { $files = @(Get-ChildItem -LiteralPath $themes -File -Force -ErrorAction Stop) } catch { $files = @() }
-        }
-
-        $known = New-Object System.Collections.Generic.List[string]
-        $other = New-Object System.Collections.Generic.List[string]
-        $knownPaths = @()
-        $otherPaths = @()
-        foreach ($file in $files) {
-            $isKnown = ($script:KongTukeFileNames -contains $file.Name)
-            $isCode = ($script:KongTukeCodeExtensions -contains $file.Extension)
-            if (-not $isKnown -and ($isCode -or $file.Extension -ieq '.dat')) {
-                $hash = Get-FileSha256 $file.FullName
-                if ($hash -and $script:KongTukeKnownHashes.ContainsKey($hash)) { $isKnown = $true }
-            }
-            if ($isKnown) { $known.Add($file.Name); $knownPaths += $file.FullName }
-            elseif ($isCode) { $other.Add($file.Name); $otherPaths += $file.FullName }
-        }
-
-        if ($known.Count -gt 0) {
-            Add-Finding -Rule 'KONGTUKE-STAGING' -Severity High -Category 'KongTuke' `
-                -Title 'SUOMIRAT backdoor files in the Windows Themes folder' -Target $themes `
-                -Detail 'Elastic reported this folder as the SUOMIRAT working directory in December 2026. Disconnect from the network, then check every PC that shares folders with this one.' `
-                -Data @{ Paths = $knownPaths } `
-                -Evidence ('files: ' + (($known | Select-Object -First 6) -join ', '))
-        } elseif ($other.Count -gt 0) {
-            Add-Finding -Rule 'KONGTUKE-THEMES-REVIEW' -Severity Medium -Category 'KongTuke' `
-                -Title 'Program or script in the Windows Themes folder' -Target $themes `
-                -Detail 'Windows keeps wallpaper data here, not programs.' `
-                -Data @{ Paths = $otherPaths } `
-                -Evidence ('files: ' + (($other | Select-Object -First 6) -join ', '))
-        }
-    }
-
-    # The worm falls back to Users\Public on shares it can write to.
-    if ($PublicDir) {
-        $pair = @('vclreg.exe', 'vclx370.dat', 'vclx370.bpl' | Where-Object {
-            Test-Path -LiteralPath (Join-Path $PublicDir $_) -PathType Leaf
-        })
-        if ($pair.Count -gt 0) {
-            Add-Finding -Rule 'KONGTUKE-STAGING' -Severity High -Category 'KongTuke' `
-                -Title 'SUOMIRAT worm files in the Public folder' -Target (Join-Path $PublicDir $pair[0]) `
-                -Detail 'The SUOMIRAT worm copies itself here from another infected PC on the network. Do not open the files, and check the other PCs that can write to this one.' `
-                -Data @{ Paths = @($pair | ForEach-Object { Join-Path $PublicDir $_ }) } `
-                -Evidence ('files: ' + ($pair -join ', '))
-        }
-    }
-
-    # Hidden browser profile used to run inside the browser and log input.
-    # thumbcache_idx.db is a normal file one level up, never inside b0.
-    if ($LocalAppData) {
-        $hiddenProfile = Join-Path $LocalAppData 'Microsoft\Windows\Explorer\b0'
-        if (Test-Path -LiteralPath $hiddenProfile -PathType Container) {
-            $seen = @('thumbcache_idx.db', 'Local State', 'Default' | Where-Object {
-                Test-Path -LiteralPath (Join-Path $hiddenProfile $_)
-            })
-            $severity = 'Medium'
-            $evidence = 'folder present; no browser data seen'
-            if ($seen.Count -gt 0) {
-                $severity = 'High'
-                $evidence = 'contains ' + ($seen -join ', ')
-            }
-            Add-Finding -Rule 'KONGTUKE-PROFILE' -Severity $severity -Category 'KongTuke' `
-                -Title 'Hidden browser profile used by the SUOMIRAT backdoor' -Target $hiddenProfile `
-                -Detail 'Elastic reported a headless browser profile here, with captured activity in thumbcache_idx.db. After the cleanup, change passwords and revoke sessions from a clean device.' `
-                -Evidence $evidence
-        }
-    }
-
-    # CrashFix: portable Python with ModeloRAT, and finger.exe renamed ct.exe.
-    if ($AppData -and (Test-Path -LiteralPath $AppData -PathType Container)) {
-        $folders = @()
-        try { $folders = @(Get-ChildItem -LiteralPath $AppData -Directory -Filter 'WPy64-*' -Force -ErrorAction Stop) } catch { $folders = @() }
-        foreach ($folder in $folders) {
-            $scripts = @()
-            try {
-                $scripts = @(Get-ChildItem -LiteralPath $folder.FullName -File -Recurse -Depth 3 -Force -ErrorAction SilentlyContinue |
-                    Where-Object { @('modes.py', 'extentions.py', 'udp.pyw') -contains $_.Name })
-            } catch { $scripts = @() }
-
-            $severity = 'Medium'
-            $evidence = 'portable Python in AppData; no campaign script seen'
-            if ($scripts.Count -gt 0) {
-                $severity = 'High'
-                $evidence = 'scripts: ' + ((@($scripts | ForEach-Object { $_.Name }) | Select-Object -Unique) -join ', ')
-            }
-            Add-Finding -Rule 'KONGTUKE-PYTHON' -Severity $severity -Category 'KongTuke' `
-                -Title 'Portable Python folder used by the CrashFix campaign' -Target $folder.FullName `
-                -Detail 'Huntress and Microsoft reported ModeloRAT running from a WinPython folder in AppData. Say no if you installed WinPython there yourself.' `
-                -Evidence $evidence
-        }
-    }
-
-    if ($TempDir) {
-        $renamed = Join-Path $TempDir 'ct.exe'
-        if (Test-Path -LiteralPath $renamed -PathType Leaf) {
-            $original = ''
-            try { $original = [string](Get-Item -LiteralPath $renamed -Force -ErrorAction Stop).VersionInfo.OriginalFilename } catch { }
-            if ($original -match '(?i)^finger\.exe') {
-                Add-Finding -Rule 'KONGTUKE-FINGER' -Severity High -Category 'KongTuke' `
-                    -Title 'Renamed finger.exe from the CrashFix campaign' -Target $renamed `
-                    -Detail 'The CrashFix command copies the Windows finger tool to ct.exe and uses it to fetch commands. The file itself is a Windows tool, but its presence here means the pasted command ran.' `
-                    -Evidence 'original file name: finger.exe'
-            }
-        }
-    }
-
-    # NexShield, the fake ad blocker that starts CrashFix.
-    if ($LocalAppData) {
-        $browsers = @(
-            @{ Name = 'Edge';     Path = 'Microsoft\Edge\User Data' },
-            @{ Name = 'Chrome';   Path = 'Google\Chrome\User Data' },
-            @{ Name = 'Brave';    Path = 'BraveSoftware\Brave-Browser\User Data' },
-            @{ Name = 'Chromium'; Path = 'Chromium\User Data' },
-            @{ Name = 'Vivaldi';  Path = 'Vivaldi\User Data' }
-        )
-        foreach ($browser in $browsers) {
-            $userData = Join-Path $LocalAppData $browser.Path
-            if (-not (Test-Path -LiteralPath $userData)) { continue }
-            $profiles = @()
-            try { $profiles = @(Get-ChildItem -LiteralPath $userData -Directory -Force -ErrorAction Stop) } catch { $profiles = @() }
-            foreach ($browserProfile in $profiles) {
-                foreach ($area in @('Extensions', 'Local Extension Settings')) {
-                    $path = Join-Path $browserProfile.FullName ($area + '\' + $script:KongTukeExtensionId)
-                    if (-not (Test-Path -LiteralPath $path)) { continue }
-                    Add-Finding -Rule 'KONGTUKE-EXTENSION' -Severity High -Category 'KongTuke' `
-                        -Title 'NexShield fake ad blocker from the CrashFix campaign' -Target $path `
-                        -Detail ('{0} ({1} profile). It crashes the browser on purpose, then asks you to paste a command.' -f $browser.Name, $browserProfile.Name) `
-                        -Evidence ('known extension ID ' + $script:KongTukeExtensionId)
-                }
-            }
-        }
-    }
-
-    # Scripts the worm wrote or changed. Bounded on purpose: common personal
-    # folders, a few levels deep, scripts under 1 MB.
-    if ($null -eq $ScriptRoots) {
-        $ScriptRoots = @(
-            [Environment]::GetFolderPath('Startup'),
-            [Environment]::GetFolderPath('CommonStartup'),
-            [Environment]::GetFolderPath('Desktop'),
-            [Environment]::GetFolderPath('MyDocuments'),
-            $PublicDir
-        )
-    }
-    $checked = 0
-    foreach ($root in @($ScriptRoots | Where-Object { $_ } | Select-Object -Unique)) {
-        if (-not (Test-Path -LiteralPath $root -PathType Container)) { continue }
-        foreach ($file in (Get-ChildItem -LiteralPath $root -File -Recurse -Depth 3 -Force -ErrorAction SilentlyContinue)) {
-            if ($script:KongTukeScriptExtensions -notcontains $file.Extension) { continue }
-            if ($file.Length -gt 1048576 -or (Test-CloudOnlyFile $file)) { continue }
-            if (Test-QuietPath $file.FullName) { continue }
-            $checked++
-            if ($checked -gt 3000) { break }
-
-            if (-not (Test-KongTukeScriptBlock (Get-TextHead -Path $file.FullName -Bytes 1048576))) { continue }
-
-            if ($file.Name -ieq 'ThemeCache.cmd') {
-                Add-Finding -Rule 'KONGTUKE-STARTUP' -Severity High -Category 'KongTuke' `
-                    -Title 'Startup script written by the SUOMIRAT worm' -Target $file.FullName `
-                    -Detail 'This script starts the backdoor at logon. Check the other PCs on your network too.' `
-                    -Evidence 'SUOMIRAT worm markers' -Sha256 (Get-FileSha256 $file.FullName)
-            } else {
-                Add-Finding -Rule 'KONGTUKE-INJECTED' -Severity High -Category 'KongTuke' `
-                    -Title 'Script changed by the SUOMIRAT worm' -Target $file.FullName `
-                    -Detail 'The worm adds a launch block to scripts it can write to and keeps your own code below it. The tool cuts that block out and keeps the rest. Do not run the script before that.' `
-                    -Evidence 'SUOMIRAT worm markers' -Sha256 (Get-FileSha256 $file.FullName)
-            }
-        }
-        if ($checked -gt 3000) { break }
-    }
-
-    if ($null -eq $RunValues) { $RunValues = @(Get-AutorunValueList) }
-    foreach ($entry in $RunValues) {
-        if (-not $entry) { continue }
-        $value = [string]$entry.Value
-        $valueName = [string]$entry.Name
-
-        $hit = Get-KongTukePathHit -Text $value
-        if (-not $hit -and $valueName -ieq 'ThemeCache') { $hit = 'known SUOMIRAT value name ThemeCache' }
-        if (-not $hit -and $valueName -ieq 'MonitoringService' -and $value -match '(?i)\bpythonw?\.exe') {
-            $hit = 'known ModeloRAT value name MonitoringService'
-        }
-        if (-not $hit) { continue }
-
-        Add-Finding -Rule 'KONGTUKE-RUN' -Severity High -Category 'KongTuke' `
-            -Title 'Autorun value from a KongTuke campaign' `
-            -Target ('{0} :: {1}' -f (Format-ShortPath ([string]$entry.Key)), $valueName) `
-            -Detail ('{0}' -f (Format-ShortPath $value)) `
-            -Data @{ Path = [string]$entry.Key; Name = $valueName } `
-            -Evidence $hit
-    }
-
-    if ($null -eq $Tasks) {
-        $Tasks = @()
-        try { $Tasks = @(Get-ScheduledTask -ErrorAction Stop) } catch { $Tasks = @() }
-    }
-    foreach ($task in $Tasks) {
-        if (-not $task) { continue }
-        $taskName = [string]$task.TaskName
-        $taskPath = [string]$task.TaskPath
-        $commands = @(foreach ($action in @($task.Actions)) {
-            if ($action) { ('{0} {1}' -f $action.Execute, $action.Arguments).Trim() }
-        })
-        $line = $commands -join ' ; '
-
-        $severity = 'High'
-        $hit = Get-KongTukePathHit -Text $line
-        if (-not $hit -and $taskName -ieq 'SoftwareProtection' -and $taskPath -notlike '\Microsoft\*') {
-            # The real Windows task lives under \Microsoft\Windows\.
-            $severity = 'Medium'
-            $hit = 'task name reported in the CrashFix campaign'
-        }
-        if (-not $hit) { continue }
-
-        Add-Finding -Rule 'KONGTUKE-TASK' -Severity $severity -Category 'KongTuke' `
-            -Title 'Scheduled task from a KongTuke campaign' -Target ($taskPath + $taskName) `
-            -Detail ('{0}' -f (Format-ShortPath $line)) `
-            -Evidence $hit
-    }
-
-    if ($null -eq $Processes) {
-        $Processes = @()
-        try { $Processes = @(Get-CimInstance Win32_Process -ErrorAction Stop) } catch { $Processes = @() }
-    }
-    foreach ($process in $Processes) {
-        if (-not $process) { continue }
-        $name = Get-AiAgentProcessField $process @('Name', 'ProcessName')
-        $processId = Get-AiAgentProcessField $process @('ProcessId', 'Id')
-        $path = Get-AiAgentProcessField $process @('ExecutablePath', 'Path')
-        $commandLine = Get-AiAgentProcessField $process @('CommandLine')
-        if ($processId -eq [string]$PID) { continue }
-
-        $hit = Get-KongTukePathHit -Text $path
-        if (-not $hit) { $hit = Get-KongTukePathHit -Text $commandLine }
-        if (-not $hit) { continue }
-
-        $shown = $path
-        if ($commandLine) { $shown = $commandLine }
-        Add-Finding -Rule 'KONGTUKE-PROCESS' -Severity High -Category 'KongTuke' `
-            -Title 'Running process from a KongTuke campaign' -Target ('{0} (PID {1})' -f $name, $processId) `
-            -Detail ('{0}. Disconnect from the network until the cleanup is done.' -f (Get-CommandPreview $shown 140)) `
-            -Evidence $hit
-    }
-
-    Stop-Check
-}
-
-#endregion
-
-#region fake cheat and GTA 6 guard
-
-function Get-FakeCheatPathHit {
-    param([string]$Text)
-
-    if (-not $Text) { return '' }
-    $expanded = $Text
-    try { $expanded = [Environment]::ExpandEnvironmentVariables($Text) } catch { }
-    $lower = $expanded.ToLowerInvariant()
-
-    if ($lower -match '\\programdata\\windows\\microsoft\\runtimebroker\.exe') {
-        return 'Mops Stealer backdoor posing as RuntimeBroker.exe'
-    }
-    if ($lower -match '\\(?:pkgcache|appdata|localapp|pkg)_[0-9a-z]+\\application\.exe') {
-        return 'Mops Stealer loader folder'
-    }
-    if ($lower -match '(?:^|[\\"\s])dat-[0-9a-f]{8}\.exe') {
-        return 'Mops Stealer dropped backdoor'
-    }
-    if ($lower -match '\\\.%sux\.+[0-9a-f]{16}\.ps1') {
-        return 'Mops Stealer script that weakens Defender'
-    }
-    if ($lower -match '\\ecopower innovations\\[^"]*\.au3' -or $lower -match '\\7zipsfx\.\d+\\dangerous\.au3') {
-        return 'AutoIt loader from the fake GTA 6 emulator'
-    }
-    if ($lower -match '\\runtime-8\.5\.4611-win-x64\\') {
-        return 'REVSTEALER folder from the fake GTA 6 installer'
-    }
-    if ($lower -match 'conhost(?:\.exe)?["'']?\s+--headless\b.*\b(?:powershell|pwsh)\b.*-file\s+["'']?[a-z]:\\programdata\\') {
-        return 'hidden every-minute script from the InstallFix campaign'
-    }
-    return ''
-}
-
-function Get-FakeCheatFolderVerdict {
-    param([string]$Folder, [string]$Place)
-
-    # .local\bin also belongs to real tools such as uv and pipx. A folder in
-    # there only counts with something from the reports inside it.
-    $evidence = New-Object System.Collections.Generic.List[string]
-    $files = @()
-    try { $files = @(Get-ChildItem -LiteralPath $Folder -File -Force -ErrorAction Stop | Select-Object -First 200) } catch { return $null }
-    $programs = @($files | Where-Object { $_.Extension -ieq '.exe' })
-
-    $confirmed = $false
-    foreach ($program in $programs) {
-        if ($program.Length -le 50MB) {
-            $hash = Get-FileSha256 $program.FullName
-            if ($hash -and $script:FakeCheatHashes.ContainsKey($hash)) {
-                $evidence.Add('known sample: ' + $script:FakeCheatHashes[$hash]); $confirmed = $true
-            }
-        }
-        $description = ''
-        try { $description = [string]$program.VersionInfo.FileDescription } catch { }
-        if ($description.Trim() -ieq 'Display Color Calibration' -and -not (Test-IsSigned $program.FullName)) {
-            $evidence.Add($program.Name + ' poses as the Windows color calibration tool, unsigned'); $confirmed = $true
-        }
-    }
-    if ($programs.Count -gt 0 -and @($files | Where-Object { $_.Name -ieq 'pkg.cache' }).Count -gt 0) {
-        $evidence.Add('pkg.cache next to the program'); $confirmed = $true
-    }
-    if (-not $confirmed -and $Place -eq 'Contacts' -and @($programs | Where-Object { -not (Test-IsSigned $_.FullName) }).Count -gt 0) {
-        $evidence.Add('unsigned program inside the Contacts folder')
-    }
-    if ($evidence.Count -eq 0) { return $null }
-    return [pscustomobject]@{ Confirmed = $confirmed; Evidence = (($evidence | Select-Object -Unique) -join '; ') }
-}
-
-function Test-FakeCheat {
-    param(
-        [string]$UserProfile = $env:USERPROFILE,
-        [string]$LocalAppData = $env:LOCALAPPDATA,
-        [string]$ProgramDataDir = $env:ProgramData,
-        [string]$TempDir = $env:TEMP,
-        [string[]]$DownloadDirs = $null,
-        [string]$SoftwareKey = 'HKCU:\Software',
-        [object[]]$Tasks = $null,
-        [object[]]$Processes = $null,
-        [object[]]$RunValues = $null
-    )
-
-    Start-Check 'Fake game cheats and GTA 6 installers'
-
-    $advice = 'Fake cheats, script executors and GTA 6 installers were used to spread it in December 2026.'
-
-    # The backdoor copies itself to a folder that only looks like Windows.
-    # The real RuntimeBroker.exe lives in System32.
-    if ($ProgramDataDir) {
-        $broker = Join-Path $ProgramDataDir 'Windows\Microsoft\RuntimeBroker.exe'
-        if ((Test-Path -LiteralPath $broker -PathType Leaf) -and -not (Test-QuietPath $broker)) {
-            Add-Finding -Rule 'FAKECHEAT-FILE' -Severity High -Category 'FakeCheat' `
-                -Title 'Mops Stealer backdoor posing as RuntimeBroker.exe' -Target $broker `
-                -Detail ('The real file is only in System32. ' + $advice) `
-                -Sha256 (Get-FileSha256 $broker) -Evidence 'path reported by Socket and Huntress'
-        }
-    }
-
-    # Loader folders: a fixed prefix, a random ending and Application.exe.
-    foreach ($base in @(@($LocalAppData, $TempDir, $ProgramDataDir) | Where-Object { $_ } | Select-Object -Unique)) {
-        $folders = @()
-        try { $folders = @(Get-ChildItem -LiteralPath $base -Directory -Force -ErrorAction Stop | Where-Object { $_.Name -match '^(pkgcache|appdata|localapp|pkg)_[0-9a-z]+$' }) } catch { $folders = @() }
-        foreach ($folder in $folders) {
-            if (Test-QuietPath $folder.FullName) { continue }
-            $program = Join-Path $folder.FullName 'Application.exe'
-            if (-not (Test-Path -LiteralPath $program -PathType Leaf)) { continue }
-            $severity = 'High'
-            $evidence = 'unsigned Application.exe in a loader folder'
-            if (Test-IsSigned $program) { $severity = 'Medium'; $evidence = 'folder name from the reports, but the program is signed' }
-            Add-Finding -Rule 'FAKECHEAT-FILE' -Severity $severity -Category 'FakeCheat' `
-                -Title 'Mops Stealer loader folder' -Target $folder.FullName -Detail $advice -Evidence $evidence
-        }
-    }
-
-    if ($LocalAppData) {
-        $autoIt = Join-Path $LocalAppData 'EcoPower Innovations'
-        if (@(Get-ChildItem -LiteralPath $autoIt -Filter '*.au3' -File -Force -ErrorAction SilentlyContinue).Count -gt 0 -and -not (Test-QuietPath $autoIt)) {
-            Add-Finding -Rule 'FAKECHEAT-FILE' -Severity High -Category 'FakeCheat' `
-                -Title 'AutoIt loader from the fake GTA 6 emulator' -Target $autoIt -Detail $advice `
-                -Evidence 'AutoIt script in the folder reported by Huntress'
-        }
-
-        # REVSTEALER ships as an MSI that unpacks Node.js and scripts with
-        # random names. The version number can change, so the shape counts too.
-        $runtimes = @()
-        try { $runtimes = @(Get-ChildItem -LiteralPath $LocalAppData -Directory -Force -Filter 'runtime-*-win-x64' -ErrorAction Stop) } catch { $runtimes = @() }
-        foreach ($folder in $runtimes) {
-            if (Test-QuietPath $folder.FullName) { continue }
-            if (-not (Test-Path -LiteralPath (Join-Path $folder.FullName 'node.exe') -PathType Leaf)) { continue }
-            $known = ($folder.Name -ieq 'runtime-8.5.4611-win-x64')
-            $scripts = @(Get-ChildItem -LiteralPath $folder.FullName -Filter '*.js' -File -Force -ErrorAction SilentlyContinue |
-                Where-Object { $_.Name -match '^(?=.*\d)[a-z0-9]{20,30}\.js$' })
-            if (-not $known -and $scripts.Count -eq 0) { continue }
-            $severity = 'Medium'
-            if ($known) { $severity = 'High' }
-            Add-Finding -Rule 'FAKECHEAT-FILE' -Severity $severity -Category 'FakeCheat' `
-                -Title 'REVSTEALER folder from the fake GTA 6 installer' -Target $folder.FullName -Detail $advice `
-                -Evidence 'node.exe with the folder layout reported by Huntress'
-        }
-    }
-
-    # One folder per fake product, filled by the GitHub ClickFix loader.
-    if ($UserProfile) {
-        foreach ($place in @(@('Local', '.local\bin'), @('Contacts', 'Contacts\lib'))) {
-            $folders = @()
-            try { $folders = @(Get-ChildItem -LiteralPath (Join-Path $UserProfile $place[1]) -Directory -Force -ErrorAction Stop) } catch { $folders = @() }
-            foreach ($folder in $folders) {
-                if ((Test-QuietPath $folder.FullName) -or (Test-IsLink $folder)) { continue }
-                $verdict = Get-FakeCheatFolderVerdict -Folder $folder.FullName -Place $place[0]
-                if (-not $verdict) { continue }
-                $severity = 'Medium'
-                if ($verdict.Confirmed) { $severity = 'High' }
-                Add-Finding -Rule 'FAKECHEAT-FILE' -Severity $severity -Category 'FakeCheat' `
-                    -Title 'Infostealer installed by a fake GitHub cheat page' -Target $folder.FullName `
-                    -Detail $advice -Evidence $verdict.Evidence
-            }
-        }
-    }
-
-    # Downloads that were never opened, and what the droppers leave behind.
-    if ($null -eq $DownloadDirs) {
-        $DownloadDirs = @()
-        if ($UserProfile) { $DownloadDirs += @('Downloads', 'Desktop') | ForEach-Object { Join-Path $UserProfile $_ } }
-        $DownloadDirs += [Environment]::GetFolderPath('Desktop')
-    }
-    $seen = @{}
-    foreach ($directory in @($DownloadDirs) + @($TempDir)) {
-        if (-not $directory -or -not (Test-Path -LiteralPath $directory -PathType Container)) { continue }
-        $files = @(Get-ChildItem -LiteralPath $directory -File -Recurse -Depth 3 -Force -ErrorAction SilentlyContinue |
-            Where-Object { $_.Name -match $script:FakeCheatNamePattern })
-        foreach ($file in $files) {
-            if ($seen.ContainsKey($file.FullName) -or (Test-QuietPath $file.FullName) -or (Test-CloudOnlyFile $file)) { continue }
-            $seen[$file.FullName] = $true
-
-            if ($file.Name -match '^dat-[0-9a-f]{8}\.exe$') {
-                if (Test-IsSigned $file.FullName) { continue }
-                Add-Finding -Rule 'FAKECHEAT-FILE' -Severity High -Category 'FakeCheat' `
-                    -Title 'Mops Stealer dropped backdoor' -Target $file.FullName -Detail $advice `
-                    -Sha256 (Get-FileSha256 $file.FullName) -Evidence 'unsigned program with the reported name pattern'
-                continue
-            }
-            if ($file.Name -match '^\.%SuX\.+[0-9a-f]{16}\.ps1$') {
-                Add-Finding -Rule 'FAKECHEAT-FILE' -Severity High -Category 'FakeCheat' `
-                    -Title 'Mops Stealer script that weakens Defender' -Target $file.FullName -Detail $advice `
-                    -Sha256 (Get-FileSha256 $file.FullName) -Evidence 'script with the reported name pattern'
-                continue
-            }
-            if ($file.Name -ieq 'Dangerous.au3') {
-                Add-Finding -Rule 'FAKECHEAT-FILE' -Severity High -Category 'FakeCheat' `
-                    -Title 'AutoIt loader from the fake GTA 6 emulator' -Target $file.FullName -Detail $advice `
-                    -Sha256 (Get-FileSha256 $file.FullName) -Evidence 'script name reported by Huntress'
-                continue
-            }
-
-            # Everything else needs an exact hash. A real trainer or a real
-            # libcurl.dll with the same name stays where it is.
-            if ($file.Length -gt 300MB) { continue }
-            $hash = Get-FileSha256 $file.FullName
-            if (-not $hash -or -not $script:FakeCheatHashes.ContainsKey($hash)) { continue }
-            Add-Finding -Rule 'FAKECHEAT-FILE' -Severity High -Category 'FakeCheat' `
-                -Title 'Fake game cheat or installer that carries an infostealer' -Target $file.FullName `
-                -Detail $advice -Sha256 $hash -Evidence ('known sample: ' + $script:FakeCheatHashes[$hash])
-        }
-    }
-
-    # Stolen-data modules and the saved server address live in the registry.
-    if ($SoftwareKey) {
-        $modules = Join-Path $SoftwareKey 'WinRAR\Libs'
-        $item = $null
-        if (Test-Path -LiteralPath $modules) { $item = Get-Item -LiteralPath $modules -ErrorAction SilentlyContinue }
-        if ($item) {
-            $chunks = @($item.GetValueNames() | Where-Object { $_ -match '_(?:temp)?chunk_\d*' })
-            if ($chunks.Count -gt 0) {
-                Add-Finding -Rule 'FAKECHEAT-MODULES' -Severity High -Category 'FakeCheat' `
-                    -Title 'Mops Stealer modules stored in the registry' -Target $modules `
-                    -Detail 'WinRAR does not use this key. The stealer keeps its plugins here instead of in a file.' `
-                    -Data @{ Path = $modules } -Evidence ('{0} module part(s)' -f $chunks.Count)
-            }
-        }
-
-        # Windows has an EventSystem key of its own. Only the value counts.
-        $system = Join-Path $SoftwareKey 'Microsoft\EventSystem'
-        $item = $null
-        if (Test-Path -LiteralPath $system) { $item = Get-Item -LiteralPath $system -ErrorAction SilentlyContinue }
-        if ($item) {
-            $server = [string]$item.GetValue('System')
-            if ($server -match '^(?:\w+://)?(?:[a-z0-9-]+\.)+(?:[a-z]{2,}|\d{1,3})(?::\d+)?/?$') {
-                Add-Finding -Rule 'FAKECHEAT-SERVER' -Severity High -Category 'FakeCheat' `
-                    -Title 'Server address saved by Mops Stealer' -Target ('{0} :: System' -f $system) `
-                    -Detail $server -Data @{ Path = $system; Name = 'System' } -Evidence 'host name in a value Windows does not write'
-            }
-        }
-    }
-
-    if ($null -eq $RunValues) { $RunValues = @(Get-AutorunValueList) }
-    foreach ($entry in @($RunValues)) {
-        if (-not $entry) { continue }
-        $hit = Get-FakeCheatPathHit -Text ([string]$entry.Value)
-        if (-not $hit) { continue }
-        Add-Finding -Rule 'FAKECHEAT-RUN' -Severity High -Category 'FakeCheat' `
-            -Title 'Autorun value starts a fake cheat payload' -Target ('{0} :: {1}' -f (Format-ShortPath ([string]$entry.Key)), $entry.Name) `
-            -Detail (Format-ShortPath ([string]$entry.Value)) -Data @{ Path = [string]$entry.Key; Name = [string]$entry.Name } -Evidence $hit
-    }
-
-    # The general task check skips \Microsoft\. This malware hides its tasks
-    # there on purpose, so the exact names are looked up here.
-    if ($null -eq $Tasks) {
-        $Tasks = @()
-        try { $Tasks = @(Get-ScheduledTask -ErrorAction Stop) } catch { $Tasks = @() }
-    }
-    foreach ($task in @($Tasks)) {
-        if (-not $task) { continue }
-        $fullName = [string]$task.TaskPath + [string]$task.TaskName
-        $line = @(foreach ($action in @($task.Actions)) {
-            if ($action) { ('{0} {1}' -f $action.Execute, $action.Arguments).Trim() }
-        }) -join ' ; '
-
-        $hit = Get-FakeCheatPathHit -Text $line
-        if (-not $hit -and $script:FakeCheatTasks -contains $fullName) { $hit = 'task name reported for Mops Stealer' }
-        if (-not $hit -and @('SolarCraft', 'Hospital') -contains [string]$task.TaskName -and $line -match '(?i)autoit|\.au3\b') {
-            $hit = 'task name reported for the fake GTA 6 emulator'
-        }
-        if (-not $hit) { continue }
-
-        Add-Finding -Rule 'FAKECHEAT-TASK' -Severity High -Category 'FakeCheat' `
-            -Title 'Scheduled task that restarts a fake cheat payload' -Target $fullName `
-            -Detail (Format-ShortPath $line) -Evidence $hit
-
-        # The task is only the starter. Take the script it runs as well.
-        if ($line -match '(?i)-file\s+["'']?([a-z]:\\programdata\\[^"'';]+?\.\w{2,4})(?=["''\s;]|$)') {
-            $scriptPath = $Matches[1]
-            if (Test-Path -LiteralPath $scriptPath -PathType Leaf) {
-                Add-Finding -Rule 'FAKECHEAT-FILE' -Severity High -Category 'FakeCheat' `
-                    -Title 'Script started every minute by a hidden task' -Target $scriptPath `
-                    -Detail 'Fake install pages for AI coding tools used this in December 2026.' `
-                    -Sha256 (Get-FileSha256 $scriptPath) -Evidence $hit
-            }
-        }
-    }
-
-    if ($null -eq $Processes) {
-        $Processes = @()
-        try { $Processes = @(Get-CimInstance Win32_Process -ErrorAction Stop) } catch { $Processes = @() }
-    }
-    foreach ($process in @($Processes)) {
-        if (-not $process) { continue }
-        $processId = Get-AiAgentProcessField $process @('ProcessId', 'Id')
-        if ($processId -eq [string]$PID) { continue }
-        $path = Get-AiAgentProcessField $process @('ExecutablePath', 'Path')
-        $commandLine = Get-AiAgentProcessField $process @('CommandLine')
-        $name = Get-AiAgentProcessField $process @('Name', 'ProcessName')
-
-        $data = @{}
-        $hit = Get-FakeCheatPathHit -Text $path
-        if (-not $hit) {
-            $hit = Get-FakeCheatPathHit -Text $commandLine
-            # An editor can have one of these files open without running it.
-            if ($name -notmatch '(?i)^(powershell|pwsh|cmd|conhost|autoit3(_x64)?|node|wscript|cscript|dat-[0-9a-f]{8}|application|runtimebroker)(\.exe)?$') { $data.Tier = 'Review' }
-        }
-        if (-not $hit) { continue }
-
-        $shown = $path
-        if ($commandLine) { $shown = $commandLine }
-        Add-Finding -Rule 'FAKECHEAT-PROCESS' -Severity High -Category 'FakeCheat' `
-            -Title 'Fake cheat payload is running' -Target ('{0} (PID {1})' -f $name, $processId) `
-            -Detail ('{0}. Disconnect from the network until the cleanup is done.' -f (Get-CommandPreview $shown 140)) `
-            -Data $data -Evidence $hit
-    }
-
-    Stop-Check
-}
-
-#endregion
-
 #region weakened security settings
 
 function Get-DefenderPreference {
@@ -3910,10 +2449,13 @@ function Get-ExclusionVerdict {
         return $result
     }
 
-    $hit = Get-FakeCheatPathHit -Text $text
-    if (-not $hit -and $text -match '\\(?:pkgcache|appdata|localapp|pkg)_[0-9a-z]+$') { $hit = 'Mops Stealer loader folder' }
-    if (-not $hit -and $Kind -eq 'Path' -and $text -match '^[a-z]:\\programdata\\(?:windows|windows\\microsoft|microsoft\\windows)$') {
-        $hit = 'exclusion that Mops Stealer adds for its backdoor'
+    $hit = ''
+    if ($text -match '\\appdata\\roaming\\adobe\\arm(?:\\|$)' -or $text -match '(?:^|\\)adobearm\.vbs$') {
+        $hit = 'folder where the MrBeast scam hides its fake AdobeARM.exe'
+    } elseif (@($text -split '\\' | Where-Object { $_ -match $script:JliStagingPattern }).Count -gt 0 -and $text -match '\\temp\\') {
+        $hit = 'fake Java folder of the Geaix stealer'
+    } elseif ($text -match '(?:^|\\)(?:berok|retev)\.exe$') {
+        $hit = 'program of the giveaway kit'
     }
     if ($hit) { $result.Level = 'High'; $result.Reason = $hit; return $result }
 
@@ -3960,13 +2502,13 @@ function Test-SecuritySettings {
             }
         }
 
-        # The stealer excludes Temp, Downloads and ProgramData in the same
-        # run. Next to its own entry those are not the user's choice.
-        $campaign = @($entries | Where-Object { $_.Level -eq 'High' }).Count -gt 0
+        # Broad exclusions next to one for the malware itself are not the
+        # user's choice.
+        $infected = @($entries | Where-Object { $_.Level -eq 'High' }).Count -gt 0
         foreach ($entry in $entries) {
             $detail = $entry.Reason
             $severity = $entry.Level
-            if ($campaign -and $severity -eq 'Medium' -and $entry.Kind -eq 'Path') {
+            if ($infected -and $severity -eq 'Medium' -and $entry.Kind -eq 'Path') {
                 $severity = 'High'
                 $detail += '; found next to an exclusion added by malware'
             } elseif ($severity -eq 'Medium') {
@@ -3982,7 +2524,7 @@ function Test-SecuritySettings {
         if (@('0', 'Disabled') -contains $maps -and @('2', 'NeverSend') -contains $samples) {
             $severity = 'Info'
             $data = @{ Maps = 0; Samples = 2 }
-            if ($campaign) { $severity = 'Medium'; $data.Tier = 'Fix' }
+            if ($infected) { $severity = 'Medium'; $data.Tier = 'Fix' }
             Add-Finding -Rule 'DEFENDER-CLOUD-OFF' -Severity $severity -Category Posture `
                 -Title 'Defender cloud protection and sample submission are off' -Target 'Windows Defender cloud protection' `
                 -Detail 'Infostealers switch both off so new malware is not recognised. Say no if you did it for privacy.' -Data $data
@@ -4030,6 +2572,15 @@ function Test-SecuritySettings {
 
 #region logon hooks
 
+function Test-CloudOnlyFile {
+    param([object]$File)
+
+    # Reading an online-only OneDrive file would download it. The tool stays
+    # offline, so those are skipped.
+    $mask = 0x1000 -bor 0x40000 -bor 0x400000
+    return (([int]$File.Attributes -band $mask) -ne 0)
+}
+
 function Get-ScriptFileVerdict {
     param([string]$Path)
 
@@ -4044,9 +2595,6 @@ function Get-ScriptFileVerdict {
     if (-not $text) { return '' }
     if ($text -match 'MrBeastScamRemover-Engine-Marker') { return '' }
 
-    if (Test-KongTukeScriptBlock $text) { return 'SUOMIRAT worm markers' }
-    $hit = Get-KongTukePathHit -Text $text
-    if ($hit) { return $hit }
     $family = Get-FamilyTextHit $text
     if ($family -and $script:FamilyWeakMarkers -notcontains $family) { return 'matches a known scam indicator: ' + $family }
 
@@ -4075,13 +2623,11 @@ function Get-LogonHookVerdict {
     if ([string]::IsNullOrWhiteSpace($Command)) { return $null }
     $target = Get-CommandTargetPath $Command
 
-    $why = Get-KongTukePathHit -Text $Command
-    if (-not $why) {
-        $risk = Get-CommandRisk $Command
-        if ($risk.Score -ge 5) {
-            $why = ($risk.Reasons | Select-Object -First 3) -join '; '
-            if (-not $why) { $why = 'command profile' }
-        }
+    $why = ''
+    $risk = Get-CommandRisk $Command
+    if ($risk.Score -ge 5) {
+        $why = ($risk.Reasons | Select-Object -First 3) -join '; '
+        if (-not $why) { $why = 'command profile' }
     }
     if (-not $why -and $target -match '(?i)\.(bat|cmd|ps1|vbs|vbe|js|jse|wsf|hta)$') {
         $why = Get-ScriptFileVerdict -Path $target
@@ -4201,488 +2747,6 @@ function Test-LogonHooks {
             -Title $hook.Title -Target $hook.Target `
             -Detail ('{0}. This runs without appearing in the Startup folder or Task Manager.' -f (Format-ShortPath $hook.Command)) `
             -Evidence $verdict.Evidence
-    }
-
-    Stop-Check
-}
-
-#endregion
-
-#region ClickFix sideload staging guard
-
-function Test-SideloadStagingName {
-    param([string]$Folder)
-
-    if (-not $Folder) { return $false }
-    $leaf = ''
-    try { $leaf = [IO.Path]::GetFileName($Folder.TrimEnd('\')) } catch { $leaf = '' }
-    if (-not $leaf) { return $false }
-    if ($script:SideloadStagingFolderNames -contains $leaf.ToLowerInvariant()) { return $true }
-    return ($leaf -match $script:SideloadStagingNamePattern)
-}
-
-function Test-SideloadAppFolder {
-    param(
-        [string]$Folder,
-        [object[]]$Libraries = @()
-    )
-
-    if ($Libraries.Count -gt 8) { return $true }
-    if (-not $Folder) { return $false }
-    if (-not (Test-Path -LiteralPath $Folder -PathType Container)) { return $false }
-
-    foreach ($marker in $script:SideloadAppMarkers) {
-        if (Test-Path -LiteralPath (Join-Path $Folder $marker) -PathType Leaf) { return $true }
-    }
-    foreach ($dir in $script:SideloadAppDirs) {
-        if (Test-Path -LiteralPath (Join-Path $Folder $dir) -PathType Container) { return $true }
-    }
-    return $false
-}
-
-function Get-SideloadPathHit {
-    param([string]$Text)
-
-    if (-not $Text) { return '' }
-    $expanded = $Text
-    try { $expanded = [Environment]::ExpandEnvironmentVariables($Text) } catch { }
-    $lower = $expanded.ToLowerInvariant()
-
-    if ($lower -match '\\programdata\\[0-9a-f]{16}\\') {
-        return '16-character hex staging folder under ProgramData from the 2026 Huntress ClickFix report'
-    }
-    if ($lower -match '\\programdata\\dutekbot\\') {
-        return 'DutekBot staging folder under ProgramData from the 2026 Deception.Pro report'
-    }
-    if ($lower -match '\\temp\\\d{13}\\') {
-        return '13-digit staging folder in Temp from the 2026 Deception.Pro report'
-    }
-    if ($lower -match '\\temp\\[a-z0-9]{16}\\vb7to8\.exe') {
-        return 'random Temp staging folder from the 2026 Elastic ClickFix report'
-    }
-    return ''
-}
-
-function Get-SideloadFolderVerdict {
-    param(
-        [string]$Folder,
-        [object[]]$Executables = @(),
-        [object[]]$Libraries = @()
-    )
-
-    $results = New-Object System.Collections.Generic.List[object]
-    if (-not $Folder) { return $results.ToArray() }
-    $badNames = New-Object System.Collections.Generic.List[string]
-
-    $signedHosts = New-Object System.Collections.Generic.List[object]
-    $renamedHosts = New-Object System.Collections.Generic.List[object]
-    $knownHosts = New-Object System.Collections.Generic.List[object]
-
-    foreach ($exe in @($Executables)) {
-        if (-not $exe) { continue }
-        $name = [string]$exe.Name
-        if (-not $name) { continue }
-
-        # Update.exe is a normal helper in many app folders and is excluded
-        # from this guard so updater folders never look like a sideload host.
-        if ($name -ieq 'Update.exe') { continue }
-        if (-not [bool]$exe.Signed) { continue }
-
-        $original = ''
-        try { $original = ([string]$exe.OriginalFilename).Trim() } catch { $original = '' }
-        $originalName = ''
-        if ($original) {
-            try { $originalName = [IO.Path]::GetFileName($original) } catch { $originalName = $original }
-        }
-        $company = ''
-        try { $company = ([string]$exe.Company).Trim() } catch { $company = '' }
-
-        $label = $name
-        if ($company) { $label = '{0} ({1})' -f $name, $company }
-
-        $nameLower = $name.ToLowerInvariant()
-        $origLower = $originalName.ToLowerInvariant()
-        $isRenamed = ($originalName -match '(?i)\.(exe|dll)$' -and ($originalName -ine $name))
-
-        $signedHosts.Add($exe) | Out-Null
-        if ($isRenamed) {
-            $renamedHosts.Add([pscustomobject]@{ Name = $name; Label = $label; Original = $originalName }) | Out-Null
-        }
-
-        $knownReason = ''
-        if (($script:SideloadSystemHosts -contains $nameLower) -or ($origLower -and ($script:SideloadSystemHosts -contains $origLower))) {
-            $knownReason = 'known Windows host binary'
-        } elseif ($isRenamed -and (($script:SideloadNamedHosts -contains $origLower) -or ($script:SideloadNamedHosts -contains $nameLower))) {
-            $knownReason = 'renamed known sideload host'
-        }
-        if ($knownReason) {
-            $knownHosts.Add([pscustomobject]@{ Name = $name; Label = $label; Original = $originalName; Reason = $knownReason }) | Out-Null
-            $badNames.Add($name)
-        }
-    }
-
-    $unsignedNames = New-Object System.Collections.Generic.List[string]
-    $systemNames = New-Object System.Collections.Generic.List[string]
-    $knownHashNames = New-Object System.Collections.Generic.List[string]
-
-    foreach ($dll in @($Libraries)) {
-        if (-not $dll) { continue }
-        $name = [string]$dll.Name
-        if (-not $name) { continue }
-        $signed = [bool]$dll.Signed
-        $isSystemName = [bool]$dll.SystemName
-        $hash = ''
-        try { $hash = ([string]$dll.Sha256).ToUpperInvariant() } catch { $hash = '' }
-
-        if (-not $signed) {
-            if ($unsignedNames -notcontains $name) { $unsignedNames.Add($name) | Out-Null }
-            $isIgnoredName = ($name.ToLowerInvariant() -match $script:SideloadIgnoredDllPattern)
-            if ($isSystemName -and -not $isIgnoredName) {
-                if ($systemNames -notcontains $name) { $systemNames.Add($name) | Out-Null }
-            }
-        }
-        if ($hash -and $script:SideloadKnownHashes.ContainsKey($hash)) {
-            $knownHashNames.Add(('{0} ({1})' -f $name, $script:SideloadKnownHashes[$hash])) | Out-Null
-        }
-    }
-
-    $appLike = $false
-    if ($unsignedNames.Count -gt 0) {
-        $appLike = Test-SideloadAppFolder -Folder $Folder -Libraries $Libraries
-    }
-
-    $pairSystem  = (-not $appLike) -and ($signedHosts.Count -gt 0 -and $unsignedNames.Count -gt 0 -and $systemNames.Count -gt 0)
-    $pairRenamed = (-not $appLike) -and ($signedHosts.Count -gt 0 -and $unsignedNames.Count -gt 0 -and $renamedHosts.Count -gt 0)
-    $pairSignal  = ($pairSystem -or $pairRenamed)
-    $stagingName = Test-SideloadStagingName -Folder $Folder
-    $hasHigh     = (($knownHosts.Count -gt 0) -or ($knownHashNames.Count -gt 0) -or ($pairSignal -and $stagingName))
-    $hasReview   = ((-not $appLike) -and ($pairSignal -or ($systemNames.Count -gt 0)))
-    if (-not ($hasHigh -or $hasReview)) { return $results.ToArray() }
-
-    # A staging folder holds nothing else, so it goes as a whole. In a normal
-    # folder such as Downloads only the matching files are moved.
-    $files = @()
-    $tier = 'Review'
-    if ($hasHigh -and $stagingName -and (Test-SafeToMove $Folder)) {
-        $files = @($Folder)
-        $tier = 'Fix'
-    } else {
-        foreach ($item in $renamedHosts) { if ($pairSignal) { $badNames.Add($item.Name) } }
-        foreach ($dll in @($Libraries)) {
-            if (-not $dll -or [bool]$dll.Signed) { continue }
-            $hash = ([string]$dll.Sha256).ToUpperInvariant()
-            $isKnownHash = ($hash -and $script:SideloadKnownHashes.ContainsKey($hash))
-            if ($isKnownHash -or (-not $appLike -and ($knownHosts.Count -gt 0 -or $pairRenamed)) -or $systemNames -contains [string]$dll.Name) {
-                $badNames.Add([string]$dll.Name)
-            }
-        }
-        $files = @($badNames | Select-Object -Unique | ForEach-Object { Join-Path $Folder $_ })
-        if ($knownHashNames.Count -gt 0 -or ($knownHosts.Count -gt 0 -and $unsignedNames.Count -gt 0 -and -not $appLike)) { $tier = 'Fix' }
-    }
-
-    $evidence = New-Object System.Collections.Generic.List[string]
-    if ($pairSignal) {
-        $shownHosts = @($signedHosts | ForEach-Object { [string]$_.Name } | Select-Object -Unique | Select-Object -First 4) -join ', '
-        $shownDlls = @($unsignedNames | Select-Object -First 4) -join ', '
-        $evidence.Add(('signed EXE: {0}; unsigned DLL: {1}' -f $shownHosts, $shownDlls)) | Out-Null
-        if ($pairSystem) {
-            $evidence.Add(('DLL copies a Windows system DLL name: {0}' -f ((@($systemNames | Select-Object -Unique)) -join ', '))) | Out-Null
-        }
-        if ($pairRenamed) {
-            $evidence.Add(('renamed signed EXE: {0}' -f ((@($renamedHosts | ForEach-Object { '{0} (original {1})' -f $_.Name, $_.Original } | Select-Object -Unique)) -join ', '))) | Out-Null
-        }
-    }
-    if ($knownHosts.Count -gt 0) {
-        $evidence.Add(('known ClickFix-abused host: {0}' -f ((@($knownHosts | ForEach-Object { '{0} (original {1}; {2})' -f $_.Label, $_.Original, $_.Reason } | Select-Object -Unique)) -join ', '))) | Out-Null
-    }
-    if ($knownHashNames.Count -gt 0) {
-        $evidence.Add(('known ClickFix sideload DLL hash: {0}' -f ((@($knownHashNames | Select-Object -Unique)) -join ', '))) | Out-Null
-    }
-    if (-not $pairSignal -and $systemNames.Count -gt 0) {
-        $evidence.Add(('unsigned DLL with a Windows system DLL name: {0}' -f ((@($systemNames | Select-Object -Unique)) -join ', '))) | Out-Null
-    }
-
-    if ($hasHigh) {
-        $results.Add([pscustomobject]@{
-            Rule     = 'SIDELOAD-STAGING'
-            Severity = 'High'
-            Title    = 'ClickFix DLL sideload staging folder'
-            Detail   = 'This folder matches the 2026 ClickFix DLL-sideloading pattern (a signed host with an unsigned DLL in a staging folder, a known abused signed executable, or a known malicious DLL hash). Do not run anything from it.'
-            Evidence = ($evidence -join '; ')
-            Files    = $files
-            Tier     = $tier
-        }) | Out-Null
-    } elseif ($pairSignal) {
-        $results.Add([pscustomobject]@{
-            Rule     = 'SIDELOAD-REVIEW'
-            Severity = 'Medium'
-            Title    = 'Possible DLL sideload pair worth checking'
-            Detail   = 'A signed executable sits beside an unsigned DLL, but the folder name does not look like a staging folder. It may be a portable app or game mod; say no if you installed it.'
-            Evidence = ($evidence -join '; ')
-            Files    = $files
-            Tier     = $tier
-        }) | Out-Null
-    } else {
-        $results.Add([pscustomobject]@{
-            Rule     = 'SIDELOAD-REVIEW'
-            Severity = 'Medium'
-            Title    = 'Unsigned Windows-named DLL in a user-writable folder'
-            Detail   = 'An unsigned DLL has the same name as a Windows system DLL. It may be a leftover from a DLL-sideloading chain; say no if it belongs to a program you installed.'
-            Evidence = ($evidence -join '; ')
-            Files    = $files
-            Tier     = $tier
-        }) | Out-Null
-    }
-
-    return $results.ToArray()
-}
-
-function Test-SideloadStaging {
-    param(
-        [object[]]$Roots = $null,
-        [object[]]$FolderData = $null,
-        [string]$SystemDir = '',
-        [string]$SystemDirX86 = '',
-        [object[]]$Tasks = $null,
-        [object[]]$RunValues = $null
-    )
-
-    Start-Check 'ClickFix DLL sideload staging'
-
-    $folders = @()
-
-    if ($null -ne $FolderData) {
-        $folders = @($FolderData)
-    } else {
-        if ($null -eq $Roots) {
-            $defaultRoots = New-Object System.Collections.ArrayList
-            [void]$defaultRoots.Add(@{ Path = $env:TEMP; Depth = 2 })
-            [void]$defaultRoots.Add(@{ Path = (Join-Path $env:SystemRoot 'Temp'); Depth = 2 })
-            [void]$defaultRoots.Add(@{ Path = $env:PUBLIC; Depth = 2 })
-            [void]$defaultRoots.Add(@{ Path = $env:ProgramData; Depth = 2 })
-            [void]$defaultRoots.Add(@{ Path = (Join-Path $env:USERPROFILE 'Downloads'); Depth = 1 })
-            [void]$defaultRoots.Add(@{ Path = $env:USERPROFILE; Depth = 0 })
-            [void]$defaultRoots.Add(@{ Path = $env:LOCALAPPDATA; Depth = 0 })
-
-            # One-off folders in the profile root, where the Deception.Pro
-            # chain unpacked its trojanized client. Standard shell folders
-            # and junctions are skipped so Desktop games and libraries are
-            # not walked.
-            $profilePath = [string]$env:USERPROFILE
-            if ($profilePath -and (Test-Path -LiteralPath $profilePath -PathType Container)) {
-                $knownPaths = @()
-                foreach ($special in @('Desktop', 'DesktopDirectory', 'MyDocuments', 'MyPictures', 'MyMusic', 'MyVideos', 'Favorites', 'ApplicationData', 'LocalApplicationData', 'StartMenu', 'Startup', 'SendTo', 'Recent', 'Templates', 'Programs')) {
-                    $known = ''
-                    try { $known = [Environment]::GetFolderPath($special) } catch { $known = '' }
-                    if ($known) { $knownPaths += $known.TrimEnd('\') }
-                }
-                $profileDirs = @()
-                try { $profileDirs = @(Get-ChildItem -LiteralPath $profilePath -Directory -Force -ErrorAction SilentlyContinue) } catch { $profileDirs = @() }
-                foreach ($dir in $profileDirs) {
-                    if (($dir.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { continue }
-                    if ($script:SideloadStandardProfileNames -contains $dir.Name) { continue }
-                    if ($dir.Name -like 'OneDrive*') { continue }
-                    $full = $dir.FullName.TrimEnd('\')
-                    $isKnown = $false
-                    foreach ($known in $knownPaths) {
-                        if ($full -ieq $known) { $isKnown = $true; break }
-                    }
-                    if ($isKnown) { continue }
-                    [void]$defaultRoots.Add(@{ Path = $dir.FullName; Depth = 0 })
-                }
-            }
-            $Roots = $defaultRoots.ToArray()
-        }
-        if (-not $SystemDir) { $SystemDir = Join-Path $env:SystemRoot 'System32' }
-        if (-not $SystemDirX86) { $SystemDirX86 = Join-Path $env:SystemRoot 'SysWOW64' }
-
-        $systemNames = @{}
-        foreach ($dir in @($SystemDir, $SystemDirX86)) {
-            if (-not $dir -or -not (Test-Path -LiteralPath $dir -PathType Container)) { continue }
-            try {
-                foreach ($item in @(Get-ChildItem -LiteralPath $dir -Filter '*.dll' -File -Force -ErrorAction SilentlyContinue)) {
-                    $systemNames[$item.Name.ToLowerInvariant()] = $true
-                }
-            } catch { }
-        }
-
-        $seen = @{}
-        $byFolder = @{}
-        foreach ($root in @($Roots)) {
-            if (-not $root) { continue }
-            $rootPath = ''
-            $rootDepth = 1
-            if ($root -is [string]) {
-                $rootPath = $root
-            } else {
-                try { $rootPath = [string]$root.Path } catch { $rootPath = '' }
-                try { if ($null -ne $root.Depth) { $rootDepth = [int]$root.Depth } } catch { }
-            }
-            if (-not $rootPath -or -not (Test-Path -LiteralPath $rootPath -PathType Container)) { continue }
-            if (Test-QuietPath $rootPath) { continue }
-
-            $files = @()
-            try {
-                $files = @(Get-ChildItem -LiteralPath $rootPath -File -Recurse -Depth $rootDepth -Force -ErrorAction SilentlyContinue |
-                    Where-Object { $_.Extension -ieq '.exe' -or $_.Extension -ieq '.dll' })
-            } catch {
-                $files = @()
-            }
-
-            foreach ($file in $files) {
-                if (Test-QuietPath $file.FullName) { continue }
-                if ($file.Name -ieq 'Update.exe') { continue }
-
-                $key = $file.FullName.ToLowerInvariant()
-                if ($seen.ContainsKey($key)) { continue }
-                $seen[$key] = $true
-
-                $folderKey = $file.DirectoryName.ToLowerInvariant()
-                if (-not $byFolder.ContainsKey($folderKey)) {
-                    $byFolder[$folderKey] = [pscustomobject]@{
-                        Folder      = $file.DirectoryName
-                        Executables = New-Object System.Collections.Generic.List[object]
-                        Libraries   = New-Object System.Collections.Generic.List[object]
-                    }
-                }
-
-                if ($file.Extension -ieq '.exe') {
-                    $version = $null
-                    try { $version = [Diagnostics.FileVersionInfo]::GetVersionInfo($file.FullName) } catch { }
-                    $original = ''
-                    $company = ''
-                    if ($version) {
-                        $original = [string]$version.OriginalFilename
-                        $company = ([string]$version.CompanyName).Trim()
-                    }
-                    $byFolder[$folderKey].Executables.Add([pscustomobject]@{
-                        Name             = $file.Name
-                        Path             = $file.FullName
-                        Signed           = (Test-IsSigned $file.FullName)
-                        OriginalFilename = $original
-                        Company          = $company
-                    }) | Out-Null
-                } else {
-                    $signed = Test-IsSigned $file.FullName
-                    $nameLower = $file.Name.ToLowerInvariant()
-                    $hash = ''
-                    if (-not $signed) { $hash = Get-FileSha256 $file.FullName }
-                    $byFolder[$folderKey].Libraries.Add([pscustomobject]@{
-                        Name       = $file.Name
-                        Path       = $file.FullName
-                        Signed     = $signed
-                        SystemName = $systemNames.ContainsKey($nameLower)
-                        Sha256     = $hash
-                    }) | Out-Null
-                }
-            }
-        }
-        $folders = @($byFolder.Values)
-    }
-
-    foreach ($folder in @($folders)) {
-        if (-not $folder) { continue }
-        $folderPath = [string]$folder.Folder
-        if (-not $folderPath) { continue }
-        if (Test-QuietPath $folderPath) { continue }
-
-        $executables = @($folder.Executables | ForEach-Object { $_ })
-        $libraries = @($folder.Libraries | ForEach-Object { $_ })
-        if ($executables.Count -eq 0 -and $libraries.Count -eq 0) { continue }
-
-        $verdicts = @(Get-SideloadFolderVerdict -Folder $folderPath -Executables $executables -Libraries $libraries)
-        foreach ($verdict in $verdicts) {
-            if (-not $verdict) { continue }
-            Add-Finding -Rule $verdict.Rule -Severity $verdict.Severity -Category 'Sideload' `
-                -Title $verdict.Title -Target $folderPath `
-                -Detail $verdict.Detail -Evidence $verdict.Evidence `
-                -Data @{ Paths = $verdict.Files; Tier = $verdict.Tier }
-        }
-    }
-
-    # Autorun values and scheduled tasks from the same reports. The paths and
-    # value names are not added to the hosts block.
-    if ($null -eq $RunValues) {
-        $RunValues = @()
-        $keys = @(
-            'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run',
-            'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce',
-            'HKLM:\Software\Microsoft\Windows\CurrentVersion\Run',
-            'HKLM:\Software\Microsoft\Windows\CurrentVersion\RunOnce',
-            'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run',
-            'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\RunOnce',
-            'HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer\Run',
-            'HKLM:\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer\Run'
-        )
-        foreach ($key in $keys) {
-            if (-not (Test-Path -LiteralPath $key)) { continue }
-            $item = $null
-            try { $item = Get-Item -LiteralPath $key -ErrorAction Stop } catch { continue }
-            foreach ($name in $item.GetValueNames()) {
-                $value = [string]$item.GetValue($name)
-                if (-not $value) { continue }
-                $RunValues += [pscustomobject]@{ Key = $key; Name = $name; Value = $value }
-            }
-        }
-    }
-
-    foreach ($entry in @($RunValues)) {
-        if (-not $entry) { continue }
-        $keyName = [string]$entry.Key
-        $valueName = [string]$entry.Name
-        $value = [string]$entry.Value
-        if (-not $valueName -or -not $value) { continue }
-
-        $hit = ''
-        if ($script:SideloadKnownPersistence -contains $valueName.ToLowerInvariant()) {
-            $hit = ('known {0} persistence name from the 2026 ClickFix sideload reports' -f $valueName)
-        }
-        if (-not $hit) { $hit = Get-SideloadPathHit -Text $value }
-        if (-not $hit) { continue }
-
-        Add-Finding -Rule 'SIDELOAD-RUN' -Severity High -Category 'Sideload' `
-            -Title 'Autorun value from a 2026 ClickFix DLL-sideload chain' `
-            -Target ('{0} :: {1}' -f (Format-ShortPath $keyName), $valueName) `
-            -Detail ('{0}' -f (Format-ShortPath $value)) `
-            -Data @{ Path = [string]$entry.Key; Name = $valueName } `
-            -Evidence $hit
-    }
-
-    if ($null -eq $Tasks) {
-        $Tasks = @()
-        try { $Tasks = @(Get-ScheduledTask -ErrorAction Stop) } catch { $Tasks = @() }
-    }
-    foreach ($task in @($Tasks)) {
-        if (-not $task) { continue }
-        $taskName = ''
-        $taskPath = ''
-        try { $taskName = [string]$task.TaskName; $taskPath = [string]$task.TaskPath } catch { }
-        if (-not $taskName) { continue }
-
-        $hit = ''
-        if ($script:SideloadKnownPersistence -contains $taskName.ToLowerInvariant()) {
-            $hit = ('known {0} task name from the 2026 ClickFix sideload reports' -f $taskName)
-        }
-        $shownLine = ''
-        if (-not $hit) {
-            $actions = @()
-            try { $actions = @($task.Actions) } catch { $actions = @() }
-            foreach ($action in $actions) {
-                if (-not $action) { continue }
-                $line = ('{0} {1}' -f $action.Execute, $action.Arguments).Trim()
-                if (-not $line) { continue }
-                $lineHit = Get-SideloadPathHit -Text $line
-                if ($lineHit) { $hit = $lineHit; $shownLine = $line; break }
-            }
-        }
-        if (-not $hit) { continue }
-
-        $fullName = ('{0}{1}' -f $taskPath, $taskName)
-        $detail = 'The task starts the sideload chain again.'
-        if ($shownLine) { $detail = Format-ShortPath $shownLine }
-        Add-Finding -Rule 'SIDELOAD-TASK' -Severity High -Category 'Sideload' `
-            -Title 'Scheduled task from a 2026 ClickFix DLL-sideload chain' `
-            -Target $fullName -Detail $detail -Evidence $hit
     }
 
     Stop-Check
@@ -5682,22 +3746,31 @@ function Test-PowerShellHistory {
         $verdict = Get-ClickFixVerdict -Text $line
         if (-not $verdict.Match) { continue }
 
+        # PSReadLine ends a line with a backtick when the command goes on.
+        $first = $index
+        $entries = @(@{ Index = $index; Text = $line })
+        $reportedLines[$index] = $true
+        while ($entries.Count -lt 12 -and $index + 1 -lt $lines.Count -and ([string]$lines[$index]).TrimEnd().EndsWith('`')) {
+            $index++
+            $entries += @{ Index = $index; Text = [string]$lines[$index] }
+            $reportedLines[$index] = $true
+        }
+
         $why = (($verdict.Reasons | Select-Object -Unique) -join '; ')
         Add-Finding -Rule 'PSHISTORY' -Severity Low -Category Trace `
             -Title 'ClickFix-style command in PowerShell history' `
-            -Target ('{0} (line {1})' -f $Path, ($index + 1)) `
+            -Target ('{0} (line {1})' -f $Path, ($first + 1)) `
             -Detail ('{0} [{1}]' -f (Get-CommandPreview $line 120), $why) `
-            -Data @{ Path = $Path; Entries = @(@{ Index = $index; Text = $line }) }
-        $reportedLines[$index] = $true
+            -Data @{ Path = $Path; Entries = $entries }
         $reported++
     }
 
-    # A pasted TerminalFix command can span several lines, and PSReadLine
-    # stores multi-line entries across consecutive lines. Look at short
-    # windows for the strong TerminalFix markers, but do not double-report a
+    # A pasted command can span several lines, and PSReadLine stores
+    # multi-line entries across consecutive lines. Look at short windows for
+    # the strong fake verification markers, but do not double-report a
     # line that already produced a single-line finding.
-    $strong = '(?is)(conhost(\.exe)?\b.*--headless|--headless.*\b(powershell|pwsh)\b|i am not a robot\s*-\s*cloudflare id|starting cloudflare verification|get_verify\?i=|debug_info\?i=|&runned=|cloudredirect\.online|forest-pet\.com|qurl\.sh)'
-    $lineMarker = '(?i)(conhost|--headless|cloudflare|get_verify|debug_info|&runned|cloudredirect|forest-pet|qurl\.sh|attrib|currentversion\\run)'
+    $strong = '(?is)(conhost(\.exe)?\b.*--headless|--headless.*\b(powershell|pwsh)\b|i am not a robot\s*-\s*cloudflare id|starting cloudflare verification)'
+    $lineMarker = '(?i)(conhost|--headless|cloudflare|attrib|currentversion\\run)'
     $window = 12
     $index = $start
     while ($index -lt $lines.Count -and $reported -lt 8) {
@@ -5725,7 +3798,7 @@ function Test-PowerShellHistory {
         if (-not $verdict.Match) { $index++; continue }
 
         # The window can also hold the user's own commands. Only lines with a
-        # campaign marker and the lines they continue on belong to the paste.
+        # marker and the lines they continue on belong to the paste.
         $entries = @()
         $continued = $false
         for ($lineIndex = $first; $lineIndex -lt $block.Count; $lineIndex++) {
@@ -5897,22 +3970,6 @@ $script:RemedyRules = @{
     'DISCORD-INJECTED'       = @('RepairDiscord', 'Fix')
     'DISCORD-MODIFIED'       = @('RepairDiscord', 'Review')
     'EDITOR-EXTENSION'       = @('Quarantine', 'Fix')
-    'AIAGENT-STAGING'        = @('Quarantine', 'Auto')
-    'AIAGENT-EXTENSION'      = @('Quarantine', 'Fix')
-    'AIAGENT-CONFIG'         = @('Quarantine', 'Auto')
-    'TERMINALFIX-STAGING'    = @('Quarantine', 'Fix')
-    'TERMINALFIX-PYTHON'     = @('Quarantine', 'Fix')
-    'SIDELOAD-STAGING'       = @('Quarantine', 'Fix')
-    'SIDELOAD-REVIEW'        = @('Quarantine', 'Review')
-    'KONGTUKE-STAGING'       = @('Quarantine', 'Fix')
-    'KONGTUKE-THEMES-REVIEW' = @('Quarantine', 'Review')
-    'KONGTUKE-PROFILE'       = @('Quarantine', 'Auto')
-    'KONGTUKE-PYTHON'        = @('Quarantine', 'Auto')
-    'KONGTUKE-FINGER'        = @('Quarantine', 'Fix')
-    'KONGTUKE-EXTENSION'     = @('Quarantine', 'Fix')
-    'KONGTUKE-STARTUP'       = @('Quarantine', 'Fix')
-    'KONGTUKE-INJECTED'      = @('RepairScript', 'Fix')
-    'FAKECHEAT-FILE'         = @('Quarantine', 'Auto')
     'BROWSER-EXT-FAMILY'     = @('Quarantine', 'Fix')
     'BROWSER-EXT-UNPACKED'   = @('Quarantine', 'Review')
     'BROWSER-FORCED-EXT'     = @('RemoveForcedExtension', 'Auto')
@@ -5921,20 +3978,9 @@ $script:RemedyRules = @{
     'SOURCE-IMGUI'           = @('Quarantine', 'Review')
     'SOURCE-SDK'             = @('Quarantine', 'Review')
     'RUN-VALUE-REVIEW'       = @('RemoveValue', 'Review')
-    'TERMINALFIX-RUN'        = @('RemoveValue', 'Fix')
-    'SIDELOAD-RUN'           = @('RemoveValue', 'Fix')
-    'KONGTUKE-RUN'           = @('RemoveValue', 'Fix')
-    'FAKECHEAT-RUN'          = @('RemoveValue', 'Fix')
-    'FAKECHEAT-SERVER'       = @('RemoveValue', 'Fix')
-    'FAKECHEAT-MODULES'      = @('RemoveKey', 'Fix')
     'LOGON-HOOK'             = @('RemoveValue', 'Auto')
     'POLICY-SCRIPT'          = @('RemovePolicyScript', 'Auto')
     'TASK-REVIEW'            = @('UnregisterTask', 'Review')
-    'AIAGENT-TASK'           = @('UnregisterTask', 'Fix')
-    'TERMINALFIX-TASK'       = @('UnregisterTask', 'Fix')
-    'SIDELOAD-TASK'          = @('UnregisterTask', 'Fix')
-    'KONGTUKE-TASK'          = @('UnregisterTask', 'Auto')
-    'FAKECHEAT-TASK'         = @('UnregisterTask', 'Fix')
     'SERVICE-USERPATH'       = @('DisableService', 'Review')
     'COM-UNSIGNED'           = @('RemoveKey', 'Review')
     'APPINIT'                = @('SetValue', 'Review')
@@ -5947,18 +3993,12 @@ $script:RemedyRules = @{
     'HOSTS-C2'               = @('RemoveHostsLine', 'Fix')
     'MALICIOUS-PROCESS'      = @('StopProcess', 'Fix')
     'JLI-PROCESS'            = @('StopProcess', 'Fix')
-    'AIAGENT-PROCESS'        = @('StopProcess', 'Fix')
-    'TERMINALFIX-PROCESS'    = @('StopProcess', 'Fix')
-    'KONGTUKE-PROCESS'       = @('StopProcess', 'Fix')
-    'FAKECHEAT-PROCESS'      = @('StopProcess', 'Fix')
     'C2-CONNECTION'          = @('StopProcess', 'Fix')
     'RUNMRU'                 = @('RemoveValue', 'Trace')
     'FILEFIX'                = @('RemoveValue', 'Trace')
     'PSHISTORY'              = @('RemoveHistoryLine', 'Trace')
     'C2-DNS'                 = @('FlushDns', 'Trace')
     'EXT-DNS'                = @('FlushDns', 'Trace')
-    'KONGTUKE-DNS'           = @('FlushDns', 'Trace')
-    'FAKECHEAT-DNS'          = @('FlushDns', 'Trace')
     'DEFENDER-EXCLUSION'     = @('RemoveExclusion', 'Auto')
     'DEFENDER-CLOUD-OFF'     = @('RestoreDefenderCloud', 'Review')
     'SMARTSCREEN-OFF'        = @('SetValue', 'Review')
@@ -5971,7 +4011,6 @@ $script:RemedyRules = @{
 $script:RemedyLabels = @{
     'Quarantine'            = 'move to quarantine'
     'RepairDiscord'         = 'put the original Discord loader back'
-    'RepairScript'          = 'cut the worm block out and keep your script'
     'RepairProject'         = 'empty the malicious build command and keep the project'
     'RepairShortcut'        = 'remove the flag and keep the shortcut'
     'RemoveForcedExtension' = 'remove the policy that forces the extension'
@@ -5995,7 +4034,7 @@ $script:RemedyLabels = @{
 $script:RemedyOrder = @(
     'StopProcess', 'DisableService', 'UnregisterTask', 'RemoveWmiConsumer', 'RemoveForcedExtension',
     'RemoveValue', 'RemoveKey', 'SetValue', 'RemovePolicyScript', 'Quarantine', 'RepairDiscord',
-    'RepairScript', 'RepairProject', 'RepairShortcut', 'RemoveHostsLine', 'RemoveHistoryLine',
+    'RepairProject', 'RepairShortcut', 'RemoveHostsLine', 'RemoveHistoryLine',
     'FlushDns', 'ClearClipboard', 'EnableDefender',
     'RemoveExclusion', 'RestoreDefenderCloud'
 )
@@ -6086,10 +4125,6 @@ function Get-FindingRemedy {
 
     # A process and a shortcut share one rule.
     if ($Rule -eq 'BROWSER-LAUNCH-FLAG' -and $Target -match '\(PID \d+\)$') { $action = 'StopProcess' }
-    if ($Rule -eq 'AIAGENT-CONFIG' -and $Target -eq 'OPENCODE_CONFIG environment variable') {
-        $action = 'RemoveValue'
-        $info.Path = 'HKCU:\Environment'; $info.Name = 'OPENCODE_CONFIG'
-    }
 
     $winNt = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
     switch ($Rule) {
@@ -6241,14 +4276,6 @@ function Remove-HostsLine {
         if ($match.Value.Trim() -cne $Line) { $match.Value }
     }
     return ($kept -join '')
-}
-
-function Remove-WormBlock {
-    param([string]$Text)
-
-    $marker = [regex]::Escape($script:KongTukeScriptMarker)
-    $prefix = '[ \t]*(?:#|rem\b|::|//|'')[ \t]*'
-    return [regex]::Replace($Text, ('(?ims)^' + $prefix + $marker + '[ \t]*\r?\n.*?^' + $prefix + $marker + '-end[ \t]*(?:\r?\n|\z)'), '')
 }
 
 function Remove-HistoryEntries {
@@ -7010,17 +5037,6 @@ function Invoke-Finding {
                 Set-RepairResult -Result $result -Original $Finding.Target -Backup $backup
                 if (-not (Test-Path -LiteralPath (Join-Path (Split-Path -Parent $Finding.Target) 'core.asar'))) {
                     $result.Note = 'core.asar is missing; reinstall Discord from discord.com'
-                }
-            }
-
-            'RepairScript' {
-                $clean = Remove-WormBlock (Read-TextExact -Path $Finding.Target).Text
-                if (-not $clean.Trim() -or (Test-KongTukeScriptBlock $clean)) {
-                    # Nothing of the user's own is left, or the block is broken.
-                    Move-PathToQuarantine -Result $result -Path $Finding.Target
-                } else {
-                    $backup = Edit-FileText -Path $Finding.Target -Edit { param($text) Remove-WormBlock $text }
-                    Set-RepairResult -Result $result -Original $Finding.Target -Backup $backup
                 }
             }
 
@@ -8328,11 +6344,6 @@ function Invoke-Main {
     Test-PayloadFiles
     Test-DiscordClient
     Test-EditorExtensions
-    Test-AiAgentAbuse
-    Test-KongTuke
-    Test-FakeCheat
-    Test-TerminalFix
-    Test-SideloadStaging
     Test-FamilySignatures
     Test-JavaSideload
     Test-MaliciousProcesses

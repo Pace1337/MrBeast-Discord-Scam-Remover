@@ -2,6 +2,23 @@
 
 All notable changes to this project are documented here. Maintained by [Pace1337](https://github.com/Pace1337).
 
+## 3.2.0 - 2026-12-25
+
+Back to one job: the malware behind the MrBeast giveaway spam on Discord. Every check was compared with the published reports on that scam. Campaigns with no known link to it are gone from the tool, the site and the indicator file.
+
+- **Removed, no known link to the giveaway spam:**
+  - the OpenCode and fake PDF Viewer campaign (Microsoft: browser cookies of crypto users)
+  - TerminalFix and the DLL sideload chains (Huntress, Microsoft: remote access to company networks)
+  - KongTuke, SUOMIRAT and CrashFix (Elastic, Huntress: a backdoor and worm for networks)
+  - the fake GTA 6 installers, Mops Stealer, REVSTEALER and the other fake cheat campaigns added in 3.1.0, together with their page
+- **Kept, part of the scam or its known family:** the S836 loader and the AdobeARM implant, the changed Discord client, the Luckyware giveaway kit with its 27 domains, and the Geaix/Alpme fake AI extension with its fake `jli.dll`, which a victim traced to MrBeast spam sent from their own account.
+- **Kept, because any stealer behind this spam can use them:** pasted commands in the clipboard, Run dialog, File Explorer address bar and PowerShell history, autostart places, logon hooks, browser extensions, and Windows security settings.
+- `DEFENDER-EXCLUSION` now recognises the scam's own files: `%APPDATA%\Adobe\ARM`, `AdobeARM.vbs`, the fake Java folder in Temp, `Berok.exe` and `Retev.exe`. Broad exclusions are still asked about one by one.
+- Fixed: a pasted command that continued on the next line with a backtick was only partly removed from the PowerShell history.
+- New question in the guide: how this malware gets on a PC.
+- Items quarantined by an earlier version can still be restored.
+- The verification pass now re-runs 24 removal checks. The hosts block and firewall rules stay at 27 domains and five addresses. A new test fails if a removed campaign comes back into the tool or the site.
+
 ## 3.1.0 - 2026-12-25
 
 The Christmas update. It covers the malware aimed at players in December 2026 and repairs the security settings that malware switches off.
@@ -15,7 +32,7 @@ The Christmas update. It covers the malware aimed at players in December 2026 an
 - ClickFix scoring recognises `curl` piped into PowerShell, program names spelled with `%PUBLIC:~-1%` and long runs of spaces that hide the command.
 - Restore puts removed exclusions, cloud settings and registry entries back.
 - 13 campaign domains and the DuckDNS fallback names are looked up in the DNS cache as Low traces. Two addresses are compared with open connections. The hosts block and firewall rules stay at 27 domains and five addresses.
-- New page: [fake GTA 6 downloads and game cheats](https://pace1337.github.io/MrBeast-Discord-Scam-Remover/fake-gta-6-game-cheat-malware.html), with checks you can do by hand. All pages now link to each other and have short, accurate descriptions.
+- New page about fake GTA 6 downloads and game cheats (removed again in 3.2.0), with checks you can do by hand. All pages now link to each other and have short, accurate descriptions.
 - The verification pass now re-runs 29 removal checks. 23 new Pester tests cover the new checks, the repairs, the restore and the limits, 253 in total.
 
 ## 3.0.0 - 2026-12-24

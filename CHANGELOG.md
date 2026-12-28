@@ -2,6 +2,21 @@
 
 All notable changes to this project are documented here. Maintained by [Pace1337](https://github.com/Pace1337).
 
+## 4.0.0 - 2026-12-28
+
+The tool has a window now. Yellow while it checks, red when it finds the malware, green when the PC is clean.
+
+- **One button: Check this PC.** Eight tiles show what is being checked and turn red where something was found. No more text scrolling by, and no more questions to answer with `y` or `n`.
+- **Then one button: Fix.** Everything that is certainly part of the infection is ticked. What could be yours is not. Click an item to see where it is, why it was found and what will happen.
+- **After the cleanup** the window says what is gone, what is left, and what to do next with your accounts, in the right order.
+- **Put everything back** and **Delete backup** are buttons on the start screen.
+- **If the PC is clean but your account still sends the scam,** one button opens the recovery checklist.
+- The report and the recovery checklist have the same look and are shorter.
+- The window cannot be closed in the middle of a cleanup, and it never says "clean" when a check did not run.
+- If the window cannot open, the text version still works.
+- **New website and README.** A picture instead of a page of text: what the scam looks like, what the tool does, three steps. All the details are still there, folded until you want them.
+- What is detected, the 26 checks after a cleanup, the 27 blocked domains and the backup are the same as in 3.4.0. Backups made by older versions can still be put back.
+
 ## 3.4.0 - 2026-12-28
 
 Stealers that pose as Windows, change your wallet and lock you out of your own browsers. All of them take over Discord accounts, which is how the MrBeast spam spreads. Not every one of them has been seen sending it.

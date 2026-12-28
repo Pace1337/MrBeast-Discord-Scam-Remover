@@ -22,13 +22,13 @@ Campaigns with no known link to that scam do not belong here. Stealers that
 rewrite the Discord client are in scope, because that is how a hijacked
 account keeps sending the spam.
 
-Version 3.4.0. MIT. Built by Pace1337.
+Version 4.0.0. MIT. Built by Pace1337.
 #>
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference    = 'SilentlyContinue'
 
-$script:Version = '3.4.0'
+$script:Version = '4.0.0'
 $script:RunId   = Get-Date -Format 'yyyyMMdd-HHmmss'
 
 $script:QuarantineRoot = Join-Path $env:USERPROFILE 'MrBeastScam_Quarantine'
@@ -57,6 +57,49 @@ $script:Actions    = New-Object System.Collections.Generic.List[object]
 $script:Targets    = @{}
 $script:Declined   = @{}
 $script:RecoveryPath = ''
+$script:RestoreResult = $null
+$script:LogoSvg = '<svg class="logo" viewBox="0 0 100 100" aria-hidden="true"><rect x="16" y="16" width="68" height="68" rx="11" transform="rotate(45 50 50)" fill="#16130B"/><g transform="translate(50 51) scale(1.06) translate(-50 -51)"><path fill="none" stroke="#FFD400" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round" d="M50,37 C44,24 33,22 33,29.5 C33,35 41,37 50,37 C59,37 67,35 67,29.5 C67,22 56,24 50,37"/><path fill="#FFD400" d="M29,37 H71 A2.5,2.5 0 0 1 73.5,39.5 V46 A2.5,2.5 0 0 1 71,48.5 H56.2 L56.8,37 H43.2 L43.8,48.5 H29 A2.5,2.5 0 0 1 26.5,46 V39.5 A2.5,2.5 0 0 1 29,37 Z M30,51.5 H44 L44.6,62 A5.4,4.4 0 0 0 55.4,62 L56,51.5 H70 V73.5 A3,3 0 0 1 67,76.5 H33 A3,3 0 0 1 30,73.5 Z M50,68 A3.9,3.9 0 0 0 50,75.8 A3.9,3.9 0 0 0 50,68 Z" fill-rule="evenodd"/></g></svg>'
+$script:EnginePath = $PSCommandPath
+
+# Set only while the window is open. $script:App belongs to the window side,
+# $script:Ui is shared with the runspace that does the work.
+$script:Ui  = $null
+$script:App = $null
+
+# Every check of a scan, in order: the function, the area the window shows it
+# under, and its usual share of the time. The slow sweep always comes last.
+$script:ScanSteps = @(
+    @('Test-LoaderFiles', 'Files', 2),
+    @('Test-LauncherFiles', 'Files', 2),
+    @('Test-PayloadFiles', 'Files', 10),
+    @('Test-StolenData', 'Files', 1),
+    @('Test-DiscordClient', 'Discord', 3),
+    @('Test-WalletApps', 'Wallets', 1),
+    @('Test-EditorExtensions', 'Programs', 1),
+    @('Test-FamilySignatures', 'Programs', 12),
+    @('Test-JavaSideload', 'Programs', 1),
+    @('Test-MaliciousProcesses', 'Programs', 1),
+    @('Test-SourceInfection', 'Programs', 5),
+    @('Test-StartupFolders', 'Autostart', 1),
+    @('Test-RunKeys', 'Autostart', 1),
+    @('Test-ScheduledTasks', 'Autostart', 1),
+    @('Test-Services', 'Autostart', 1),
+    @('Test-WmiPersistence', 'Autostart', 1),
+    @('Test-ComHijacks', 'Autostart', 3),
+    @('Test-LogonHooks', 'Autostart', 1),
+    @('Test-SystemTampering', 'Windows', 1),
+    @('Test-SecuritySettings', 'Windows', 1),
+    @('Test-SecurityPosture', 'Windows', 1),
+    @('Test-BrowserArtifacts', 'Browsers', 1),
+    @('Test-BrowserHijack', 'Browsers', 1),
+    @('Test-RunMru', 'Traces', 1),
+    @('Test-PowerShellHistory', 'Traces', 1),
+    @('Test-PowerShellScriptBlocks', 'Traces', 2),
+    @('Test-ClipboardLure', 'Traces', 1),
+    @('Test-ExecutionTraces', 'Traces', 1),
+    @('Test-Network', 'Traces', 1),
+    @('Test-DeepSweep', 'Files', 85)
+)
 
 # The post-quarantine verification pass runs the removal checks with console
 # output muted and keeps its own finding list, so the report and the original
@@ -386,6 +429,7 @@ function Start-Check {
     $script:CheckOpen = $true
 
     if ($script:SilentScan) { return }
+    Send-UiEvent 'Check' $Name
 
     $pad = 54 - $Name.Length
     if ($pad -lt 3) { $pad = 3 }
@@ -488,6 +532,12 @@ function Get-Answer {
 
     if (-not $script:CanPrompt) { return $Default }
 
+    if ($script:Ui) {
+        Send-UiEvent 'Ask' @{ Question = $Question }
+        [void]$script:Ui.Reply.WaitOne()
+        return [string]$script:Ui.Answer
+    }
+
     $suffix = '[Y/n]'
     if ($Default -eq 'N') { $suffix = '[y/N]' }
 
@@ -565,6 +615,8 @@ function Add-Finding {
     }
 
     $script:Findings.Add($finding) | Out-Null
+
+    if (-not $script:SilentScan) { Send-UiEvent 'Finding' $finding }
 
     if ($script:CheckOpen) {
         $script:CheckCount++
@@ -4637,6 +4689,7 @@ function Test-DeepSweep {
     } catch { }
 
     $seen = @{}
+    $looked = 0
 
     foreach ($root in $roots) {
         if (-not $root.Path -or -not (Test-Path -LiteralPath $root.Path)) { continue }
@@ -4653,8 +4706,11 @@ function Test-DeepSweep {
             }
             if ($root.Depth -gt 0) { $options.Depth = $root.Depth }
 
-            $files = @(Get-ChildItem @options |
-                Where-Object { $script:KnownSizes -contains $_.Length -or $_.Name -match '(?i)^AdobeARM\.(exe|vbs)$' })
+            $files = @(Get-ChildItem @options | Where-Object {
+                    $looked++
+                    if ($script:Ui -and $looked % 500 -eq 0) { $script:Ui.Files = $looked }
+                    $script:KnownSizes -contains $_.Length -or $_.Name -match '(?i)^AdobeARM\.(exe|vbs)$'
+                })
         } catch {
             continue
         }
@@ -6222,12 +6278,12 @@ function Write-QuarantineReadme {
     $lines.Add('of clipboard lures. Those two are never put back automatically.')
     $lines.Add('')
     $lines.Add('To undo the cleanup, run MrBeast-Discord-Scam-Remover.cmd again.')
-    $lines.Add('It will see this folder and ask whether it should restore it.')
+    $lines.Add('It sees this folder and offers to put everything back.')
     $lines.Add('Restore checks each backup against the SHA-256 in manifest.csv and refuses')
     $lines.Add('anything that changed since then. Stopped processes are not started again.')
     $lines.Add('')
-    $lines.Add('If you are sure this is malware, answer yes when the tool asks to delete')
-    $lines.Add('this folder. That is permanent, and it deletes the backups too.')
+    $lines.Add('If you are sure this is malware, choose "Delete backup" in the tool. That')
+    $lines.Add('is permanent, and it deletes this whole folder.')
     $lines.Add('')
     $lines.Add('account-recovery.html, one folder up, is the checklist for your accounts.')
     $lines.Add('It is written after an infection was removed, or when you ask for it.')
@@ -6302,11 +6358,13 @@ function Invoke-Restore {
     $restored = 0
     $failed = 0
     $kept = 0
+    $problems = New-Object System.Collections.Generic.List[object]
 
     # Last change first. A file that was repaired twice goes back step by step.
     [Array]::Reverse($rows)
 
     foreach ($row in $rows) {
+        Send-UiEvent 'Restore' (Format-ShortPath $row.Original)
         if (@('failed', 'skipped', 'covered') -contains $row.Result) { continue }
         try {
             switch ($row.Kind) {
@@ -6382,9 +6440,11 @@ function Invoke-Restore {
             }
         } catch {
             Write-Host ('   [FAILED] {0}: {1}' -f (Format-ShortPath $row.Original), $_.Exception.Message) -ForegroundColor Red
+            $problems.Add([pscustomobject]@{ Place = (Format-ShortPath $row.Original); Note = $_.Exception.Message })
             $failed++
         }
     }
+    $script:RestoreResult = [pscustomobject]@{ Restored = $restored; Kept = $kept; Failed = $failed; Lines = $problems.ToArray() }
 
     Write-Host ''
     if ($kept -gt 0) {
@@ -6445,7 +6505,10 @@ function Invoke-CleanupVerification {
         $script:CheckOpen   = $false
         $script:SilentScan  = $true
 
+        $position = 0
         foreach ($name in $Checks) {
+            $position++
+            Send-UiEvent 'Verify' @{ Name = ('{0} of {1}' -f $position, $Checks.Count); Share = ($position / $Checks.Count) }
             $command = Get-Command -Name $name -CommandType Function -ErrorAction SilentlyContinue
             if (-not $command) { continue }
             try {
@@ -6576,9 +6639,24 @@ function Get-OrderedTargets {
     $Targets | Where-Object { $script:RemedyOrder -notcontains $_.Action }
 }
 
+function Get-ActionText {
+    param($Result)
+
+    # The same result in the words of the window.
+    $words = @{
+        quarantined = 'Moved to the backup'; removed = 'Removed'; unregistered = 'Task removed'; cleared = 'Cleared'
+        repaired = 'Repaired'; stopped = 'Stopped'; disabled = 'Turned off'; enabled = 'Turned back on'; covered = 'Already done'
+    }
+    $title = $words[[string]$Result.Result]
+    $good = [bool]$title
+    if (-not $good) { $title = 'Could not finish' }
+    return [pscustomobject]@{ Title = $title; Place = (Format-ShortPath $Result.Original); Note = [string]$Result.Note; Good = $good }
+}
+
 function Write-ActionLine {
     param($Result)
 
+    Send-UiEvent 'Action' (Get-ActionText $Result)
     if (@('failed', 'skipped') -contains $Result.Result) {
         Write-Host ('   [FAILED] {0}' -f (Format-ShortPath $Result.Original)) -ForegroundColor Red
         if ($Result.Note) { Write-Host ('            {0}' -f $Result.Note) -ForegroundColor DarkGray }
@@ -6588,28 +6666,13 @@ function Write-ActionLine {
     if ($Result.Note) { Write-Host ('            {0}' -f $Result.Note) -ForegroundColor DarkGray }
 }
 
-function Invoke-Quarantine {
-    $targets = @($script:Findings | Where-Object { $_.Removable })
-    if ($targets.Count -eq 0) {
-        Write-Host ''
-        Write-InfoLine 'There is nothing here to remove or repair.' 'Yellow'
-        return
-    }
+function Invoke-Repair {
+    param([object[]]$Accepted)
 
-    $accepted = @(Select-RemovalTargets -Targets $targets)
-
-    if (-not $script:CanPrompt) {
-        Write-Host ''
-        Write-InfoLine 'No console to ask, so I left everything alone.' 'Yellow'
-        return
-    }
-    if ($accepted.Count -eq 0) {
-        Write-Host ''
-        Write-InfoLine 'Nothing changed. Run the tool again when you are ready.' 'Yellow'
-        return
-    }
-
-    $apps = @(Get-AffectedApps -Targets $accepted)
+    # Everything between the last question and the report. The window and the
+    # text version both end up here, with the items the user agreed to.
+    $first = $script:Actions.Count
+    $apps = @(Get-AffectedApps -Targets $Accepted)
     if ($apps.Count -gt 0) {
         $question = 'Some files are in use by {0}. Close it now? Save your work first.' -f ($apps -join ', ')
         if ((Get-Answer $question) -eq 'Y') { Close-AffectedApps -Names $apps }
@@ -6617,7 +6680,7 @@ function Invoke-Quarantine {
 
     Ensure-Quarantine
 
-    $infection = @($accepted | Where-Object { (Get-FindingTier $_) -eq 'Fix' -and $_.Action -ne 'ClearClipboard' })
+    $infection = @($Accepted | Where-Object { (Get-FindingTier $_) -eq 'Fix' -and $_.Action -ne 'ClearClipboard' })
     if ($infection.Count -gt 0) {
         if ($script:IsAdmin) {
             Set-C2Firewall
@@ -6628,7 +6691,7 @@ function Invoke-Quarantine {
 
     Write-Section 'Removing and repairing'
 
-    foreach ($target in @(Get-OrderedTargets -Targets $accepted)) {
+    foreach ($target in @(Get-OrderedTargets -Targets $Accepted)) {
         $before = $script:Actions.Count
         Invoke-Finding -Finding $target | Out-Null
         for ($index = $before; $index -lt $script:Actions.Count; $index++) { Write-ActionLine $script:Actions[$index] }
@@ -6674,7 +6737,51 @@ function Invoke-Quarantine {
     Write-QuarantineReadme
     Write-Report
 
-    $handled = @($script:Actions | Where-Object { $script:DoneResults -contains $_.Result }).Count
+    $mine = @($script:Actions | Select-Object -Skip $first)
+    $handled = @($mine | Where-Object { $script:DoneResults -contains $_.Result }).Count
+    $reinstall = @('DISCORD-ARCHIVE', 'DISCORD-MODULE', 'DISCORD-PROGRAM')
+    $guide = ''
+    if ($infection.Count -gt 0 -and $handled -gt 0) { $guide = Write-RecoveryGuide -Infected }
+
+    return [pscustomobject]@{
+        Handled   = $handled
+        Infected  = ($infection.Count -gt 0)
+        Clean     = [bool]$verification.Clean
+        High      = [int]$verification.High
+        Checks    = [int]$verification.Checks
+        Remaining = @($verification.Remaining | ForEach-Object { $_ })
+        Reinstall = (@($script:Actions | Where-Object { $reinstall -contains $_.Rule -and $_.Result -eq 'quarantined' }).Count -gt 0)
+        Wallet    = (Test-WalletChanged)
+        Folder    = $script:QuarantineDir
+        Report    = (Join-Path $script:QuarantineDir 'report.html')
+        Guide     = $guide
+        Lines     = @($mine | ForEach-Object { Get-ActionText $_ })
+    }
+}
+
+function Invoke-Quarantine {
+    $targets = @($script:Findings | Where-Object { $_.Removable })
+    if ($targets.Count -eq 0) {
+        Write-Host ''
+        Write-InfoLine 'There is nothing here to remove or repair.' 'Yellow'
+        return
+    }
+
+    $accepted = @(Select-RemovalTargets -Targets $targets)
+
+    if (-not $script:CanPrompt) {
+        Write-Host ''
+        Write-InfoLine 'No console to ask, so I left everything alone.' 'Yellow'
+        return
+    }
+    if ($accepted.Count -eq 0) {
+        Write-Host ''
+        Write-InfoLine 'Nothing changed. Run the tool again when you are ready.' 'Yellow'
+        return
+    }
+
+    $outcome = Invoke-Repair -Accepted $accepted
+    $handled = $outcome.Handled
     if ($handled -eq 0) {
         Write-Host ''
         Write-InfoLine 'Nothing could be handled. Reboot and run the tool again.' 'Yellow'
@@ -6684,7 +6791,7 @@ function Invoke-Quarantine {
     $clearedClipboard = @($script:Actions | Where-Object { $_.Kind -eq 'Clipboard' }).Count -gt 0
 
     # Passwords are only at risk after an infection, not after a stray trace.
-    if ($infection.Count -gt 0) { Write-NextSteps -Removed $handled }
+    if ($outcome.Infected) { Write-NextSteps -Removed $handled -Path $outcome.Guide }
 
     Write-Host ''
     Write-Host ('  Quarantine folder: {0}' -f $script:QuarantineDir) -ForegroundColor White
@@ -6854,7 +6961,7 @@ function Write-Summary {
 }
 
 function Write-NextSteps {
-    param([int]$Removed)
+    param([int]$Removed, [string]$Path = '')
 
     if ($Removed -le 0) { return }
 
@@ -6880,10 +6987,9 @@ function Write-NextSteps {
     Write-Host '   does not end an open session. Revoking the sessions is the step' -ForegroundColor DarkGray
     Write-Host '   that matters.' -ForegroundColor DarkGray
 
-    $path = Write-RecoveryGuide -Infected
-    if ($path) {
+    if ($Path) {
         Write-Host ''
-        Write-InfoLine ('Recovery checklist for this PC: ' + $path) 'Green'
+        Write-InfoLine ('Recovery checklist for this PC: ' + $Path) 'Green'
         Write-InfoLine 'It stays there when you delete the quarantine folder.' 'DarkGray'
     }
 }
@@ -6994,6 +7100,25 @@ function Test-WalletChanged {
     return (@($script:Findings | Where-Object { $_.Severity -eq 'High' -and ($_.Rule -like 'WALLET-*' -or $_.Target -like '*\SquirrelInteractive.bin') }).Count -gt 0)
 }
 
+$script:PageCss = @'
+* { box-sizing: border-box; }
+:root { color-scheme: light dark; --page: #FFFDF5; --card: #FFFFFF; --text: #16130B; --muted: #5C5746; --line: #E4DEC8; --chip: #F3EDD8; --plate: #FFD400; --ink: #16130B; --red: #B81C16; --ok: #0F6B33; }
+@media (prefers-color-scheme: dark) { :root { --page: #16130B; --card: #221E13; --text: #FFF9E3; --muted: #BDB59B; --line: #3A3424; --chip: #312B1B; --red: #FF8F86; --ok: #58D98C; } }
+body { margin: 0; background: var(--page); color: var(--text); font: 16px/1.55 "Segoe UI", system-ui, Roboto, Arial, sans-serif; }
+h1, h2, h3, .brand, .num { font-family: Bahnschrift, "DIN Alternate", "Segoe UI", Roboto, Arial, sans-serif; }
+.plate { background: var(--plate); color: var(--ink); padding: 10px; }
+.plate.red { --plate: #D3221B; --ink: #FFFFFF; }
+.plate.green { --plate: #23C063; }
+.sign { border: 3px solid var(--ink); border-radius: 16px; padding: 18px 24px 26px; }
+.inner { max-width: 900px; margin: 0 auto; }
+.brand { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 17px; font-weight: 700; }
+.brand span { font-weight: 400; opacity: .75; }
+.logo { width: 38px; height: 38px; flex: none; }
+.plate h1 { margin: 26px 0 0; font-size: clamp(38px, 8vw, 68px); font-weight: 700; font-stretch: condensed; line-height: .96; letter-spacing: -.01em; text-wrap: balance; }
+.plate .lead { margin: 12px 0 0; font-size: 17px; max-width: 60ch; }
+.plate .sub { margin: 14px 0 0; font-size: 13.5px; opacity: .8; overflow-wrap: anywhere; }
+'@
+
 function Get-RecoverySteps {
     param([object[]]$Exposure = @(), [switch]$Infected, [switch]$WalletChanged)
 
@@ -7055,35 +7180,36 @@ function Get-RecoverySteps {
 function New-RecoveryHtml {
     param([object[]]$Exposure = @(), [switch]$Infected, [switch]$WalletChanged)
 
-    $css = @'
-:root { color-scheme: light dark; --bg: #f2f5f7; --card: #fff; --text: #172026; --muted: #566571; --line: #d8e0e6; --brand: #0e5968; }
-@media (prefers-color-scheme: dark) { :root { --bg: #0d1317; --card: #151e24; --text: #e7eef2; --muted: #9db0bc; --line: #293843; --brand: #7bd3de; } }
-* { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 "Segoe UI", Roboto, Arial, sans-serif; }
-main { max-width: 760px; margin: 0 auto; padding: 28px 20px; }
-h1 { margin: 0 0 6px; font-size: 28px; line-height: 1.2; }
-h2 { margin: 0 0 8px; font-size: 18px; }
+    $css = $script:PageCss + @'
+main { max-width: 760px; margin: 0 auto; padding: 22px 20px 40px; }
+h2 { display: flex; align-items: center; gap: 12px; margin: 0 0 8px; font-size: 22px; }
+h2 b { display: inline-grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 50%; background: #FFD400; color: #16130B; font-size: 18px; }
 p { margin: 0 0 14px; }
 .muted { color: var(--muted); font-size: 14px; }
-section { background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--brand); border-radius: 8px; padding: 16px 18px; margin: 0 0 14px; }
-label { display: flex; gap: 10px; padding: 5px 0; overflow-wrap: anywhere; }
-input { flex: none; width: 18px; height: 18px; margin: 3px 0 0; }
+section { background: var(--card); border: 2px solid var(--line); border-radius: 14px; padding: 18px 20px; margin: 0 0 14px; }
+label { display: flex; gap: 12px; padding: 6px 0; overflow-wrap: anywhere; cursor: pointer; }
+input { flex: none; width: 20px; height: 20px; margin: 3px 0 0; accent-color: #16130B; }
+@media (prefers-color-scheme: dark) { input { accent-color: #FFD400; } }
 input:checked + span { color: var(--muted); text-decoration: line-through; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
-td { padding: 7px 8px 7px 0; border-top: 1px solid var(--line); vertical-align: top; }
-@media print { body { background: #fff; color: #000; } section { break-inside: avoid; } }
+td { padding: 7px 8px 7px 0; border-top: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+@media print { body, .plate { background: #fff; color: #000; } section { break-inside: avoid; } }
 '@
 
     $html = New-Object Text.StringBuilder
     foreach ($line in @('<!doctype html>', '<html lang="en">', '<head>', '<meta charset="utf-8">',
             '<meta name="viewport" content="width=device-width, initial-scale=1">', '<title>Account recovery checklist</title>',
-            '<style>', $css, '</style>', '</head>', '<body>', '<main>', '<h1>Get your accounts back</h1>')) { [void]$html.AppendLine($line) }
-    [void]$html.AppendLine('<p class="muted">Made on this PC on ' + (Get-Date).ToString('yyyy-MM-dd HH:mm') + ' by MrBeast Discord Scam Remover ' + $script:Version + '. Print it or send it to your phone, then work from top to bottom.</p>')
+            '<style>', $css, '</style>', '</head>', '<body>', '<header class="plate"><div class="sign"><div class="inner">')) { [void]$html.AppendLine($line) }
+    [void]$html.AppendLine('<p class="brand">' + $script:LogoSvg + 'MrBeast Discord Scam Remover <span>' + $script:Version + '</span></p>')
+    [void]$html.AppendLine('<h1>Get your accounts back</h1>')
+    [void]$html.AppendLine('<p class="lead">Print it or send it to your phone, then work from top to bottom.</p>')
+    [void]$html.AppendLine('<p class="sub">Made on this PC on ' + (Get-Date).ToString('yyyy-MM-dd HH:mm') + '</p>')
+    [void]$html.AppendLine('</div></div></header><main>')
 
     $number = 0
     foreach ($step in @(Get-RecoverySteps -Exposure $Exposure -Infected:$Infected -WalletChanged:$WalletChanged)) {
         $number++
-        [void]$html.AppendLine('<section><h2>' + $number + '. ' + (ConvertTo-HtmlText $step.Title) + '</h2>')
+        [void]$html.AppendLine('<section><h2><b>' + $number + '</b>' + (ConvertTo-HtmlText $step.Title) + '</h2>')
         foreach ($line in $step.Lines) { [void]$html.AppendLine('<label><input type="checkbox"><span>' + (ConvertTo-HtmlText $line) + '</span></label>') }
         [void]$html.AppendLine('</section>')
     }
@@ -7125,7 +7251,7 @@ function Show-RecoveryOffer {
     $path = Write-RecoveryGuide
     if (-not $path) { Write-InfoLine 'Could not write the checklist.' 'Red'; return }
     Write-InfoLine ('Saved: ' + $path) 'Green'
-    try { Start-Process -FilePath $path -ErrorAction Stop } catch { }
+    try { Start-Process -FilePath 'explorer.exe' -ArgumentList ('"{0}"' -f $path) -ErrorAction Stop } catch { }
 }
 
 #endregion
@@ -7173,7 +7299,7 @@ function New-ReportHtml {
     } elseif ($failed -gt 0) {
         $verdict = '{0} finding(s) were recorded, including {1} high-severity. {2} item(s) were handled and {3} did not complete. Reboot, then run the tool again for anything that failed.' -f $total, $high, $handled, $failed
     } elseif ($handled -gt 0) {
-        $verdict = '{0} finding(s) were recorded, including {1} high-severity. {2} item(s) were handled: files quarantined, entries removed, changed files repaired, or a clipboard lure cleared. Nothing is permanently deleted until you answer the delete question.' -f $total, $high, $handled
+        $verdict = '{0} finding(s) were recorded, including {1} high-severity. {2} item(s) were handled: files quarantined, entries removed, changed files repaired, or a clipboard lure cleared. Nothing is gone for good until you delete the backup.' -f $total, $high, $handled
     } else {
         $verdict = '{0} finding(s) were recorded, including {1} high-severity. No automatic action was completed.' -f $total, $high
     }
@@ -7181,117 +7307,51 @@ function New-ReportHtml {
     $statFailedClass = 'stat'
     if ($failed -gt 0) { $statFailedClass = 'stat bad' }
 
-    $css = @'
-:root {
-  color-scheme: light dark;
-  --bg: #f2f5f7;
-  --card: #ffffff;
-  --text: #172026;
-  --muted: #566571;
-  --line: #d8e0e6;
-  --brand: #0e5968;
-  --high: #b42318;
-  --high-bg: #fde7e4;
-  --medium: #8a5200;
-  --medium-bg: #fff0d2;
-  --low: #655800;
-  --low-bg: #fff7c8;
-  --info: #215a86;
-  --info-bg: #e1edf7;
-  --ok: #17643a;
-  --ok-bg: #e0f3e7;
-  --review-bg: #ebf0f3;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0d1317;
-    --card: #151e24;
-    --text: #e7eef2;
-    --muted: #9db0bc;
-    --line: #293843;
-    --brand: #7bd3de;
-    --high: #ff9d92;
-    --high-bg: #431b18;
-    --medium: #ffc76b;
-    --medium-bg: #3d2c0c;
-    --low: #f0df86;
-    --low-bg: #35310f;
-    --info: #9bcbf1;
-    --info-bg: #163047;
-    --ok: #8ed8a9;
-    --ok-bg: #143622;
-    --review-bg: #1d2a33;
-  }
-}
-* { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
-.wrap { max-width: 920px; margin: 0 auto; padding: 26px 20px; }
-header.top { background: #102a36; color: #f2f8fa; border-bottom: 4px solid #2c8c9e; }
-header.top .wrap { padding-top: 20px; padding-bottom: 20px; }
-.brand { margin: 0; font-size: 18px; font-weight: 700; }
-.brand span { color: #b9d3dc; font-weight: 400; }
-.sub { margin: 6px 0 0; color: #c6d8df; font-size: 13px; }
-h1 { margin: 0 0 4px; font-size: 30px; line-height: 1.15; }
-.lead { margin: 0 0 22px; color: var(--muted); font-size: 16px; }
+    $css = $script:PageCss + @'
+.wrap { max-width: 940px; margin: 0 auto; padding: 22px 20px 40px; }
 .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0 0 20px; }
-.stat { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
-.stat .num { display: block; font-size: 28px; font-weight: 700; line-height: 1.1; }
-.stat .label { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
-.stat.high .num, .stat.bad .num { color: var(--high); }
+.stat { background: var(--card); border: 2px solid var(--line); border-radius: 14px; padding: 14px 18px; }
+.stat .num { display: block; font-size: 40px; font-weight: 700; line-height: 1; }
+.stat .label { display: block; margin-top: 4px; color: var(--muted); font-size: 14px; }
+.stat.high .num, .stat.bad .num { color: var(--red); }
 .stat.ok .num { color: var(--ok); }
-h2 { margin: 30px 0 10px; font-size: 20px; }
-.verdict { background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--brand); border-radius: 8px; padding: 14px 16px; margin: 0; }
-.verdict.warn { border-left-color: var(--high); }
+h2 { margin: 34px 0 10px; font-size: 26px; }
+.verdict { margin: 0; font-size: 17px; }
 .verdict p { margin: 0; }
-.verdict .hint { margin-top: 8px; color: var(--muted); font-size: 13px; }
-.panel { background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.verdict .hint { margin-top: 6px; color: var(--muted); font-size: 14px; }
+.panel, .about { background: var(--card); border: 2px solid var(--line); border-radius: 14px; overflow: hidden; }
 .scroll { overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-th, td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--line); }
-th { background: var(--review-bg); color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 11px 14px; border-bottom: 1px solid var(--line); }
+th { background: var(--chip); color: var(--muted); font-size: 13px; font-weight: 600; }
 tbody tr:last-child td { border-bottom: 0; }
-code { font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 12.5px; }
-.path { display: block; margin: 9px 0 0; padding: 8px 10px; background: var(--review-bg); border-radius: 6px; overflow-wrap: anywhere; word-break: break-word; }
-.muted { color: var(--muted); font-size: 12.5px; }
-.pill { display: inline-block; border-radius: 999px; padding: 2px 8px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
-.pill.high, .pill.bad { background: var(--high-bg); color: var(--high); }
-.pill.medium { background: var(--medium-bg); color: var(--medium); }
-.pill.low { background: var(--low-bg); color: var(--low); }
-.pill.info, .pill.review { background: var(--info-bg); color: var(--info); }
-.pill.ok { background: var(--ok-bg); color: var(--ok); }
-.finding { background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--line); border-radius: 10px; padding: 14px 16px; margin: 0 0 12px; }
-.finding.high { border-left-color: var(--high); }
-.finding.medium { border-left-color: var(--medium); }
-.finding.low { border-left-color: var(--low); }
-.finding.info { border-left-color: var(--info); }
-.finding-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.finding h3 { margin: 0; font-size: 16px; }
-.finding .meta { margin: 8px 0 0; color: var(--muted); font-size: 12.5px; }
+code { font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 13px; overflow-wrap: anywhere; }
+.path { display: block; margin: 10px 0 0; padding: 8px 12px; background: var(--chip); border-radius: 8px; word-break: break-word; }
+.muted { color: var(--muted); font-size: 13px; }
+.pill { display: inline-block; border-radius: 6px; padding: 2px 9px; font-size: 13px; font-weight: 700; white-space: nowrap; background: var(--chip); color: var(--text); }
+.pill.high, .pill.bad { background: #D3221B; color: #fff; }
+.pill.medium { background: #FFD400; color: #16130B; }
+.pill.ok { background: #23C063; color: #16130B; }
+.finding { background: var(--card); border: 2px solid var(--line); border-radius: 14px; padding: 16px 18px; margin: 0 0 12px; }
+.finding-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.finding h3 { margin: 0; font-size: 18px; }
+.finding .meta { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
 .finding .detail { margin: 9px 0 0; }
-.finding .evidence { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
-.status { margin: 10px 0 0; font-size: 13px; font-weight: 600; }
+.finding .evidence { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+.status { margin: 10px 0 0; font-size: 14px; font-weight: 600; }
 .status.ok { color: var(--ok); }
-.status.bad { color: var(--high); }
+.status.bad { color: var(--red); }
 .status.review { color: var(--muted); }
-.hash { margin: 8px 0 0; color: var(--muted); overflow-wrap: anywhere; word-break: break-word; }
-.empty { margin: 0; padding: 14px 16px; color: var(--muted); }
-.verify-box { padding: 14px 16px; }
+.hash { margin: 8px 0 0; color: var(--muted); font-size: 13px; word-break: break-word; }
+.empty { margin: 0; padding: 14px 18px; color: var(--muted); }
+.verify-box { padding: 16px 18px; }
 .verify-box p { margin: 0; }
-.about { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; color: var(--muted); font-size: 13px; }
+.about { padding: 16px 18px; color: var(--muted); font-size: 14px; }
 .about p { margin: 0 0 8px; }
 .about p:last-child { margin-bottom: 0; }
-footer { margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
-@media (max-width: 640px) {
-  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  h1 { font-size: 24px; }
-}
-@media print {
-  body { background: #fff; color: #000; }
-  .wrap { max-width: none; padding: 0; }
-  header.top { background: #fff; color: #000; border-bottom: 2px solid #000; }
-  .brand span, .sub { color: #333; }
-  .stat, .verdict, .finding, .panel { break-inside: avoid; }
-}
+footer { margin-top: 28px; color: var(--muted); font-size: 13px; }
+@media (max-width: 640px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media print { body, .plate { background: #fff; color: #000; } .stat, .finding, .panel { break-inside: avoid; } }
 '@
 
     $html = New-Object System.Text.StringBuilder
@@ -7308,16 +7368,16 @@ footer { margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--line);
     [void]$html.AppendLine('</style>')
     [void]$html.AppendLine('</head>')
     [void]$html.AppendLine('<body>')
-    [void]$html.AppendLine('<header class="top">')
-    [void]$html.AppendLine('  <div class="wrap">')
-    [void]$html.AppendLine('    <p class="brand">MrBeast Discord Scam Remover <span>by Pace1337</span></p>')
-    [void]$html.AppendLine('    <p class="sub">Version ' + (ConvertTo-HtmlText $version) + ' &middot; run ' + (ConvertTo-HtmlText $runId) + '</p>')
-    [void]$html.AppendLine('  </div>')
-    [void]$html.AppendLine('</header>')
+    # The colour is the answer, as in the window.
+    $plate = 'plate'; $headline = 'What was found'
+    if ($failed -gt 0 -or ($verification -and -not [bool]$verification.clean)) { $plate = 'plate red'; $headline = 'Not finished' }
+    elseif ($verification -and [int]$verification.high_remaining -eq 0) { $plate = 'plate green'; $headline = 'All gone' }
+    [void]$html.AppendLine('<header class="' + $plate + '"><div class="sign"><div class="inner">')
+    [void]$html.AppendLine('  <p class="brand">' + $script:LogoSvg + 'MrBeast Discord Scam Remover <span>' + (ConvertTo-HtmlText $version) + '</span></p>')
+    [void]$html.AppendLine('  <h1>' + $headline + '</h1>')
+    [void]$html.AppendLine('  <p class="sub">Quarantine report &middot; ' + (ConvertTo-HtmlText $timestamp) + ' &middot; ' + (ConvertTo-HtmlText $machine) + ' &middot; ' + $role + ' &middot; run ' + (ConvertTo-HtmlText $runId) + '</p>')
+    [void]$html.AppendLine('</div></div></header>')
     [void]$html.AppendLine('<main class="wrap">')
-    [void]$html.AppendLine('  <h1>Quarantine report</h1>')
-    [void]$html.AppendLine('  <p class="lead">' + (ConvertTo-HtmlText $timestamp) + ' &middot; ' + (ConvertTo-HtmlText $machine) + ' &middot; ' + $role + '</p>')
-    [void]$html.AppendLine('')
     [void]$html.AppendLine('  <section class="grid" aria-label="Summary">')
     [void]$html.AppendLine('    <div class="stat"><span class="num">' + $total + '</span><span class="label">Findings</span></div>')
     [void]$html.AppendLine('    <div class="stat high"><span class="num">' + $high + '</span><span class="label">High severity</span></div>')
@@ -7327,7 +7387,7 @@ footer { margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--line);
     [void]$html.AppendLine('')
     [void]$html.AppendLine('  <div class="' + $verdictClass + '">')
     [void]$html.AppendLine('    <p>' + (ConvertTo-HtmlText $verdict) + '</p>')
-    [void]$html.AppendLine('    <p class="hint">Nothing in this report is deleted automatically. The cleanup prompt decides whether the quarantine folder stays or goes.</p>')
+    [void]$html.AppendLine('    <p class="hint">Everything is still in the backup folder until you choose to delete it.</p>')
     [void]$html.AppendLine('  </div>')
     [void]$html.AppendLine('')
 
@@ -7515,7 +7575,7 @@ footer { margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--line);
     [void]$html.AppendLine('  <div class="about">')
     [void]$html.AppendLine('    <p>Generated locally by MrBeast Discord Scam Remover ' + (ConvertTo-HtmlText $version) + ' by Pace1337. Nothing was uploaded. This page makes no network requests and runs no scripts.</p>')
     [void]$html.AppendLine('    <p>It sits next to <code>manifest.csv</code>, <code>README.txt</code> and <code>report.json</code>. <code>report.json</code> carries the same data for scripts.</p>')
-    [void]$html.AppendLine('    <p>To undo the cleanup, run the tool again and answer yes to "Put everything back before scanning?". Files ending in <code>.quarantine</code> cannot run from that folder.</p>')
+    [void]$html.AppendLine('    <p>To undo the cleanup, open the tool again and choose "Put everything back". Files ending in <code>.quarantine</code> cannot run from that folder.</p>')
     [void]$html.AppendLine('  </div>')
     [void]$html.AppendLine('')
     [void]$html.AppendLine('  <footer>MrBeast Discord Scam Remover ' + (ConvertTo-HtmlText $version) + ' &middot; MIT license &middot; Pace1337</footer>')
@@ -7628,19 +7688,1102 @@ function Write-Report {
 
 #endregion
 
+#region window
+
+# The window is a face for the same engine. The engine runs in a second
+# runspace, tells the window what it is doing through a queue, and waits when
+# it needs an answer. Without WPF the text version further down does the job.
+
+function Send-UiEvent {
+    param([string]$Kind, $Data = $null)
+    if ($script:Ui) { $script:Ui.Queue.Enqueue([pscustomobject]@{ Kind = $Kind; Data = $Data }) }
+}
+
+function Test-WindowSupport {
+    if ($ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') { return $false }
+    if ([Threading.Thread]::CurrentThread.GetApartmentState() -ne 'STA') { return $false }
+    try {
+        Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase -ErrorAction Stop
+        return $true
+    } catch { return $false }
+}
+
+$script:WindowXaml = @'
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        Title="MrBeast Discord Scam Remover" Width="940" Height="640" MinWidth="780" MinHeight="520"
+        WindowStartupLocation="CenterScreen" UseLayoutRounding="True" SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Ideal" FontFamily="Segoe UI" FontSize="15">
+  <shell:WindowChrome.WindowChrome>
+    <shell:WindowChrome CaptionHeight="56" ResizeBorderThickness="6" GlassFrameThickness="0,0,0,1" UseAeroCaptionButtons="False"/>
+  </shell:WindowChrome.WindowChrome>
+  <Window.TaskbarItemInfo><TaskbarItemInfo x:Name="Taskbar"/></Window.TaskbarItemInfo>
+  <Window.Resources>
+    <SolidColorBrush x:Key="Fore" Color="#16130B"/>
+    <SolidColorBrush x:Key="Label" Color="#FFD400"/>
+    <SolidColorBrush x:Key="Ink" Color="#16130B"/>
+    <SolidColorBrush x:Key="Yellow" Color="#FFD400"/>
+    <SolidColorBrush x:Key="Paper" Color="#FFFDF5"/>
+    <SolidColorBrush x:Key="Muted" Color="#5C5746"/>
+    <SolidColorBrush x:Key="Red" Color="#D3221B"/>
+    <SolidColorBrush x:Key="Green" Color="#23C063"/>
+    <FontFamily x:Key="Sign">Bahnschrift, Segoe UI</FontFamily>
+    <FontFamily x:Key="Icon">Segoe MDL2 Assets</FontFamily>
+    <DrawingImage x:Key="LogoDark">
+      <DrawingImage.Drawing>
+        <DrawingGroup>
+          <GeometryDrawing Brush="#16130B"><GeometryDrawing.Geometry><RectangleGeometry Rect="16,16,68,68" RadiusX="11" RadiusY="11"><RectangleGeometry.Transform><RotateTransform Angle="45" CenterX="50" CenterY="50"/></RectangleGeometry.Transform></RectangleGeometry></GeometryDrawing.Geometry></GeometryDrawing>
+          <GeometryDrawing><GeometryDrawing.Pen><Pen Brush="#FFD400" Thickness="2.2"/></GeometryDrawing.Pen><GeometryDrawing.Geometry><RectangleGeometry Rect="20.5,20.5,59,59" RadiusX="7.5" RadiusY="7.5"><RectangleGeometry.Transform><RotateTransform Angle="45" CenterX="50" CenterY="50"/></RectangleGeometry.Transform></RectangleGeometry></GeometryDrawing.Geometry></GeometryDrawing>
+          <DrawingGroup><DrawingGroup.Transform><ScaleTransform ScaleX="0.86" ScaleY="0.86" CenterX="50" CenterY="51"/></DrawingGroup.Transform>
+            <GeometryDrawing><GeometryDrawing.Pen><Pen Brush="#FFD400" Thickness="4.6" LineJoin="Round" StartLineCap="Round" EndLineCap="Round"/></GeometryDrawing.Pen><GeometryDrawing.Geometry>M50,37 C44,24 33,22 33,29.5 C33,35 41,37 50,37 C59,37 67,35 67,29.5 C67,22 56,24 50,37</GeometryDrawing.Geometry></GeometryDrawing>
+          <GeometryDrawing Brush="#FFD400" Geometry="F0 M29,37 H71 A2.5,2.5 0 0 1 73.5,39.5 V46 A2.5,2.5 0 0 1 71,48.5 H56.2 L56.8,37 H43.2 L43.8,48.5 H29 A2.5,2.5 0 0 1 26.5,46 V39.5 A2.5,2.5 0 0 1 29,37 Z M30,51.5 H44 L44.6,62 A5.4,4.4 0 0 0 55.4,62 L56,51.5 H70 V73.5 A3,3 0 0 1 67,76.5 H33 A3,3 0 0 1 30,73.5 Z M50,68 A3.9,3.9 0 0 0 50,75.8 A3.9,3.9 0 0 0 50,68 Z"/>
+          </DrawingGroup>
+        </DrawingGroup>
+      </DrawingImage.Drawing>
+    </DrawingImage>
+    <DrawingImage x:Key="LogoSmall">
+      <DrawingImage.Drawing>
+        <DrawingGroup>
+          <GeometryDrawing Brush="#16130B"><GeometryDrawing.Geometry><RectangleGeometry Rect="16,16,68,68" RadiusX="11" RadiusY="11"><RectangleGeometry.Transform><RotateTransform Angle="45" CenterX="50" CenterY="50"/></RectangleGeometry.Transform></RectangleGeometry></GeometryDrawing.Geometry></GeometryDrawing>
+          <DrawingGroup><DrawingGroup.Transform><ScaleTransform ScaleX="1.06" ScaleY="1.06" CenterX="50" CenterY="51"/></DrawingGroup.Transform>
+            <GeometryDrawing><GeometryDrawing.Pen><Pen Brush="#FFD400" Thickness="5.4" LineJoin="Round" StartLineCap="Round" EndLineCap="Round"/></GeometryDrawing.Pen><GeometryDrawing.Geometry>M50,37 C44,24 33,22 33,29.5 C33,35 41,37 50,37 C59,37 67,35 67,29.5 C67,22 56,24 50,37</GeometryDrawing.Geometry></GeometryDrawing>
+          <GeometryDrawing Brush="#FFD400" Geometry="F0 M29,37 H71 A2.5,2.5 0 0 1 73.5,39.5 V46 A2.5,2.5 0 0 1 71,48.5 H56.2 L56.8,37 H43.2 L43.8,48.5 H29 A2.5,2.5 0 0 1 26.5,46 V39.5 A2.5,2.5 0 0 1 29,37 Z M30,51.5 H44 L44.6,62 A5.4,4.4 0 0 0 55.4,62 L56,51.5 H70 V73.5 A3,3 0 0 1 67,76.5 H33 A3,3 0 0 1 30,73.5 Z M50,68 A3.9,3.9 0 0 0 50,75.8 A3.9,3.9 0 0 0 50,68 Z"/>
+          </DrawingGroup>
+        </DrawingGroup>
+      </DrawingImage.Drawing>
+    </DrawingImage>
+    <DrawingImage x:Key="LogoBadge">
+      <DrawingImage.Drawing>
+        <DrawingGroup>
+          <GeometryDrawing Brush="#FFD400"><GeometryDrawing.Geometry><RectangleGeometry Rect="16,16,68,68" RadiusX="11" RadiusY="11"><RectangleGeometry.Transform><RotateTransform Angle="45" CenterX="50" CenterY="50"/></RectangleGeometry.Transform></RectangleGeometry></GeometryDrawing.Geometry></GeometryDrawing>
+          <DrawingGroup><DrawingGroup.Transform><ScaleTransform ScaleX="1.06" ScaleY="1.06" CenterX="50" CenterY="51"/></DrawingGroup.Transform>
+            <GeometryDrawing><GeometryDrawing.Pen><Pen Brush="#16130B" Thickness="5.4" LineJoin="Round" StartLineCap="Round" EndLineCap="Round"/></GeometryDrawing.Pen><GeometryDrawing.Geometry>M50,37 C44,24 33,22 33,29.5 C33,35 41,37 50,37 C59,37 67,35 67,29.5 C67,22 56,24 50,37</GeometryDrawing.Geometry></GeometryDrawing>
+          <GeometryDrawing Brush="#16130B" Geometry="F0 M29,37 H71 A2.5,2.5 0 0 1 73.5,39.5 V46 A2.5,2.5 0 0 1 71,48.5 H56.2 L56.8,37 H43.2 L43.8,48.5 H29 A2.5,2.5 0 0 1 26.5,46 V39.5 A2.5,2.5 0 0 1 29,37 Z M30,51.5 H44 L44.6,62 A5.4,4.4 0 0 0 55.4,62 L56,51.5 H70 V73.5 A3,3 0 0 1 67,76.5 H33 A3,3 0 0 1 30,73.5 Z M50,68 A3.9,3.9 0 0 0 50,75.8 A3.9,3.9 0 0 0 50,68 Z"/>
+          </DrawingGroup>
+        </DrawingGroup>
+      </DrawingImage.Drawing>
+    </DrawingImage>
+    <DrawingImage x:Key="LogoCheck">
+      <DrawingImage.Drawing>
+        <DrawingGroup>
+          <GeometryDrawing Brush="#16130B"><GeometryDrawing.Geometry><RectangleGeometry Rect="16,16,68,68" RadiusX="11" RadiusY="11"><RectangleGeometry.Transform><RotateTransform Angle="45" CenterX="50" CenterY="50"/></RectangleGeometry.Transform></RectangleGeometry></GeometryDrawing.Geometry></GeometryDrawing>
+          <GeometryDrawing><GeometryDrawing.Pen><Pen Brush="#23C063" Thickness="2.2"/></GeometryDrawing.Pen><GeometryDrawing.Geometry><RectangleGeometry Rect="20.5,20.5,59,59" RadiusX="7.5" RadiusY="7.5"><RectangleGeometry.Transform><RotateTransform Angle="45" CenterX="50" CenterY="50"/></RectangleGeometry.Transform></RectangleGeometry></GeometryDrawing.Geometry></GeometryDrawing>
+          <GeometryDrawing Geometry="M32,51 L45,64 L69,38"><GeometryDrawing.Pen><Pen Brush="#23C063" Thickness="9" LineJoin="Round" StartLineCap="Round" EndLineCap="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+        </DrawingGroup>
+      </DrawingImage.Drawing>
+    </DrawingImage>
+    <Style x:Key="Focus"><Setter Property="Control.Template"><Setter.Value><ControlTemplate><Rectangle Margin="-5" RadiusX="16" RadiusY="16" Stroke="{DynamicResource Fore}" StrokeThickness="2" StrokeDashArray="2 2"/></ControlTemplate></Setter.Value></Setter></Style>
+    <Style x:Key="Big" TargetType="Button">
+      <Setter Property="Foreground" Value="{DynamicResource Label}"/>
+      <Setter Property="Background" Value="{DynamicResource Ink}"/>
+      <Setter Property="FontFamily" Value="{StaticResource Sign}"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="FontSize" Value="24"/>
+      <Setter Property="Padding" Value="30,15"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="HorizontalAlignment" Value="Left"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
+      <Setter Property="Template"><Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="Plate" Background="{TemplateBinding Background}" CornerRadius="12" Padding="{TemplateBinding Padding}" RenderTransformOrigin="0.5,0.5">
+            <Border.RenderTransform><ScaleTransform x:Name="Scale"/></Border.RenderTransform>
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleX" To="1.03" Duration="0:0:0.12"/><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleY" To="1.03" Duration="0:0:0.12"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+              <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.12"/><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.12"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True"><Setter TargetName="Plate" Property="Opacity" Value="0.85"/></Trigger>
+            <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Plate" Property="Opacity" Value="0.35"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value></Setter>
+    </Style>
+    <Style x:Key="Line" TargetType="Button">
+      <Setter Property="Foreground" Value="{DynamicResource Fore}"/>
+      <Setter Property="FontFamily" Value="{StaticResource Sign}"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="FontSize" Value="16"/>
+      <Setter Property="Padding" Value="18,10"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="HorizontalAlignment" Value="Left"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
+      <Setter Property="Template"><Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Grid>
+            <Border x:Name="Wash" Background="{TemplateBinding Foreground}" CornerRadius="10" Opacity="0"/>
+            <Border BorderBrush="{TemplateBinding Foreground}" BorderThickness="2" CornerRadius="10" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Wash" Property="Opacity" Value="0.12"/></Trigger>
+            <Trigger Property="IsPressed" Value="True"><Setter TargetName="Wash" Property="Opacity" Value="0.22"/></Trigger>
+            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value></Setter>
+    </Style>
+    <Style x:Key="Plain" TargetType="Button">
+      <Setter Property="Foreground" Value="{DynamicResource Fore}"/>
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
+      <Setter Property="Template"><Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="Wash" Background="Transparent" CornerRadius="8" Padding="8,5"><TextBlock x:Name="Text" Text="{TemplateBinding Content}" TextDecorations="Underline"/></Border>
+          <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Text" Property="TextDecorations" Value="{x:Null}"/></Trigger></ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value></Setter>
+    </Style>
+    <Style x:Key="Caption" TargetType="Button">
+      <Setter Property="Foreground" Value="{DynamicResource Fore}"/>
+      <Setter Property="FontFamily" Value="{StaticResource Icon}"/>
+      <Setter Property="FontSize" Value="11"/>
+      <Setter Property="Width" Value="40"/><Setter Property="Height" Value="32"/>
+      <Setter Property="shell:WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
+      <Setter Property="Template"><Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Grid Background="Transparent"><Border x:Name="Wash" Background="{TemplateBinding Foreground}" CornerRadius="8" Opacity="0"/><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Grid>
+          <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Wash" Property="Opacity" Value="0.16"/></Trigger></ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value></Setter>
+    </Style>
+    <Style x:Key="H1" TargetType="TextBlock">
+      <Setter Property="FontFamily" Value="{StaticResource Sign}"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="FontStretch" Value="Condensed"/>
+      <Setter Property="FontSize" Value="66"/><Setter Property="LineHeight" Value="63"/><Setter Property="LineStackingStrategy" Value="BlockLineHeight"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style x:Key="Lead" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="17"/><Setter Property="LineHeight" Value="25"/><Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style TargetType="ScrollBar">
+      <Setter Property="Width" Value="10"/>
+      <Setter Property="Template"><Setter.Value>
+        <ControlTemplate TargetType="ScrollBar">
+          <Track x:Name="PART_Track" IsDirectionReversed="True">
+            <Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType="Thumb"><Border CornerRadius="4" Margin="2,0" Background="{DynamicResource Fore}" Opacity="0.55"/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
+          </Track>
+        </ControlTemplate>
+      </Setter.Value></Setter>
+    </Style>
+  </Window.Resources>
+
+  <Grid x:Name="Root">
+    <Grid.Background><SolidColorBrush x:Name="Plate" Color="#FFD400"/></Grid.Background>
+    <Border BorderBrush="{DynamicResource Fore}" BorderThickness="3" CornerRadius="16" Margin="10"/>
+
+    <DockPanel Margin="13">
+      <Grid DockPanel.Dock="Top" Height="46" Margin="16,4,8,0">
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+          <Image Source="{StaticResource LogoSmall}" Width="34" Height="34"/>
+          <TextBlock Text="MrBeast Discord Scam Remover" FontFamily="{StaticResource Sign}" FontWeight="Bold" FontSize="16" Margin="10,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource Fore}"/>
+          <TextBlock x:Name="Version" FontFamily="{StaticResource Sign}" FontSize="14" Margin="8,1,0,0" VerticalAlignment="Center" Foreground="{DynamicResource Fore}" Opacity="0.7"/>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+          <Button x:Name="Minimize" Style="{StaticResource Caption}" Content="&#xE921;" AutomationProperties.Name="Minimize"/>
+          <Button x:Name="CloseWindow" Style="{StaticResource Caption}" Content="&#xE8BB;" AutomationProperties.Name="Close window"/>
+        </StackPanel>
+      </Grid>
+
+      <Grid Margin="34,8,34,28" TextElement.Foreground="{DynamicResource Fore}">
+
+
+        <Grid x:Name="HomeView">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="1.35*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+          <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+          <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" VerticalAlignment="Center">
+          <StackPanel Width="490">
+            <TextBlock Style="{StaticResource H1}" Text="Is the MrBeast scam on this PC?"/>
+            <TextBlock Style="{StaticResource Lead}" Margin="0,18,20,0" Text="This finds the malware behind the fake giveaway, removes it and repairs what it changed."/>
+            <StackPanel Orientation="Horizontal" Margin="0,28,0,0">
+              <Button x:Name="Scan" Style="{StaticResource Big}" Content="Check this PC" IsDefault="True"/>
+              <TextBlock Margin="20,0,0,0" VerticalAlignment="Center" FontSize="14" LineHeight="19"><Run Text="Takes 2 to 5 minutes."/><LineBreak/><Run Text="Checking changes nothing."/></TextBlock>
+            </StackPanel>
+          </StackPanel>
+          </Viewbox>
+          <Image Grid.Column="1" Source="{StaticResource LogoDark}" MaxWidth="330" MaxHeight="330" Margin="10,0,0,0" HorizontalAlignment="Right"/>
+          <StackPanel Grid.Row="1" Grid.ColumnSpan="2">
+            <Border x:Name="BackupBar" Visibility="Collapsed" BorderBrush="{DynamicResource Fore}" BorderThickness="2" CornerRadius="12" Padding="18,10,10,10" Margin="0,14,0,0">
+              <DockPanel>
+                <Button x:Name="Restore" DockPanel.Dock="Right" Style="{StaticResource Line}" Content="Put everything back"/>
+                <TextBlock x:Name="BackupText" VerticalAlignment="Center" TextWrapping="Wrap"/>
+              </DockPanel>
+            </Border>
+            <Border x:Name="AdminBar" Visibility="Collapsed" BorderBrush="{DynamicResource Fore}" BorderThickness="2" CornerRadius="12" Padding="18,10,10,10" Margin="0,10,0,0">
+              <DockPanel>
+                <Button x:Name="Elevate" DockPanel.Dock="Right" Style="{StaticResource Line}" Content="Restart as administrator"/>
+                <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="Without administrator rights some checks are skipped."/>
+              </DockPanel>
+            </Border>
+          </StackPanel>
+        </Grid>
+
+        <!-- scan, removal, restore -->
+        <Grid x:Name="WorkView" Visibility="Collapsed">
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+          <DockPanel Margin="0,12,0,0">
+            <TextBlock x:Name="WorkClock" DockPanel.Dock="Right" FontFamily="{StaticResource Sign}" FontWeight="Bold" FontSize="28" VerticalAlignment="Bottom" Margin="0,0,0,6"/>
+            <TextBlock x:Name="WorkTitle" Style="{StaticResource H1}" Text="Checking this PC"/>
+          </DockPanel>
+          <StackPanel Grid.Row="1" Margin="0,16,0,0">
+            <Border x:Name="Track" Height="46" BorderBrush="{DynamicResource Fore}" BorderThickness="3" CornerRadius="12" SnapsToDevicePixels="False">
+              <Grid x:Name="TrackInner" Margin="3" HorizontalAlignment="Stretch">
+                <Border x:Name="Fill" HorizontalAlignment="Left" Width="0" CornerRadius="7">
+                  <Border.Background>
+                    <DrawingBrush TileMode="Tile" Viewport="0,0,48,48" ViewportUnits="Absolute" Viewbox="0,0,48,48" ViewboxUnits="Absolute">
+                      <DrawingBrush.Transform><TranslateTransform x:Name="TapeMove"/></DrawingBrush.Transform>
+                      <DrawingBrush.Drawing>
+                        <DrawingGroup>
+                          <GeometryDrawing Brush="#FFD400" Geometry="M0,0 H48 V48 H0 Z"/>
+                          <GeometryDrawing Brush="#16130B" Geometry="M0,0 H24 L0,24 Z M48,0 V24 L24,48 H0 Z"/>
+                        </DrawingGroup>
+                      </DrawingBrush.Drawing>
+                    </DrawingBrush>
+                  </Border.Background>
+                </Border>
+              </Grid>
+            </Border>
+            <TextBlock x:Name="WorkNow" Margin="2,12,0,0" FontSize="16" TextTrimming="CharacterEllipsis"/>
+          </StackPanel>
+          <UniformGrid x:Name="Areas" Grid.Row="2" Columns="4" Rows="2" Margin="-6,20,-6,-6"/>
+          <ScrollViewer x:Name="WorkLog" Grid.Row="2" Margin="0,20,0,0" VerticalScrollBarVisibility="Auto" Visibility="Collapsed"><StackPanel x:Name="WorkLines"/></ScrollViewer>
+        </Grid>
+
+        <!-- result -->
+        <Grid x:Name="ResultView" Visibility="Collapsed">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="1.25*"/></Grid.ColumnDefinitions>
+          <StackPanel VerticalAlignment="Center" Margin="0,0,34,0">
+            <TextBlock x:Name="ResultTitle" Style="{StaticResource H1}"/>
+            <TextBlock x:Name="ResultText" Style="{StaticResource Lead}" Margin="0,16,0,0"/>
+            <Button x:Name="ResultMain" Style="{StaticResource Big}" Margin="0,26,0,0"/>
+            <Button x:Name="ResultSecond" Style="{StaticResource Line}" Margin="0,12,0,0"/>
+            <WrapPanel Margin="-8,18,0,0">
+              <Button x:Name="SaveAccount" Style="{StaticResource Plain}" Content="My account still sends the scam"/>
+              <Button x:Name="OpenBackup" Style="{StaticResource Plain}" Content="Backup folder"/>
+              <Button x:Name="OpenReport" Style="{StaticResource Plain}" Content="Report"/>
+              <Button x:Name="DeleteBackup" Style="{StaticResource Plain}" Content="Delete backup"/>
+            </WrapPanel>
+          </StackPanel>
+          <Image x:Name="ResultArt" Source="{StaticResource LogoCheck}" Grid.Column="1" MaxWidth="340" MaxHeight="340" HorizontalAlignment="Center"/>
+          <ScrollViewer x:Name="ResultScroll" Grid.Column="1" VerticalScrollBarVisibility="Auto" Margin="0,4,-14,0"><StackPanel x:Name="Cards" Margin="0,0,14,0"/></ScrollViewer>
+        </Grid>
+      </Grid>
+    </DockPanel>
+
+    <Grid x:Name="Sheet" Visibility="Collapsed">
+      <Border Background="#16130B" Opacity="0.72"/>
+      <Border Background="{StaticResource Paper}" CornerRadius="18" MaxWidth="520" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="32,28" TextElement.Foreground="{StaticResource Ink}">
+        <StackPanel>
+          <TextBlock x:Name="SheetTitle" FontFamily="{StaticResource Sign}" FontWeight="Bold" FontSize="28" TextWrapping="Wrap"/>
+          <TextBlock x:Name="SheetText" Style="{StaticResource Lead}" FontSize="16" Margin="0,10,0,0"/>
+          <StackPanel Orientation="Horizontal" Margin="0,24,0,0">
+            <Button x:Name="SheetYes" Style="{StaticResource Big}" FontSize="19" Padding="24,11"/>
+            <Button x:Name="SheetNo" Style="{StaticResource Line}" Foreground="{StaticResource Ink}" Margin="12,0,0,0"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Grid>
+  </Grid>
+</Window>
+'@
+
+$script:CardXaml = @'
+<Border xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Background="#FFFDF5" CornerRadius="12" Padding="16,13,8,13" Margin="0,0,0,8" TextElement.Foreground="#16130B">
+  <Grid>
+    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+    <CheckBox x:Name="Pick" VerticalAlignment="Top" Margin="0,1,14,0" Cursor="Hand">
+      <CheckBox.Template>
+        <ControlTemplate TargetType="CheckBox">
+          <Border x:Name="Box" Width="24" Height="24" CornerRadius="6" BorderThickness="2" BorderBrush="#16130B" Background="Transparent">
+            <Path x:Name="Tick" Data="M4,10 L8.5,14.5 L16.5,5.5" Stroke="#FFFDF5" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Visibility="Hidden"/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsChecked" Value="True"><Setter TargetName="Tick" Property="Visibility" Value="Visible"/><Setter TargetName="Box" Property="Background" Value="#16130B"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </CheckBox.Template>
+    </CheckBox>
+    <Border x:Name="Badge" Width="28" Height="28" CornerRadius="14" Background="#16130B" VerticalAlignment="Top" Margin="0,0,14,0" Visibility="Collapsed">
+      <TextBlock x:Name="BadgeText" Foreground="#FFFDF5" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+    </Border>
+    <StackPanel Grid.Column="1">
+      <TextBlock x:Name="CardTitle" FontWeight="SemiBold" FontSize="15.5" TextWrapping="Wrap"/>
+      <TextBlock x:Name="CardPlace" FontSize="13" Foreground="#5C5746" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+      <TextBlock x:Name="CardMore" FontSize="13" LineHeight="19" Foreground="#5C5746" Margin="0,8,8,0" TextWrapping="Wrap" Visibility="Collapsed"/>
+    </StackPanel>
+    <Button x:Name="Toggle" Grid.Column="2" Style="{DynamicResource Caption}" Foreground="#16130B" Content="&#xE70D;" VerticalAlignment="Top" AutomationProperties.Name="Details"/>
+  </Grid>
+</Border>
+'@
+
+$script:AreaXaml = @'
+<Border xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Name="Tile" Margin="6" CornerRadius="12" BorderThickness="2.5" BorderBrush="#16130B" Padding="16,13" Opacity="0.45">
+  <Grid>
+    <TextBlock x:Name="AreaIcon" FontFamily="Segoe MDL2 Assets" FontSize="26" Foreground="#16130B" HorizontalAlignment="Left" VerticalAlignment="Top"/>
+    <TextBlock x:Name="AreaMark" FontFamily="Segoe MDL2 Assets" FontSize="20" Foreground="#16130B" HorizontalAlignment="Right" VerticalAlignment="Top"/>
+    <StackPanel VerticalAlignment="Bottom">
+      <TextBlock x:Name="AreaName" FontFamily="Bahnschrift, Segoe UI" FontWeight="Bold" FontSize="19" Foreground="#16130B"/>
+      <TextBlock x:Name="AreaState" FontSize="13" Foreground="#16130B"/>
+    </StackPanel>
+  </Grid>
+</Border>
+'@
+
+# Name, icon in Segoe MDL2 Assets.
+$script:AreaList = @(
+    @('Discord', 0xE8BD), @('Wallets', 0xE8C7), @('Browsers', 0xE774), @('Programs', 0xE756),
+    @('Autostart', 0xE7E8), @('Windows', 0xE713), @('Traces', 0xE81C), @('Files', 0xE8B7)
+)
+
+function Get-CountText {
+    param([int]$Count, [string]$One, [string]$Many)
+    if ($Count -eq 1) { return ('1 ' + $One) }
+    return ('{0} {1}' -f $Count, $Many)
+}
+
+function New-AppWindow {
+    $window = [Windows.Markup.XamlReader]::Parse($script:WindowXaml)
+    $parts = @{}
+    foreach ($match in [regex]::Matches($script:WindowXaml, 'x:Name="(\w+)"')) {
+        $name = $match.Groups[1].Value
+        $parts[$name] = $window.FindName($name)
+    }
+
+    $script:App = @{
+        Window = $window; Part = $parts; Job = $null; JobName = ''; Runspace = $null; Started = $null
+        Progress = 0.0; Step = 0; Area = ''; Areas = @{}; AreaFound = @{}; Cards = @(); OnMain = $null; OnSecond = $null
+        OnYes = $null; OnNo = $null; BackupPath = ''; Reported = $false; Closing = $false
+    }
+
+    $parts.Version.Text = $script:Version
+    $image = [Windows.Media.Imaging.RenderTargetBitmap]::new(64, 64, 96, 96, [Windows.Media.PixelFormats]::Pbgra32)
+    $visual = [Windows.Media.DrawingVisual]::new()
+    $context = $visual.RenderOpen()
+    $context.DrawImage($window.Resources['LogoBadge'], ([Windows.Rect]::new(0, 0, 64, 64)))
+    $context.Close()
+    $image.Render($visual)
+    $window.Icon = $image
+
+    # A laptop at 125 or 150 percent has less room than the design.
+    $area = [Windows.SystemParameters]::WorkArea
+    if ($window.Height -gt $area.Height - 16) { $window.Height = [Math]::Max($window.MinHeight, $area.Height - 16) }
+    if ($window.Width -gt $area.Width - 16) { $window.Width = [Math]::Max($window.MinWidth, $area.Width - 16) }
+
+    foreach ($entry in $script:AreaList) {
+        $tile = [Windows.Markup.XamlReader]::Parse($script:AreaXaml)
+        $tile.FindName('AreaIcon').Text = [string][char]$entry[1]
+        $tile.FindName('AreaName').Text = $entry[0]
+        $script:App.Areas[$entry[0]] = $tile
+        [void]$parts.Areas.Children.Add($tile)
+    }
+    return $window
+}
+
+function Set-AppColor {
+    param([string]$State)
+
+    # Yellow: not sure yet. Red: infected. Green: clean.
+    $back = '#FFD400'; $fore = '#16130B'; $label = '#FFD400'
+    if ($State -eq 'Red')   { $back = '#D3221B'; $fore = '#FFFFFF'; $label = '#FFFFFF' }
+    if ($State -eq 'Green') { $back = '#23C063'; $label = '#23C063' }
+
+    $convert = { param($text) [Windows.Media.ColorConverter]::ConvertFromString($text) }
+    $script:App.Window.Resources['Fore'] = [Windows.Media.SolidColorBrush]::new((& $convert $fore))
+    $script:App.Window.Resources['Label'] = [Windows.Media.SolidColorBrush]::new((& $convert $label))
+    $time = [Windows.Duration]::new([TimeSpan]::FromMilliseconds(350))
+    $change = [Windows.Media.Animation.ColorAnimation]::new((& $convert $back), $time)
+    $script:App.Part.Plate.BeginAnimation([Windows.Media.SolidColorBrush]::ColorProperty, $change)
+
+    $bar = $script:App.Part.Taskbar
+    $bar.ProgressState = 'None'
+    if ($State -eq 'Red') { $bar.ProgressState = 'Error'; $bar.ProgressValue = 1 }
+}
+
+function Show-AppView {
+    param([string]$Name)
+
+    foreach ($view in @('HomeView', 'WorkView', 'ResultView')) {
+        $part = $script:App.Part[$view]
+        if ($view -ne $Name) { $part.Visibility = 'Collapsed'; continue }
+        $part.Visibility = 'Visible'
+        $time = [Windows.Duration]::new([TimeSpan]::FromMilliseconds(260))
+        $part.BeginAnimation([Windows.UIElement]::OpacityProperty, ([Windows.Media.Animation.DoubleAnimation]::new(0, 1, $time)))
+    }
+}
+
+function Set-AppProgress {
+    param([double]$Value)
+
+    $Value = [Math]::Max(0.0, [Math]::Min(1.0, $Value))
+    $script:App.Progress = $Value
+    $width = $script:App.Part.TrackInner.ActualWidth * $Value
+    $time = [Windows.Duration]::new([TimeSpan]::FromMilliseconds(400))
+    $script:App.Part.Fill.BeginAnimation([Windows.FrameworkElement]::WidthProperty, ([Windows.Media.Animation.DoubleAnimation]::new($width, $time)))
+    $script:App.Part.Taskbar.ProgressState = 'Normal'
+    $script:App.Part.Taskbar.ProgressValue = $Value
+}
+
+function Set-AreaTile {
+    param([string]$Name, [string]$State)
+
+    $tile = $script:App.Areas[$Name]
+    if (-not $tile) { return }
+    $found = [int]$script:App.AreaFound[$Name]
+    $back = 'Transparent'; $fore = '#16130B'; $mark = ''; $text = ''
+    switch ($State) {
+        'Now'   { $back = '#16130B'; $fore = '#FFD400'; $text = 'checking' }
+        'Clean' { $mark = [string][char]0xE73E; $text = 'nothing found' }
+        'Found' { $back = '#D3221B'; $fore = '#FFFFFF'; $mark = [string][char]0xE7BA; $text = (Get-CountText $found 'thing found' 'things found') }
+        'Note'  { $mark = [string][char]0xE946; $text = (Get-CountText $found 'thing to look at' 'things to look at') }
+    }
+    $tile.Opacity = 1
+    if ($State -eq 'Wait') { $tile.Opacity = 0.45 }
+    $brush = [Windows.Media.BrushConverter]::new()
+    $tile.Background = $brush.ConvertFromString($back)
+    foreach ($part in @('AreaIcon', 'AreaMark', 'AreaName', 'AreaState')) { $tile.FindName($part).Foreground = $brush.ConvertFromString($fore) }
+    $tile.FindName('AreaMark').Text = $mark
+    $tile.FindName('AreaState').Text = $text
+}
+
+function Add-AppHeading {
+    param([string]$Text, [string]$Note = '')
+
+    $block = [Windows.Controls.TextBlock]::new()
+    $block.FontFamily = $script:App.Window.Resources['Sign']
+    $block.FontWeight = 'Bold'
+    $block.FontSize = 20
+    $block.TextWrapping = 'Wrap'
+    $top = 14
+    if ($script:App.Part.Cards.Children.Count -eq 0) { $top = 0 }
+    $block.Margin = [Windows.Thickness]::new(2, $top, 0, 8)
+    $block.Text = $Text
+    if ($Note) {
+        $run = [Windows.Documents.Run]::new("`n" + $Note)
+        $run.FontFamily = [Windows.Media.FontFamily]::new('Segoe UI')
+        $run.FontWeight = 'Normal'
+        $run.FontSize = 14
+        [void]$block.Inlines.Add($run)
+    }
+    [void]$script:App.Part.Cards.Children.Add($block)
+}
+
+function Add-AppCard {
+    param([string]$Title, [string]$Place = '', [string]$More = '', [string]$Badge = '', [switch]$Icon, $Finding = $null, [switch]$Picked, [switch]$Open)
+
+    # Text goes in as properties, never as markup: file names come from malware.
+    $card = [Windows.Markup.XamlReader]::Parse($script:CardXaml)
+    $card.FindName('CardTitle').Text = $Title
+    $spot = $card.FindName('CardPlace')
+    $spot.Text = $Place
+    $spot.ToolTip = $Place
+    if (-not $Place) { $spot.Visibility = 'Collapsed' }
+
+    $detail = $card.FindName('CardMore')
+    $detail.Text = $More
+    $toggle = $card.FindName('Toggle')
+    $toggle.Tag = $detail
+    if (-not $More) { $toggle.Visibility = 'Hidden' }
+    if ($Open -and $More) { $detail.Visibility = 'Visible'; $toggle.Visibility = 'Hidden' }
+    $toggle.add_Click({
+        param($source)
+        if ($source.Tag.Visibility -eq 'Visible') {
+            $source.Tag.Visibility = 'Collapsed'; $source.Content = [string][char]0xE70D
+        } else {
+            $source.Tag.Visibility = 'Visible'; $source.Content = [string][char]0xE70E
+        }
+    })
+
+    $pick = $card.FindName('Pick')
+    if ($Finding) {
+        $pick.IsChecked = [bool]$Picked
+        $pick.Tag = $Finding
+        [Windows.Automation.AutomationProperties]::SetName($pick, $Title)
+        $pick.add_Click({ Update-AppSelection })
+        $script:App.Cards += $pick
+    } else {
+        $pick.Visibility = 'Collapsed'
+        if ($Badge) {
+            $card.FindName('Badge').Visibility = 'Visible'
+            $text = $card.FindName('BadgeText')
+            $text.Text = $Badge
+            if ($Icon) { $text.FontFamily = $script:App.Window.Resources['Icon'] } else { $text.FontFamily = $script:App.Window.Resources['Sign']; $text.FontWeight = 'Bold'; $text.FontSize = 15 }
+        }
+    }
+    [void]$script:App.Part.Cards.Children.Add($card)
+}
+
+function Get-FindingMore {
+    param($Finding)
+
+    $lines = @()
+    if ($Finding.Target) { $lines += [string]$Finding.Target }
+    if ($Finding.Detail) { $lines += [string]$Finding.Detail }
+    if ($Finding.Evidence) { $lines += ('Evidence: ' + $Finding.Evidence) }
+    if ($Finding.Removable) { $lines += ('What happens: ' + $Finding.ActionLabel) }
+    return ($lines -join "`n")
+}
+
+function Update-AppSelection {
+    $count = @($script:App.Cards | Where-Object { $_.IsChecked }).Count
+    $button = $script:App.Part.ResultMain
+    $button.Content = 'Nothing ticked'
+    if ($count -gt 0) { $button.Content = 'Fix ' + (Get-CountText $count 'item' 'items') }
+    $button.IsEnabled = ($count -gt 0)
+}
+
+function Show-AppResult {
+    param([string]$Color, [string]$Title, [string]$Text, [string]$Main = '', $OnMain = $null, [string]$Second = '', $OnSecond = $null, [string[]]$Links = @())
+
+    $part = $script:App.Part
+    Set-AppColor $Color
+    $part.ResultTitle.Text = $Title
+    $part.ResultText.Text = $Text
+    $part.ResultMain.Content = $Main
+    $part.ResultMain.IsEnabled = $true
+    $part.ResultMain.Visibility = 'Collapsed'
+    if ($Main) { $part.ResultMain.Visibility = 'Visible' }
+    $part.ResultSecond.Content = $Second
+    $part.ResultSecond.Visibility = 'Collapsed'
+    if ($Second) { $part.ResultSecond.Visibility = 'Visible' }
+    $script:App.OnMain = $OnMain
+    $script:App.OnSecond = $OnSecond
+
+    foreach ($name in @('OpenBackup', 'OpenReport', 'DeleteBackup', 'SaveAccount')) {
+        $part[$name].Visibility = 'Collapsed'
+        if ($Links -contains $name) { $part[$name].Visibility = 'Visible' }
+    }
+
+    $empty = ($part.Cards.Children.Count -eq 0)
+    $part.ResultArt.Visibility = 'Collapsed'
+    $art = 'LogoDark'
+    if ($Color -eq 'Green') { $art = 'LogoCheck' }
+    $part.ResultArt.Source = $script:App.Window.Resources[$art]
+    $part.ResultScroll.Visibility = 'Visible'
+    if ($empty) { $part.ResultArt.Visibility = 'Visible'; $part.ResultScroll.Visibility = 'Collapsed' }
+    $part.ResultScroll.ScrollToTop()
+    Show-AppView 'ResultView'
+}
+
+function Clear-AppCards {
+    $script:App.Cards = @()
+    $script:App.Part.Cards.Children.Clear()
+}
+
+function Show-AppSheet {
+    param([string]$Title, [string]$Text, [string]$Accept, [string]$Refuse, $OnYes = $null, $OnNo = $null)
+
+    $part = $script:App.Part
+    $part.SheetTitle.Text = $Title
+    $part.SheetText.Text = $Text
+    $part.SheetText.Visibility = 'Visible'
+    if (-not $Text) { $part.SheetText.Visibility = 'Collapsed' }
+    $part.SheetYes.Content = $Accept
+    $part.SheetNo.Content = $Refuse
+    $script:App.OnYes = $OnYes
+    $script:App.OnNo = $OnNo
+    $part.Sheet.Visibility = 'Visible'
+    # The safe answer has the focus, so Enter changes nothing.
+    [void]$part.SheetNo.Focus()
+}
+
+function Show-AppHome {
+    $part = $script:App.Part
+    Set-AppColor 'Yellow'
+    $part.BackupBar.Visibility = 'Collapsed'
+    $part.AdminBar.Visibility = 'Collapsed'
+    $manifest = Get-NewestQuarantineManifest
+    if ($manifest) {
+        $script:App.BackupPath = $manifest.FullName
+        $part.BackupText.Text = 'There is a backup from {0}.' -f $manifest.LastWriteTime.ToString('d MMMM yyyy, HH:mm', [Globalization.CultureInfo]::InvariantCulture)
+        $part.BackupBar.Visibility = 'Visible'
+    }
+    if (-not $script:IsAdmin) { $part.AdminBar.Visibility = 'Visible' }
+    Show-AppView 'HomeView'
+}
+
+function Show-AppWork {
+    param([string]$Title, [string]$Now = 'Getting ready', [switch]$Areas)
+
+    $part = $script:App.Part
+    $part.WorkTitle.Text = $Title
+    $part.WorkNow.Text = $Now
+    $part.WorkClock.Text = '0:00'
+    $part.WorkLines.Children.Clear()
+    $part.Areas.Visibility = 'Collapsed'
+    $part.WorkLog.Visibility = 'Visible'
+    if ($Areas) {
+        $part.Areas.Visibility = 'Visible'
+        $part.WorkLog.Visibility = 'Collapsed'
+        $script:App.AreaFound = @{}
+        foreach ($entry in $script:AreaList) { Set-AreaTile $entry[0] 'Wait' }
+    }
+    $script:App.Step = 0
+    $script:App.Area = ''
+    Show-AppView 'WorkView'
+    $script:App.Window.UpdateLayout()
+    $part.Fill.BeginAnimation([Windows.FrameworkElement]::WidthProperty, $null)
+    $part.Fill.Width = 0
+    Set-AppProgress 0
+}
+
+function Add-AppLine {
+    param([string]$Text, [bool]$Good = $true)
+
+    $block = [Windows.Controls.TextBlock]::new()
+    $block.FontSize = 15
+    $block.Margin = [Windows.Thickness]::new(2, 0, 14, 9)
+    $block.TextTrimming = 'CharacterEllipsis'
+    $mark = [Windows.Documents.Run]::new([string][char]$(if ($Good) { 0xE73E } else { 0xE711 }))
+    $mark.FontFamily = $script:App.Window.Resources['Icon']
+    [void]$block.Inlines.Add($mark)
+    [void]$block.Inlines.Add(([Windows.Documents.Run]::new('   ' + $Text)))
+    [void]$script:App.Part.WorkLines.Children.Add($block)
+    $script:App.Part.WorkLog.ScrollToEnd()
+}
+
+# What the engine side can be asked to do. Runs in the second runspace.
+function Invoke-UiJob {
+    param([string]$Name, $Argument)
+
+    if (-not $script:Ui) { throw 'The window and the scanner lost each other.' }
+    switch ($Name) {
+        'Scan' {
+            $script:Findings.Clear()
+            $script:Targets = @{}
+            $script:Ui.Findings = @()
+            if ((Invoke-FullScan) -ne $script:ScanSteps.Count) { throw 'Some checks did not run.' }
+            $script:Ui.Findings = $script:Findings.ToArray()
+        }
+        'Repair' {
+            $picked = @($Argument)
+            $accepted = @()
+            $script:Declined = @{}
+            for ($index = 0; $index -lt $script:Findings.Count; $index++) {
+                $finding = $script:Findings[$index]
+                if (-not $finding.Removable) { continue }
+                if ($picked -contains $index) { $accepted += $finding }
+                else { $script:Declined[(Get-FindingKey $finding.Rule $finding.Target)] = $true }
+            }
+            $script:Ui.Outcome = $null
+            if ($accepted.Count -eq 0) { throw 'Nothing was selected.' }
+            $script:Ui.Outcome = Invoke-Repair -Accepted $accepted
+            if (-not $script:Ui.Outcome) { throw 'The removal stopped before it was finished. Restart this PC and check again.' }
+        }
+        'Restore' {
+            $script:RestoreResult = $null
+            Invoke-Restore -ManifestPath $Argument
+            $script:Ui.Outcome = $script:RestoreResult
+            $script:Actions.Clear()
+        }
+        'Delete' { [void](Remove-QuarantineRun); $script:Actions.Clear() }
+        'Recovery' { $script:Ui.Recovery = Write-RecoveryGuide }
+    }
+    $script:Ui.Finished = $Name
+}
+
+function Start-AppJob {
+    param([string]$Name, $Argument = $null)
+
+    if (-not $script:App.Runspace) {
+        $space = [Management.Automation.Runspaces.RunspaceFactory]::CreateRunspace()
+        $space.ApartmentState = 'STA'
+        $space.ThreadOptions = 'ReuseThread'
+        $space.Open()
+        $script:App.Runspace = $space
+        $loader = [powershell]::Create()
+        $loader.Runspace = $space
+        [void]$loader.AddScript('param($Path, $Shared) . $Path; $script:Ui = $Shared; $script:CanPrompt = $true').AddArgument($script:EnginePath).AddArgument($script:Ui)
+        [void]$loader.Invoke()
+        $loader.Dispose()
+    }
+    $shell = [powershell]::Create()
+    $shell.Runspace = $script:App.Runspace
+    [void]$shell.AddCommand('Invoke-UiJob').AddParameter('Name', $Name).AddParameter('Argument', $Argument)
+    $script:App.JobName = $Name
+    $script:Ui.Finished = ''
+    $script:App.Started = Get-Date
+    $script:App.Job = @{ Shell = $shell; Wait = $shell.BeginInvoke() }
+}
+
+function Start-AppScan {
+    Set-AppColor 'Yellow'
+    Show-AppWork 'Checking this PC' -Areas
+    Start-AppJob 'Scan'
+}
+
+function Start-AppRepair {
+    $picked = @()
+    for ($index = 0; $index -lt $script:Ui.Findings.Count; $index++) {
+        foreach ($card in $script:App.Cards) {
+            if ($card.IsChecked -and [object]::ReferenceEquals($card.Tag, $script:Ui.Findings[$index])) { $picked += $index }
+        }
+    }
+    if ($picked.Count -eq 0) { return }
+    $script:App.Total = $picked.Count
+    Set-AppColor 'Red'
+    Show-AppWork 'Cleaning up' 'Every item gets a backup first.'
+    Start-AppJob 'Repair' $picked
+}
+
+function Start-AppRestore {
+    Set-AppColor 'Yellow'
+    Show-AppWork 'Putting everything back'
+    $script:App.Total = [Math]::Max(1, @(Import-Csv -LiteralPath $script:App.BackupPath).Count)
+    Start-AppJob 'Restore' $script:App.BackupPath
+}
+
+function Open-InExplorer {
+    param([string]$Path)
+    # Explorer opens it as the normal user, not with the rights of this tool.
+    if ($Path) { try { Start-Process -FilePath 'explorer.exe' -ArgumentList ('"{0}"' -f $Path) -ErrorAction Stop } catch { } }
+}
+
+function Show-ScanResult {
+    $findings = @($script:Ui.Findings)
+    $fix    = @($findings | Where-Object { (Get-FindingTier $_) -eq 'Fix' })
+    $review = @($findings | Where-Object { (Get-FindingTier $_) -eq 'Review' })
+    $traces = @($findings | Where-Object { (Get-FindingTier $_) -eq 'Trace' })
+    $stuck  = @($findings | Where-Object { -not $_.Removable -and $_.Severity -eq 'High' })
+    $notes  = @($findings | Where-Object { -not $_.Removable -and $_.Severity -ne 'High' })
+
+    Clear-AppCards
+    $threats = @($fix) + @($stuck)
+    if ($threats.Count -gt 0) {
+        Add-AppHeading 'The infection'
+        foreach ($item in $fix) { Add-AppCard -Title $item.Title -Place (Format-ShortPath $item.Target) -More (Get-FindingMore $item) -Finding $item -Picked }
+        foreach ($item in $stuck) { Add-AppCard -Title $item.Title -Place (Format-ShortPath $item.Target) -More (Get-FindingMore $item) -Badge '!' }
+    }
+    if ($review.Count -gt 0) {
+        Add-AppHeading 'Could be yours' 'Tick only what you do not recognise.'
+        foreach ($item in $review) { Add-AppCard -Title $item.Title -Place (Format-ShortPath $item.Target) -More (Get-FindingMore $item) -Finding $item }
+    }
+    if ($traces.Count -gt 0) {
+        Add-AppHeading 'Old traces' 'Harmless on their own.'
+        foreach ($item in $traces) { Add-AppCard -Title $item.Title -Place (Format-ShortPath $item.Target) -More (Get-FindingMore $item) -Finding $item -Picked }
+    }
+    if ($notes.Count -gt 0) {
+        Add-AppHeading 'Good to know'
+        foreach ($item in $notes) { Add-AppCard -Title $item.Title -Place (Format-ShortPath $item.Target) -More (Get-FindingMore $item) -Badge 'i' }
+    }
+
+    $repair = { Start-AppRepair }
+    $close  = { $script:App.Window.Close() }
+    $clipboard = @($fix | Where-Object { $_.Action -ne 'ClearClipboard' }).Count -eq 0
+    if ($threats.Count -gt 0) {
+        $title = (Get-CountText $threats.Count 'threat found' 'threats found')
+        $text = 'A backup is made before anything is removed, so you can undo it.'
+        if ($fix.Count -gt 0 -and $stuck.Count -eq 0 -and $clipboard) {
+            $title = 'Do not paste it'
+            $text = 'A scam command is waiting on your clipboard. It does nothing until you paste it. Clear it here.'
+        }
+        Show-AppResult -Color 'Red' -Title $title -Text $text -Main 'Fix' -OnMain $repair -Second 'Not now' -OnSecond { Show-AppHome }
+        Update-AppSelection
+    } elseif ($review.Count -gt 0) {
+        $text = '{0} things deserve a look. They can be yours, so nothing is ticked.' -f $review.Count
+        if ($review.Count -eq 1) { $text = 'One thing deserves a look. It can be yours, so it is not ticked.' }
+        Show-AppResult -Color 'Yellow' -Title 'No sign of the scam' -Text $text -Main 'Fix' -OnMain $repair -Second 'Leave everything' -OnSecond { Show-AppHome } -Links 'SaveAccount'
+        Update-AppSelection
+    } elseif ($traces.Count -gt 0) {
+        Show-AppResult -Color 'Green' -Title 'Nothing active' -Text 'No malware is running from here. Only old traces are left, and you can wipe them.' -Main 'Fix' -OnMain $repair -Second 'Leave them' -OnSecond { Show-AppHome } -Links 'SaveAccount'
+        Update-AppSelection
+    } else {
+        Show-AppResult -Color 'Green' -Title 'This PC is clean' -Text 'Your account still sends the scam? Then somebody else is logged in to it. Throw them out.' -Main 'Save my account' -OnMain { Start-AppJob 'Recovery' } -Second 'Close' -OnSecond $close
+    }
+}
+
+function Show-RepairResult {
+    $outcome = $script:Ui.Outcome
+    $close = { $script:App.Window.Close() }
+    Clear-AppCards
+    $links = @('OpenBackup', 'OpenReport', 'DeleteBackup')
+    if (-not $outcome.Clean) {
+        if ($outcome.Remaining.Count -gt 0) {
+            Add-AppHeading 'Still here'
+            foreach ($item in $outcome.Remaining) { Add-AppCard -Title $item.Title -Place (Format-ShortPath $item.Target) -More $item.Detail -Badge '!' }
+        }
+    } elseif ($outcome.Infected) {
+        Add-AppHeading 'Now save your accounts' 'They were stolen before the cleanup.'
+        $number = 1
+        Add-AppCard -Title 'Restart this PC' -Badge ([string]$number)
+        if ($outcome.Wallet) { $number++; Add-AppCard -Title 'Move your crypto to a new wallet' -More 'Do it first, on a clean device. The wallet program was changed to steal the recovery phrase.' -Badge ([string]$number) -Open }
+        if ($outcome.Reinstall) { $number++; Add-AppCard -Title 'Install Discord again' -More 'A part of it was replaced by the malware. Get it from discord.com.' -Badge ([string]$number) -Open }
+        $number++; Add-AppCard -Title 'Change your passwords from your phone' -More 'Email first, then Discord.' -Badge ([string]$number) -Open
+        $number++; Add-AppCard -Title 'Log out every device on Discord' -More 'Settings, Devices. A new password alone does not throw the thief out.' -Badge ([string]$number) -Open
+        $number++; Add-AppCard -Title 'Check your ignored friends' -More 'Settings, Content & Social. The spam bot hides them so you miss their warnings.' -Badge ([string]$number) -Open
+    }
+    if ($outcome.Lines.Count -gt 0) {
+        Add-AppHeading 'What was done'
+        foreach ($line in $outcome.Lines) {
+            $sign = [string][char]0xE73E
+            if (-not $line.Good) { $sign = [string][char]0xE711 }
+            Add-AppCard -Title $line.Title -Place $line.Place -More $line.Note -Badge $sign -Icon
+        }
+    }
+
+    if (-not $outcome.Clean) {
+        $title = 'Not finished'
+        $text = 'Restart this PC, then check again.'
+        if ($outcome.Remaining.Count -gt 0) { $title = Get-CountText $outcome.Remaining.Count 'item is still here' 'items are still here' }
+        Show-AppResult -Color 'Red' -Title $title -Text $text -Main 'Check again' -OnMain { Start-AppScan } -Second 'Close' -OnSecond $close -Links $links
+    } elseif ($outcome.High -gt 0) {
+        Show-AppResult -Color 'Yellow' -Title 'Done, with leftovers' -Text ((Get-CountText $outcome.High 'threat is' 'threats are') + ' still on this PC, because you kept it or it has no safe automatic fix.') -Main 'Check again' -OnMain { Start-AppScan } -Second 'Close' -OnSecond $close -Links $links
+    } else {
+        $text = '{0} handled. {1} checks ran again and found nothing.' -f (Get-CountText $outcome.Handled 'item' 'items'), $outcome.Checks
+        $main = ''; $next = $null
+        if ($outcome.Infected) { $main = 'Open the checklist'; $next = { Open-InExplorer $script:Ui.Outcome.Guide } }
+        Show-AppResult -Color 'Green' -Title 'All gone' -Text $text -Main $main -OnMain $next -Second 'Close' -OnSecond $close -Links $links
+    }
+}
+
+function Show-RestoreResult {
+    $outcome = $script:Ui.Outcome
+    Clear-AppCards
+    $title = 'Nothing to put back'
+    $text = 'The backup is empty or gone.'
+    if ($outcome) {
+        $title = Get-CountText $outcome.Restored 'item is back' 'items are back'
+        $text = 'Everything is where it was before. If it was malware, it can start again.'
+        if ($outcome.Failed -gt 0) {
+            $text = (Get-CountText $outcome.Failed 'item' 'items') + ' could not be put back. The backup folder was kept.'
+            foreach ($line in $outcome.Lines) { Add-AppCard -Title $line.Place -More $line.Note -Badge '!' -Open }
+        }
+    }
+    Show-AppResult -Color 'Yellow' -Title $title -Text $text -Main 'Check this PC' -OnMain { Start-AppScan } -Second 'Close' -OnSecond { $script:App.Window.Close() }
+}
+
+function Show-AppError {
+    param([string]$Message)
+    Clear-AppCards
+    Add-AppCard -Title 'What Windows said' -More $Message -Badge '!' -Open
+    Show-AppResult -Color 'Yellow' -Title 'That did not work' -Text 'Restart this PC and try again. If it keeps happening, report it on GitHub with the text on the right.' -Main 'Try again' -OnMain { Show-AppHome } -Second 'Close' -OnSecond { $script:App.Window.Close() }
+}
+
+function Complete-AppJob {
+    $job = $script:App.Job
+    $script:App.Job = $null
+    $message = ''
+    try { [void]$job.Shell.EndInvoke($job.Wait) } catch { $message = $_.Exception.Message }
+    $job.Shell.Dispose()
+    if ($script:App.Closing) { return }
+    # A job that stopped halfway must never look like a clean result.
+    if (-not $message -and $script:Ui.Finished -ne $script:App.JobName) { $message = 'The work stopped before it was finished.' }
+    if ($message) { Show-AppError $message; return }
+
+    switch ($script:App.JobName) {
+        'Scan'     { Show-ScanResult }
+        'Repair'   { Show-RepairResult }
+        'Restore'  { Show-RestoreResult }
+        'Delete'   {
+            foreach ($name in @('OpenBackup', 'OpenReport', 'DeleteBackup')) { $script:App.Part[$name].Visibility = 'Collapsed' }
+            $script:App.Part.ResultText.Text = 'The backup is deleted. The files are gone for good.'
+        }
+        'Recovery' {
+            if ($script:Ui.Recovery) {
+                $script:App.Part.ResultText.Text = 'Your checklist is open in the browser. Follow it from your phone or another PC.'
+                Open-InExplorer $script:Ui.Recovery
+            } else { $script:App.Part.ResultText.Text = 'The checklist could not be saved.' }
+        }
+    }
+}
+
+function Receive-UiEvent {
+    param($Message)
+
+    $part = $script:App.Part
+    $data = $Message.Data
+    switch ($Message.Kind) {
+        'Step' {
+            # An area is done once none of the remaining checks belongs to it.
+            $last = $script:App.Area
+            $script:App.Step = $data
+            $script:App.StepStart = Get-Date
+            $rest = @()
+            if ($data -lt $script:ScanSteps.Count) { $rest = @($script:ScanSteps[$data..($script:ScanSteps.Count - 1)] | ForEach-Object { $_[1] }) }
+            if ($last -and $rest[0] -ne $last) {
+                $state = 'Clean'
+                if ($script:App.AreaFound[$last]) { $state = 'Found' }
+                if ($rest -contains $last -and $state -eq 'Clean') { $state = 'Wait' }
+                if ($state -eq 'Found' -and -not $script:App.AreaFound[$last + '!']) { $state = 'Note' }
+                Set-AreaTile $last $state
+            }
+            $script:App.Area = ''
+            if ($rest.Count -gt 0) { $script:App.Area = $rest[0]; Set-AreaTile $rest[0] 'Now' }
+        }
+        'Check'   { $part.WorkNow.Text = $data }
+        'Finding' {
+            $area = $script:App.Area
+            if ($area -and ($data.Removable -or $data.Severity -eq 'High')) {
+                $script:App.AreaFound[$area] = [int]$script:App.AreaFound[$area] + 1
+                if ((Get-FindingTier $data) -eq 'Fix' -or $data.Severity -eq 'High') { $script:App.AreaFound[$area + '!'] = 1 }
+            }
+        }
+        'Action'  {
+            Add-AppLine ($data.Title + '  ' + $data.Place) $data.Good
+            $script:App.Step++
+            Set-AppProgress (0.45 * $script:App.Step / [Math]::Max(1, $script:App.Total))
+        }
+        'Info'    { Add-AppLine $data }
+        'Verify'  {
+            $part.WorkTitle.Text = 'Checking again'
+            $part.WorkNow.Text = $data.Name
+            Set-AppProgress (0.45 + 0.55 * $data.Share)
+        }
+        'Restore' {
+            $part.WorkNow.Text = $data
+            $script:App.Step++
+            Set-AppProgress ($script:App.Step / $script:App.Total)
+        }
+        'Ask'     {
+            Show-AppSheet -Title $data.Question -Text '' -Accept 'Yes' -Refuse 'No' -OnYes { $script:Ui.Answer = 'Y'; [void]$script:Ui.Reply.Set() } -OnNo { $script:Ui.Answer = 'N'; [void]$script:Ui.Reply.Set() }
+        }
+    }
+}
+
+function Update-App {
+    $message = $null
+    while ($script:Ui.Queue.TryDequeue([ref]$message)) { Receive-UiEvent $message }
+    if (-not $script:App.Job) { return }
+
+    $passed = (Get-Date) - $script:App.Started
+    $script:App.Part.WorkClock.Text = '{0}:{1:00}' -f [int][Math]::Floor($passed.TotalMinutes), $passed.Seconds
+    if ($script:App.JobName -eq 'Scan' -and $script:App.StepStart) {
+        # Shares of the usual time. Inside a check the bar creeps, never jumps.
+        $done = 0.0; $all = 0.0; $current = 1.0
+        for ($index = 0; $index -lt $script:ScanSteps.Count; $index++) {
+            $weight = [double]$script:ScanSteps[$index][2]
+            $all += $weight
+            if ($index -lt $script:App.Step) { $done += $weight } elseif ($index -eq $script:App.Step) { $current = $weight }
+        }
+        $inside = ((Get-Date) - $script:App.StepStart).TotalSeconds
+        $creep = 1 - [Math]::Exp(-1.6 * $inside / $current)
+        if ($script:App.Step -ge $script:ScanSteps.Count) { $current = 0 }
+        Set-AppProgress (($done + $current * $creep) / $all)
+        if ($script:Ui.Files -gt 0) { $script:App.Part.WorkNow.Text = 'Looking through your folders: {0:N0} files' -f $script:Ui.Files }
+    }
+    if ($script:App.Job.Wait.IsCompleted) {
+        while ($script:Ui.Queue.TryDequeue([ref]$message)) { Receive-UiEvent $message }
+        Complete-AppJob
+    }
+}
+
+function Show-AppWindow {
+    try {
+        $script:Ui = [hashtable]::Synchronized(@{
+            Queue = New-Object 'System.Collections.Concurrent.ConcurrentQueue[object]'
+            Reply = New-Object Threading.AutoResetEvent $false
+            Answer = 'N'; Findings = @(); Outcome = $null; Recovery = ''; Files = 0; Finished = ''
+        })
+        $window = New-AppWindow
+    } catch {
+        $script:Ui = $null
+        Write-InfoLine ('The window could not open, so this is the text version. ' + $_.Exception.Message) 'Yellow'
+        return $false
+    }
+
+    $part = $script:App.Part
+    $part.Minimize.add_Click({ $script:App.Window.WindowState = 'Minimized' })
+    $part.CloseWindow.add_Click({ $script:App.Window.Close() })
+    $part.Scan.add_Click({ Start-AppScan })
+    $part.ResultMain.add_Click({ if (-not $script:App.Job -and $script:App.OnMain) { & $script:App.OnMain } })
+    $part.ResultSecond.add_Click({ if (-not $script:App.Job -and $script:App.OnSecond) { & $script:App.OnSecond } })
+    $part.SaveAccount.add_Click({ if (-not $script:App.Job) { Start-AppJob 'Recovery' } })
+    $part.OpenBackup.add_Click({ Open-InExplorer $script:Ui.Outcome.Folder })
+    $part.OpenReport.add_Click({ Open-InExplorer $script:Ui.Outcome.Report })
+    $part.DeleteBackup.add_Click({
+        Show-AppSheet -Title 'Delete the backup for good?' -Text 'There is no undo. Wait until you know that everything on this PC still works.' -Accept 'Delete it' -Refuse 'Keep it' -OnYes { Start-AppJob 'Delete' }
+    })
+    $part.Restore.add_Click({
+        Show-AppSheet -Title 'Put everything back?' -Text 'This undoes the last cleanup. If it was malware, it comes back too.' -Accept 'Put it back' -Refuse 'Cancel' -OnYes { Start-AppRestore }
+    })
+    $part.Elevate.add_Click({ if (Start-Elevated -Minimized) { $script:App.Window.Close() } })
+    $part.SheetYes.add_Click({ $script:App.Part.Sheet.Visibility = 'Collapsed'; $next = $script:App.OnYes; if ($next) { & $next } })
+    $part.SheetNo.add_Click({ $script:App.Part.Sheet.Visibility = 'Collapsed'; $next = $script:App.OnNo; if ($next) { & $next } })
+    $window.add_StateChanged({
+        # A maximized window reaches a few pixels past the screen.
+        $edge = 0
+        if ($script:App.Window.WindowState -eq 'Maximized') { $edge = 7 }
+        $script:App.Part.Root.Margin = [Windows.Thickness]::new($edge)
+    })
+    $window.add_Closing({
+        param($source, $closing)
+        if ($script:App.Job -and @('Repair', 'Restore', 'Delete') -contains $script:App.JobName) {
+            # Half a removal is worse than none.
+            $closing.Cancel = $true
+            $script:App.Part.WorkNow.Text = 'Almost done. The window can be closed in a moment.'
+            return
+        }
+        $script:App.Closing = $true
+    })
+
+    if ([Windows.SystemParameters]::ClientAreaAnimation) {
+        $roll = [Windows.Media.Animation.DoubleAnimation]::new(0, 48, ([Windows.Duration]::new([TimeSpan]::FromMilliseconds(1100))))
+        $roll.RepeatBehavior = [Windows.Media.Animation.RepeatBehavior]::Forever
+        $part.TapeMove.BeginAnimation([Windows.Media.TranslateTransform]::XProperty, $roll)
+    }
+
+    $timer = [Windows.Threading.DispatcherTimer]::new()
+    $timer.Interval = [TimeSpan]::FromMilliseconds(120)
+    $timer.add_Tick({
+        try { Update-App } catch { if (-not $script:App.Reported) { $script:App.Reported = $true; Show-AppError $_.Exception.Message } }
+    })
+    $timer.Start()
+    Show-AppHome
+    [void]$window.ShowDialog()
+    $timer.Stop()
+    if ($script:App.Job) { try { [void]$script:App.Job.Shell.BeginStop($null, $null) } catch { } }
+    return $true
+}
+
+#endregion
+
 #region main
 
+function Invoke-FullScan {
+    $script:Verification = $null
+    $number = 0
+    foreach ($step in $script:ScanSteps) {
+        Send-UiEvent 'Step' $number
+        [void](& $step[0])
+        $number++
+    }
+    Send-UiEvent 'Step' $number
+    return $number
+}
+
+function Start-Elevated {
+    param([switch]$Minimized)
+
+    $options = @{
+        FilePath         = 'powershell.exe'
+        Verb             = 'RunAs'
+        ArgumentList     = '-NoProfile -ExecutionPolicy Bypass -File "{0}"' -f $script:EnginePath
+        WorkingDirectory = (Split-Path -Parent $script:EnginePath)
+        ErrorAction      = 'Stop'
+    }
+    if ($Minimized) { $options.WindowStyle = 'Minimized' }
+    try { Start-Process @options; return $true } catch { return $false }
+}
+
 function Invoke-Main {
+    $useWindow = $script:CanPrompt -and (Test-WindowSupport)
+
     if (-not $script:IsAdmin -and $script:CanPrompt) {
         Write-Host ''
         Write-Host '  Asking Windows for administrator rights...' -ForegroundColor Gray
-        $arguments = '-NoProfile -ExecutionPolicy Bypass -File "{0}"' -f $PSCommandPath
-        try {
-            Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList $arguments -WorkingDirectory (Split-Path -Parent $PSCommandPath) -ErrorAction Stop
-            exit 0
-        } catch {
-            Write-Host '  No admin rights. I will skip the checks that need them.' -ForegroundColor Yellow
-        }
+        if (Start-Elevated -Minimized:$useWindow) { exit 0 }
+        Write-Host '  No admin rights. I will skip the checks that need them.' -ForegroundColor Yellow
+    }
+
+    if ($useWindow) {
+        Write-Host ''
+        Write-Host '  MrBeast Discord Scam Remover is open in its own window.' -ForegroundColor Gray
+        Write-Host '  Closing this one closes the tool.' -ForegroundColor DarkGray
+        if (Show-AppWindow) { exit 0 }
     }
 
     Write-Banner
@@ -7665,37 +8808,7 @@ function Invoke-Main {
     Write-Host '  Scanning. Nothing changes until you answer the questions at the end.' -ForegroundColor Gray
     Write-Host ''
 
-    $script:Verification = $null
-    Test-LoaderFiles
-    Test-LauncherFiles
-    Test-PayloadFiles
-    Test-DiscordClient
-    Test-StolenData
-    Test-WalletApps
-    Test-EditorExtensions
-    Test-FamilySignatures
-    Test-JavaSideload
-    Test-MaliciousProcesses
-    Test-StartupFolders
-    Test-RunKeys
-    Test-ScheduledTasks
-    Test-Services
-    Test-WmiPersistence
-    Test-ComHijacks
-    Test-SystemTampering
-    Test-SecuritySettings
-    Test-LogonHooks
-    Test-BrowserArtifacts
-    Test-BrowserHijack
-    Test-SourceInfection
-    Test-RunMru
-    Test-PowerShellHistory
-    Test-PowerShellScriptBlocks
-    Test-ClipboardLure
-    Test-ExecutionTraces
-    Test-Network
-    Test-SecurityPosture
-    Test-DeepSweep
+    [void](Invoke-FullScan)
 
     Write-Summary
 

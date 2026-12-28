@@ -16,36 +16,34 @@
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="How to Remove the MrBeast Discord Scam Malware">
 <meta name="twitter:description" content="Three quick checks, the cleanup with or without a tool, and how to lock the attacker out of your accounts.">
+<meta name="theme-color" content="#FFD400">
+<link rel="icon" href="img/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="site.css">
 </head>
 <body>
 
-<header>
-  <div class="wrap brand">
-    <span class="dot" aria-hidden="true"></span>
-    <span><a href="index.html" style="color:inherit">MrBeast Discord Scam Remover</a></span>
-    <span class="tag">Windows 10/11 · free · by Pace1337</span>
+<header class="plate">
+  <div class="sign">
+    <nav class="bar" aria-label="Main">
+      <a class="brand" href="index.html"><img src="img/mark.svg" width="44" height="44" alt=""><span>MrBeast Discord Scam Remover</span></a>
+      <a href="discord-account-sent-mrbeast-scam.html">Save my account</a>
+      <a href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover">GitHub</a>
+      <a href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/releases/latest">Download</a>
+    </nav>
+    <div class="top page">
+      <p class="breadcrumb"><a href="index.html">Home</a> / Removal guide</p>
+      <h1>Remove the MrBeast Discord scam malware</h1>
+      <p class="lead">Three quick checks, one cleanup, then throw the thief out of your accounts.</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/releases/latest"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-6-6 6 6 6-6M4 21h16"/></svg>Download the remover</a>
+        <a class="btn btn-ghost" href="discord-account-sent-mrbeast-scam.html">Only my account is affected</a>
+      </div>
+      <p class="meta">By <a href="https://github.com/Pace1337">Pace1337</a> · Last updated <time datetime="2026-12-28">December 28, 2026</time> · Windows 10 and 11</p>
+    </div>
   </div>
 </header>
 
 <main class="wrap">
-
-  <p class="breadcrumb"><a href="index.html">Home</a> / Removal guide</p>
-  <p class="eyebrow">MrBeast giveaway malware · step by step</p>
-  <h1>How to remove the MrBeast Discord scam malware</h1>
-
-  <p class="lead">
-    Three quick checks, the cleanup with or without the tool, and the part most
-    guides skip: throwing the attacker out of your accounts. Plan about twenty
-    minutes, and have your phone ready for the passwords.
-  </p>
-
-  <div class="actions">
-    <a class="btn btn-primary" href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/releases/latest">Download the remover</a>
-    <a class="btn btn-ghost" href="discord-account-sent-mrbeast-scam.html">Only my account is affected</a>
-  </div>
-  <p class="meta">By <a href="https://github.com/Pace1337">Pace1337</a> · Last updated <time datetime="2026-12-28">December 28, 2026</time> · Windows 10 and 11</p>
-
   <section>
     <h2>Three checks that take a minute</h2>
     <ul class="checks">
@@ -57,78 +55,15 @@
   </section>
 
   <section>
-    <h2>What the scam does to a PC</h2>
-    <p>
-      A hijacked account sends you a prize or casino screenshots. The link leads
-      to a copy of a Cloudflare page, and the “human check” is a command for the
-      Run dialog:
-    </p>
-    <pre>powershell.exe -w h -nop -ep bypass -File S836.ps1</pre>
-    <p>
-      The script loads a second program into memory, saves it as a fake Adobe
-      updater and adds a shortcut that starts it at every logon. From then on
-      someone else can see your screen, read your keys and use your open
-      sessions, Discord included. File names change from victim to victim, so a
-      search for one name is not enough. The
-      <a href="mrbeast-discord-scam-analysis.html">technical analysis</a> follows
-      the chain minute by minute.
-    </p>
-  </section>
-
-  <section>
-    <h2>Removal with the tool</h2>
-    <ol class="steps">
-      <li>Download <code>MrBeast-Discord-Scam-Remover-3.4.0.zip</code> from the releases page and extract it.</li>
-      <li>Close your browser, Discord and your wallet. Then double-click <code>MrBeast-Discord-Scam-Remover.cmd</code> and allow administrator rights.</li>
-      <li>Wait for the list. <strong>High</strong> is the infection. <strong>Medium</strong> looks wrong but could be yours. <strong>Low</strong> and <strong>Info</strong> are traces.</li>
-      <li>Answer the first question with <code>y</code>. The confirmed items are stopped, moved, removed or repaired together.</li>
-      <li>Go through the single items. Say yes only if you do not know the program. Enter means no, and you are asked again next time.</li>
-      <li>Read the line under <code>Verifying the cleanup</code>. It says clean, or it names what is left.</li>
-      <li>Look at <code>report.html</code> in the folder that opens. Next to it is <code>account-recovery.html</code>, a list of the accounts on this PC that were in reach.</li>
-      <li>Keep the quarantine folder for a few days. The files in it cannot start, and the next run can put them back. When all is well, delete <code>MrBeastScam_Quarantine</code> in your user folder.</li>
-      <li>Restart the PC and scan again. This second scan is the one that counts.</li>
+    <h2>Removal with the tool</h2>    <ol class="steps">
+      <li><strong>Download and unzip</strong> <code>MrBeast-Discord-Scam-Remover-4.0.0.zip</code>. Close your browser, Discord and your wallet.</li>
+      <li><strong>Double-click</strong> <code>MrBeast-Discord-Scam-Remover.cmd</code> and allow administrator rights.</li>
+      <li><strong>Press “Check this PC”.</strong> It takes 2 to 5 minutes and changes nothing.</li>
+      <li><strong>Red window? Press “Fix”.</strong> The infection is already ticked. Under “Could be yours”, tick only what you do not know.</li>
+      <li><strong>Restart and check again.</strong> The second check is the one that counts. Green means clean.</li>
     </ol>
-  </section>
-
-  <section>
-    <h2>Removal by hand</h2>
-    <p>
-      Disconnect the PC from the network first. Judge by the folder, not by the
-      name: malware borrows good names, but it rarely gets into
-      <code>Program Files</code>.
-    </p>
-    <div class="table-scroll">
-    <table class="table">
-      <thead>
-        <tr><th>Look here</th><th>Bad sign</th><th>What to do</th></tr>
-      </thead>
-      <tbody>
-        <tr><td>Task Manager, Details</td><td><code>AdobeARM.exe</code> or <code>WindowsSystemService.exe</code> from your user folder, or a <code>wscript.exe</code> you did not start</td><td>Right-click, open the file location, then end the task</td></tr>
-        <tr><td>Startup folder</td><td>A shortcut to a script, or a program you never put there</td><td>Move it to a folder on the desktop</td></tr>
-        <tr><td><code>%APPDATA%\Adobe\ARM</code></td><td>Any file</td><td>Move the whole folder</td></tr>
-        <tr><td><code>%TEMP%</code></td><td>The loader script, <code>curandle.txt</code>, <code>WinSysSvc</code></td><td>Move them</td></tr>
-        <tr><td><code>%LOCALAPPDATA%\Discord</code></td><td>A folder <code>resources\app</code> beside <code>app.asar</code></td><td>Uninstall Discord, delete the folder, install it from discord.com</td></tr>
-        <tr><td>Windows Security, Exclusions</td><td>An entry you did not add</td><td>Remove it, then run a full scan</td></tr>
-        <tr><td>Browser, Extensions page</td><td>An extension you did not install, or “managed by your organization” at home</td><td>Remove it, or let the tool remove the policy</td></tr>
-      </tbody>
-    </table>
-    </div>
-    <p>
-      Do not double-click a file to find out what it is. Notepad shows a script
-      without running it. Delete the moved files only after a restart.
-    </p>
-  </section>
-
-  <section>
-    <h2>If Windows works against you</h2>
-    <ul>
-      <li><strong>The browsers do not open.</strong> Some stealers block them so that you cannot sign in to Discord. The tool finds that policy and lifts it.</li>
-      <li><strong>Task Manager is blocked or the Windows key is dead.</strong> Same trick, same repair. Sign out and in again afterwards.</li>
-      <li><strong>A file cannot be moved.</strong> It is still running. Restart and scan again before you open anything else.</li>
-      <li><strong>Discord does not start after the cleanup.</strong> One of its files was infected and had to go. Install Discord again from discord.com.</li>
-      <li><strong>Windows Defender stays off.</strong> Turn it on in Windows Security. Tamper Protection can stop other programs from doing it.</li>
-    </ul>
-  </section>
+    <p>Every item gets a backup first, and “Put everything back” on the start screen undoes the cleanup. Delete the backup after a few days, when everything still works.</p>
+</section>
 
   <section>
     <h2>After the cleanup: your accounts</h2>
@@ -145,18 +80,8 @@
   </section>
 
   <section>
-    <h2>What no removal tool can do</h2>
-    <p>
-      It cannot get back what was sent, and it cannot tell you exactly what was
-      taken. A brand new build with other names, another size and another start
-      method can slip through. The <a href="mrbeast-discord-scam-variants.html">variants page</a>
-      lists the known gaps, so you can judge a clean result for yourself.
-    </p>
-  </section>
-
-  <section>
     <h2>Questions people ask after pasting the command</h2>
-    <details open>
+    <details>
       <summary>Is the MrBeast Discord giveaway real?</summary>
       <p>No. MrBeast does not hand out prizes through private messages from strangers or friends, and no real prize page asks you to paste a command into Windows. Delete the message and tell the sender by phone or another app that the account is hijacked.</p>
     </details>
@@ -186,13 +111,98 @@
     </details>
   </section>
 
+  <section>
+    <h2>More details</h2>
+    <details class="fold">
+      <summary><h2>What the scam does to a PC</h2></summary>
+      <div class="in">
+    <p>
+      A hijacked account sends you a prize or casino screenshots. The link leads
+      to a copy of a Cloudflare page, and the “human check” is a command for the
+      Run dialog:
+    </p>
+    <pre>powershell.exe -w h -nop -ep bypass -File S836.ps1</pre>
+    <p>
+      The script loads a second program into memory, saves it as a fake Adobe
+      updater and adds a shortcut that starts it at every logon. From then on
+      someone else can see your screen, read your keys and use your open
+      sessions, Discord included. File names change from victim to victim, so a
+      search for one name is not enough. The
+      <a href="mrbeast-discord-scam-analysis.html">technical analysis</a> follows
+      the chain minute by minute.
+    </p>
+      </div>
+    </details>
+    <details class="fold">
+      <summary><h2>Removal by hand</h2></summary>
+      <div class="in">
+    <p>
+      Disconnect the PC from the network first. Judge by the folder, not by the
+      name: malware borrows good names, but it rarely gets into
+      <code>Program Files</code>.
+    </p>
+    <div class="table-scroll">
+    <table class="table">
+      <thead>
+        <tr><th>Look here</th><th>Bad sign</th><th>What to do</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Task Manager, Details</td><td><code>AdobeARM.exe</code> or <code>WindowsSystemService.exe</code> from your user folder, or a <code>wscript.exe</code> you did not start</td><td>Right-click, open the file location, then end the task</td></tr>
+        <tr><td>Startup folder</td><td>A shortcut to a script, or a program you never put there</td><td>Move it to a folder on the desktop</td></tr>
+        <tr><td><code>%APPDATA%\Adobe\ARM</code></td><td>Any file</td><td>Move the whole folder</td></tr>
+        <tr><td><code>%TEMP%</code></td><td>The loader script, <code>curandle.txt</code>, <code>WinSysSvc</code></td><td>Move them</td></tr>
+        <tr><td><code>%LOCALAPPDATA%\Discord</code></td><td>A folder <code>resources\app</code> beside <code>app.asar</code></td><td>Uninstall Discord, delete the folder, install it from discord.com</td></tr>
+        <tr><td>Windows Security, Exclusions</td><td>An entry you did not add</td><td>Remove it, then run a full scan</td></tr>
+        <tr><td>Browser, Extensions page</td><td>An extension you did not install, or “managed by your organization” at home</td><td>Remove it, or let the tool remove the policy</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p>
+      Do not double-click a file to find out what it is. Notepad shows a script
+      without running it. Delete the moved files only after a restart.
+    </p>
+      </div>
+    </details>
+    <details class="fold">
+      <summary><h2>If Windows works against you</h2></summary>
+      <div class="in">
+    <ul>
+      <li><strong>The browsers do not open.</strong> Some stealers block them so that you cannot sign in to Discord. The tool finds that policy and lifts it.</li>
+      <li><strong>Task Manager is blocked or the Windows key is dead.</strong> Same trick, same repair. Sign out and in again afterwards.</li>
+      <li><strong>A file cannot be moved.</strong> It is still running. Restart and scan again before you open anything else.</li>
+      <li><strong>Discord does not start after the cleanup.</strong> One of its files was infected and had to go. Install Discord again from discord.com.</li>
+      <li><strong>Windows Defender stays off.</strong> Turn it on in Windows Security. Tamper Protection can stop other programs from doing it.</li>
+    </ul>
+      </div>
+    </details>
+    <details class="fold">
+      <summary><h2>What no removal tool can do</h2></summary>
+      <div class="in">
+    <p>
+      It cannot get back what was sent, and it cannot tell you exactly what was
+      taken. A brand new build with other names, another size and another start
+      method can slip through. The <a href="mrbeast-discord-scam-variants.html">variants page</a>
+      lists the known gaps, so you can judge a clean result for yourself.
+    </p>
+      </div>
+    </details>
+  </section>
+
 </main>
 
 <footer>
   <div class="wrap">
-    <p><a href="index.html">Home</a> · <a href="remove-mrbeast-discord-scam.html">Removal guide</a> · <a href="discord-account-sent-mrbeast-scam.html">Account recovery</a> · <a href="adobearm-s836-removal.html">AdobeARM files</a> · <a href="windowssystemservice-exe-amcastealer.html">WindowsSystemService.exe</a> · <a href="exodus-atomic-wallet-discord-stealer.html">Exodus and Atomic</a> · <a href="mrbeast-discord-scam-analysis.html">Full analysis</a> · <a href="mrbeast-discord-scam-variants.html">Variants</a></p>
-    <p>MrBeast Discord Scam Remover · MIT license · 2026 · maintained by <a href="https://github.com/Pace1337">Pace1337</a></p>
-    <p>The tool targets one malware family. It is not an antivirus and it cannot clean other infections or restore stolen credentials.</p>
+    <ul class="links">
+      <li><a href="index.html">Home</a></li>
+      <li><a href="discord-account-sent-mrbeast-scam.html">Account recovery</a></li>
+      <li><a href="adobearm-s836-removal.html">AdobeARM files</a></li>
+      <li><a href="windowssystemservice-exe-amcastealer.html">WindowsSystemService.exe</a></li>
+      <li><a href="exodus-atomic-wallet-discord-stealer.html">Exodus and Atomic</a></li>
+      <li><a href="mrbeast-discord-scam-analysis.html">Full analysis</a></li>
+      <li><a href="mrbeast-discord-scam-variants.html">Variants</a></li>
+    </ul>
+    <p>Made by <a href="https://github.com/Pace1337">Pace1337</a>. MIT license. It knows one scam and is not an antivirus.</p>
+    <p>Not affiliated with MrBeast, Discord, Adobe, Exodus, Atomic Wallet or Microsoft. The scammers use these names without permission.</p>
   </div>
 </footer>
 

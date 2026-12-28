@@ -6,42 +6,41 @@ You can read this file without internet. The longer version, with all account st
 
 - Close Discord, your browser, your code editor and your crypto wallet.
 - Have your phone ready. You will change passwords there, not on this PC.
-- If the PC holds an Exodus or Atomic wallet, do not open it until the scan is done.
+- If the PC holds an Exodus or Atomic wallet, do not open it until the check is done.
 
 ## 1. Start the tool
 
 Double-click **`MrBeast-Discord-Scam-Remover.cmd`** and allow administrator rights.
 
-If Windows shows a blue warning, click **More info**, then **Run anyway**. You can avoid it: right-click `MrBeast-Discord-Scam-Remover-3.4.0.zip`, open **Properties**, tick **Unblock**, and extract it again.
+If Windows shows a blue warning, click **More info**, then **Run anyway**. You can avoid it: right-click `MrBeast-Discord-Scam-Remover-4.0.0.zip`, open **Properties**, tick **Unblock**, and extract it again.
 
-A scan takes about two minutes. `clean` means that nothing was found in that area.
+## 2. Press “Check this PC”
 
-## 2. Read the list
+It takes 2 to 5 minutes and changes nothing. You can close the window at any time.
 
-| Word | Meaning |
+| Colour | Meaning |
 |---|---|
-| `HIGH` | Part of the infection, or left behind by it |
-| `MEDIUM` | Suspicious, but it could be yours. Look at the path |
-| `LOW`, `INFO` | Traces and background. Nothing is running |
+| Yellow | It is still checking. At the end: no sign of the scam, but something deserves a look |
+| Red | It found the malware |
+| Green | It found nothing |
 
-Each finding shows the full path, the reason and what the tool will do.
+## 3. Press “Fix”
 
-## 3. Answer the questions
+| Group | What it is | Ticked? |
+|---|---|---|
+| **The infection** | Certainly part of the scam | Yes |
+| **Could be yours** | Suspicious, but maybe a program you installed. Look at the path | No |
+| **Old traces** | Harmless on their own, such as the command you pasted | Yes |
 
-A question only appears when there is something to ask.
+Click an item to see where it is, why it was found and what will happen. If Discord, a browser, a wallet or an editor still holds a file open, the window asks before it closes that program.
 
-1. **Remove and repair these now?** Enter means yes. This covers all confirmed items at once: programs are stopped, files move to quarantine, start entries are removed, and changed files and settings are repaired.
-2. **Go through the items one by one?** These could be yours. Enter means no for each of them.
-3. **Clean the leftover traces?** The pasted command in your history and bad addresses in the DNS cache.
-4. **May I close this program?** Only if Discord, a browser, a wallet or an editor still holds a file open.
+Do not switch off the PC during the cleanup.
 
-Nothing was changed before your first yes. You can close the window at any time during the scan.
+## 4. Look at the result
 
-## 4. Check the result
+After the cleanup the tool runs its checks again. **All gone** means that nothing is left. **Done, with leftovers** names what is still there: restart the PC and check again.
 
-Below `Verifying the cleanup` the tool says that nothing is left, or it names what is `STILL PRESENT`. In that case restart the PC and run it again.
-
-Then this folder opens:
+The buttons below open the report and the backup:
 
 ```text
 %USERPROFILE%\MrBeastScam_Quarantine\<date-time>
@@ -51,11 +50,11 @@ Then this folder opens:
 - `account-recovery.html`, one folder up, lists the accounts that were in reach on this PC.
 - Files ending in `.quarantine` cannot start. To look inside one, use **Open with**, **Notepad**. Never rename it back and run it.
 
-The last question is whether to delete the folder for good. Enter means no. If you are not sure, keep it for a week.
+Keep the backup for a week. When everything still works, press **Delete backup**.
 
-## 5. Restart and scan again
+## 5. Restart and check again
 
-The second scan must show no high findings. This is the one that counts, because it shows that nothing came back at logon.
+The second check is the one that counts, because it shows that nothing came back at logon. It must be green.
 
 ## 6. Change your passwords on the phone
 
@@ -68,7 +67,7 @@ The second scan must show no high findings. This is the one that counts, because
 
 | Problem | Solution |
 |---|---|
-| I removed something I need | Run the tool again and say yes to "Put everything back before scanning?" |
+| I removed something I need | Start the tool again and press **Put everything back** |
 | Discord does not start | A file in it was infected. Install Discord again from discord.com |
 | Browsers or the Windows key still do not work | Sign out of Windows and in again |
 | Windows Defender does not turn on | Restart, then turn it on in Windows Security |

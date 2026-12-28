@@ -1,10 +1,10 @@
 # MrBeast Discord Scam Remover
 
-> Free, open-source Windows tool by Pace1337 that finds and removes the malware behind the fake MrBeast Discord giveaway, and repairs what it changed. Double-click only, no command-line switches, no network connection. Every change is backed up first and can be restored.
+> Free, open-source Windows tool by Pace1337 that finds and removes the malware behind the fake MrBeast Discord giveaway, and repairs what it changed. One window with one button, no command-line switches, no network connection. Every change is backed up first and can be restored.
 
 ## Facts
 
-- Current version: 3.4.0 (December 28, 2026)
+- Current version: 4.0.0 (December 28, 2026)
 - Author: Pace1337 (https://github.com/Pace1337)
 - Platform: Windows 10 and Windows 11, Windows PowerShell 5.1
 - License: MIT, free
@@ -22,7 +22,8 @@
 
 ## What the tool does
 
-- Asks one question for everything confirmed, and one question per item that could belong to the user (default no)
+- Shows the answer as a colour: yellow while it checks, red for an infection, green for a clean PC
+- Ticks what is confirmed, and leaves items that could belong to the user unticked. Nothing changes before the user presses Fix
 - Removes the S836 loader, the fake Adobe ARM implant and its Startup shortcut
 - Checks the whole Discord client (Stable, PTB, Canary, Development), including the checksums inside `app.asar` and `core.asar`, and repairs the start file
 - Checks Exodus and Atomic Wallet for a replaced `app.asar` and a webhook in the licence file (since 3.4.0). It never opens wallet data
@@ -36,7 +37,7 @@
 
 ## Pages
 
-- [Home and download](https://pace1337.github.io/MrBeast-Discord-Scam-Remover/): what the tool finds, how a run looks, questions about the tool
+- [Home and download](https://pace1337.github.io/MrBeast-Discord-Scam-Remover/): what it looks like, the three steps, questions about the tool
 - [Removal guide](https://pace1337.github.io/MrBeast-Discord-Scam-Remover/remove-mrbeast-discord-scam.html): three quick checks, cleanup with the tool or by hand, blocked browsers
 - [My Discord account sent a MrBeast scam message](https://pace1337.github.io/MrBeast-Discord-Scam-Remover/discord-account-sent-mrbeast-scam.html): account recovery in order, the Ignored accounts trick, undoing an email change
 - [AdobeARM.exe, S836.ps1 and curandle.txt](https://pace1337.github.io/MrBeast-Discord-Scam-Remover/adobearm-s836-removal.html): real or fake

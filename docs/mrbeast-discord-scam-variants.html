@@ -16,37 +16,34 @@
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="MrBeast Discord Scam Variants and Detection">
 <meta name="twitter:description" content="How the remover recognises variants, what it removes, and what it does not catch.">
+<meta name="theme-color" content="#FFD400">
+<link rel="icon" href="img/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="site.css">
 </head>
 <body>
 
-<header>
-  <div class="wrap brand">
-    <span class="dot" aria-hidden="true"></span>
-    <span><a href="index.html" style="color:inherit">MrBeast Discord Scam Remover</a></span>
-    <span class="tag">Windows 10/11 · free · by Pace1337</span>
+<header class="plate">
+  <div class="sign">
+    <nav class="bar" aria-label="Main">
+      <a class="brand" href="index.html"><img src="img/mark.svg" width="44" height="44" alt=""><span>MrBeast Discord Scam Remover</span></a>
+      <a href="discord-account-sent-mrbeast-scam.html">Save my account</a>
+      <a href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover">GitHub</a>
+      <a href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/releases/latest">Download</a>
+    </nav>
+    <div class="top page">
+      <p class="breadcrumb"><a href="index.html">Home</a> / Variants and detection</p>
+      <h1>MrBeast Discord scam variants</h1>
+      <p class="lead">The kit is rebuilt for every victim. This is what stays the same, what the tool looks at, and what it can miss.</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/releases/latest"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-6-6 6 6 6-6M4 21h16"/></svg>Download the remover</a>
+        <a class="btn btn-ghost" href="remove-mrbeast-discord-scam.html">Step-by-step removal guide</a>
+      </div>
+      <p class="meta">By <a href="https://github.com/Pace1337">Pace1337</a> · Published <time datetime="2026-12-14">December 14, 2026</time> · Updated <time datetime="2026-12-28">December 28, 2026</time> · Detection notes</p>
+    </div>
   </div>
 </header>
 
 <main class="wrap">
-
-  <p class="breadcrumb"><a href="index.html">Home</a> / Variants and detection</p>
-  <p class="eyebrow">MrBeast giveaway malware · detection notes</p>
-  <h1>MrBeast Discord scam variants and what the remover detects</h1>
-
-  <p class="lead">
-    The MrBeast Discord scam kit was rebuilt and recompiled per victim. The next
-    person gets a different filename, a different payload size, a different AES
-    key and different addresses. A removal tool that only checks four hashes
-    would help four people.
-  </p>
-
-  <div class="actions">
-    <a class="btn btn-primary" href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/releases/latest">Download the remover</a>
-    <a class="btn btn-ghost" href="remove-mrbeast-discord-scam.html">Step-by-step removal guide</a>
-  </div>
-  <p class="meta">By <a href="https://github.com/Pace1337">Pace1337</a> · Published <time datetime="2026-12-14">December 14, 2026</time> · Updated <time datetime="2026-12-28">December 28, 2026</time> · Detection notes</p>
-
   <section>
     <h2>What changes between variants</h2>
     <div class="table-scroll">
@@ -75,7 +72,11 @@
   </section>
 
   <section>
-    <h2>Detection layers</h2>
+    <h2>More details</h2>
+    <button class="openall" type="button" onclick="document.querySelectorAll('details').forEach(function(d){d.open=true});this.remove()">Open everything</button>
+    <details class="fold">
+      <summary><h2>Detection layers</h2></summary>
+      <div class="in">
     <p>The scanner does not depend on any single layer.</p>
     <div class="table-scroll">
       <table class="table">
@@ -92,39 +93,40 @@
           <tr><td>Location</td><td><code>AdobeARM.*</code> outside <code>Program Files</code></td><td>High</td></tr>
           <tr><td>Persistence shape</td><td>A Startup shortcut or Run value that starts a script host, or a <code>VBS</code> that starts an executable from its own folder</td><td>High</td></tr>
           <tr><td>Command line</td><td>Hidden PowerShell, encoded commands, <code>-enc</code>, a long encoded argument, <code>mshta</code> with a URL, <code>rundll32 javascript:</code>, <code>regsvr32 /i:http</code></td><td>Scored</td></tr>
-          <tr><td>Family indicators</td><td><code>Berok.exe</code>, <code>Retev.exe</code>, <code>PokerFace</code> and <code>Luckyware</code> markers and the 27 C2 domains in temp and profile files</td><td>High in payload folders; asked about in Desktop, Downloads and Public, for generic markers and signed files</td></tr>
+          <tr><td>Family indicators</td><td><code>Berok.exe</code>, <code>Retev.exe</code>, <code>PokerFace</code> and <code>Luckyware</code> markers and the 27 C2 domains in temp and profile files</td><td>High in payload folders; your choice in Desktop, Downloads and Public, for generic markers and signed files</td></tr>
           <tr><td>ClickFix 2026 lure</td><td>Hidden or encoded PowerShell download-and-run, remote <code>mshta</code> or <code>msiexec</code>, remote <code>regsvr32</code> or <code>rundll32</code>, browser-cache batch trick or fake verification ZIP names. A plain <code>irm ... | iex</code> without another signal is ignored</td><td>Clipboard: Medium, saved to quarantine then cleared. Run dialog and PowerShell history: Low trace, cleaned after one yes</td></tr>
           <tr><td>Geaix/Alpme editor extension</td><td>Brand folder names or family endpoints and markers in the first or last 256 KB of <code>extension.js</code>, in VS Code, VS Code Insiders, Antigravity, Cursor, Windsurf and Positron extension folders</td><td>High, quarantined</td></tr>
-          <tr><td>Fake Java runtime sideload</td><td><code>jli.dll</code> in <code>%TEMP%</code> folders named <code>&lt;prefix&gt;_&lt;hex&gt;</code> or <code>&lt;prefix&gt;-&lt;hex&gt;</code>: known fake hash or unsigned</td><td>Known hash or unsigned: High, DLL quarantined. Signed DLL and sibling files: asked about. <code>javaw</code> or <code>java</code> running from that folder: High, stopped</td></tr>
+          <tr><td>Fake Java runtime sideload</td><td><code>jli.dll</code> in <code>%TEMP%</code> folders named <code>&lt;prefix&gt;_&lt;hex&gt;</code> or <code>&lt;prefix&gt;-&lt;hex&gt;</code>: known fake hash or unsigned</td><td>Known hash or unsigned: High, DLL quarantined. Signed DLL and sibling files: your choice. <code>javaw</code> or <code>java</code> running from that folder: High, stopped</td></tr>
           <tr><td>Fake AI domains</td><td>Geaix/Alpme delivery and C2 domains in the DNS cache</td><td>Low trace; not added to hosts or firewall</td></tr>
-          <tr><td>Discord client</td><td>Start file, modules, <code>app.asar</code> and <code>core.asar</code> with their own checksums, <code>resources\app</code>, unsigned programs, system DLL names, update address</td><td>Stealer code or a system DLL name: High. Any other change: asked about. Known mods: Info</td></tr>
-          <tr><td>Stolen data</td><td><code>&lt;user&gt;_vault.zip</code>, work folders of NyxStealer, Cipher, SILENT, AmcaStealer, SakuraCraft, Skuld, HADES and Powercat, folders and zips sorted into passwords, cookies, tokens, autofill, cards and history</td><td>Known name or four kinds of data: High. Three kinds: asked about</td></tr>
-          <tr><td>Startup copy</td><td>Unsigned program in the Startup folder: known hash, or a packed Python program</td><td>Known hash, or packed Python on a PC with a changed Discord: High. Otherwise asked about</td></tr>
-          <tr><td>Wallet programs</td><td>Exodus and Atomic Wallet: licence file, <code>app.asar</code>, extra start folder, system DLL names</td><td>A webhook or known stealer code: High, removed. Only a wrong checksum: asked about</td></tr>
-          <tr><td>Borrowed names</td><td>Autostart entries and tasks named after Microsoft, Google, Adobe, Discord, NVIDIA, Realtek or CCleaner that start a program from a user folder, and self-made certificates with such a name</td><td>Known stealer entry, forged certificate, or a program the named company did not sign: High. An unsigned program that only says it is from Microsoft: asked about</td></tr>
+          <tr><td>Discord client</td><td>Start file, modules, <code>app.asar</code> and <code>core.asar</code> with their own checksums, <code>resources\app</code>, unsigned programs, system DLL names, update address</td><td>Stealer code or a system DLL name: High. Any other change: your choice. Known mods: Info</td></tr>
+          <tr><td>Stolen data</td><td><code>&lt;user&gt;_vault.zip</code>, work folders of NyxStealer, Cipher, SILENT, AmcaStealer, SakuraCraft, Skuld, HADES and Powercat, folders and zips sorted into passwords, cookies, tokens, autofill, cards and history</td><td>Known name or four kinds of data: High. Three kinds: your choice</td></tr>
+          <tr><td>Startup copy</td><td>Unsigned program in the Startup folder: known hash, or a packed Python program</td><td>Known hash, or packed Python on a PC with a changed Discord: High. Otherwise your choice</td></tr>
+          <tr><td>Wallet programs</td><td>Exodus and Atomic Wallet: licence file, <code>app.asar</code>, extra start folder, system DLL names</td><td>A webhook or known stealer code: High, removed. Only a wrong checksum: your choice</td></tr>
+          <tr><td>Borrowed names</td><td>Autostart entries and tasks named after Microsoft, Google, Adobe, Discord, NVIDIA, Realtek or CCleaner that start a program from a user folder, and self-made certificates with such a name</td><td>Known stealer entry, forged certificate, or a program the named company did not sign: High. An unsigned program that only says it is from Microsoft: your choice</td></tr>
           <tr><td>Disguised Java</td><td>A Java archive with the ending of a program or DLL, and Java started with such a file</td><td>High, stopped and quarantined</td></tr>
-          <tr><td>Blocked browsers and desktop</td><td><code>DisallowRun</code>, <code>NoWinKeys</code>, <code>NoViewContextMenu</code>, <code>NoSetTaskbar</code>, <code>NoTrayItemsDisplay</code>, <code>HideIcons</code> and a <code>Scancode Map</code> that kills the Windows key</td><td>Three blocked browsers: High, removed. Otherwise asked about</td></tr>
+          <tr><td>Blocked browsers and desktop</td><td><code>DisallowRun</code>, <code>NoWinKeys</code>, <code>NoViewContextMenu</code>, <code>NoSetTaskbar</code>, <code>NoTrayItemsDisplay</code>, <code>HideIcons</code> and a <code>Scancode Map</code> that kills the Windows key</td><td>Three blocked browsers: High, removed. Otherwise your choice</td></tr>
           <tr><td>Redirected Windows programs</td><td><code>ms-settings</code>, <code>mscfile</code> and <code>exefile</code> commands and a <code>windir</code> value for the current user</td><td>High, removed</td></tr>
           <tr><td>Known processes</td><td>Running <code>Berok.exe</code> or <code>Retev.exe</code></td><td>High, stopped</td></tr>
           <tr><td>Scheduled tasks</td><td>Commands from user-writable folders or with a long encoded argument</td><td>Asked about; hidden or encoded command lines are scored High and removed</td></tr>
           <tr><td>Network</td><td>Live connections to the five C2 addresses, hosts file entries, the 27 C2 domains in the hosts file or DNS cache</td><td>A connected program is stopped, C2 lines leave the hosts file and the DNS cache can be cleared; domains and addresses are blocked during the cleanup</td></tr>
           <tr><td>Browser artifacts</td><td>Edge profile <code>domain_actions.dll</code> and <code>well_known_domains.dll</code>; recent browser saved-password or Discord token-store writes</td><td>Confirmed DLLs are quarantined. Credential-store writes are only reported</td></tr>
-          <tr><td>Browser hijack guard</td><td>Forced extension policies in five Chromium browsers and Firefox, unpacked or temporary add-ons, family markers or brands in installed extension files, and browser launch flags on processes and shortcuts</td><td>High for a non-store policy URL, a family match or an extension path in Temp or Downloads: removed or repaired. Medium for store policies, unpacked add-ons and other launch flags: asked about</td></tr>
-          <tr><td>Weakened security settings</td><td>Defender exclusions, cloud protection, SmartScreen, blocked Windows tools</td><td>Known malware exclusions are removed; everything else is asked about</td></tr>
-          <tr><td>Hidden logon hooks</td><td><code>UserInitMprLogonScript</code>, Command Processor <code>AutoRun</code>, legacy <code>Load</code> and <code>Run</code>, screen saver path, local Group Policy scripts, batch files in Startup</td><td>High with a known pattern: removed. Otherwise asked about</td></tr>
-          <tr><td>Source-code infection</td><td>SDK <code>windows.h</code>, <code>.vcxproj</code> <code>PreBuildEvent</code> or <code>imgui_impl_win32.cpp</code> with known markers or a hidden download</td><td>A malicious <code>PreBuildEvent</code> is emptied. SDK and ImGui files are asked about; restore a clean copy</td></tr>
+          <tr><td>Browser hijack guard</td><td>Forced extension policies in five Chromium browsers and Firefox, unpacked or temporary add-ons, family markers or brands in installed extension files, and browser launch flags on processes and shortcuts</td><td>High for a non-store policy URL, a family match or an extension path in Temp or Downloads: removed or repaired. Medium for store policies, unpacked add-ons and other launch flags: your choice</td></tr>
+          <tr><td>Weakened security settings</td><td>Defender exclusions, cloud protection, SmartScreen, blocked Windows tools</td><td>Known malware exclusions are removed; everything else is left to you</td></tr>
+          <tr><td>Hidden logon hooks</td><td><code>UserInitMprLogonScript</code>, Command Processor <code>AutoRun</code>, legacy <code>Load</code> and <code>Run</code>, screen saver path, local Group Policy scripts, batch files in Startup</td><td>High with a known pattern: removed. Otherwise your choice</td></tr>
+          <tr><td>Source-code infection</td><td>SDK <code>windows.h</code>, <code>.vcxproj</code> <code>PreBuildEvent</code> or <code>imgui_impl_win32.cpp</code> with known markers or a hidden download</td><td>A malicious <code>PreBuildEvent</code> is emptied. SDK and ImGui files are left to you; restore a clean copy</td></tr>
         </tbody>
       </table>
     </div>
     <p>
       Scores are added. A script needs at least one strong indicator and a total
       of 6 in a temp folder, or 9 in a profile folder, before it is treated as
-      malicious. Nothing in Desktop or Downloads that is not a known hash is removed without its own question: those are the folders where people keep their own tools.
+      malicious. Nothing in Desktop or Downloads that is not a known hash is ticked for you: those are the folders where people keep their own tools.
     </p>
-  </section>
-
-  <section>
-    <h2>Persistence forms covered</h2>
+      </div>
+    </details>
+    <details class="fold">
+      <summary><h2>Persistence forms covered</h2></summary>
+      <div class="in">
     <ul>
       <li>Startup folder, per user and per machine</li>
       <li><code>Run</code>, <code>RunOnce</code>, 32-bit and 64-bit views, <code>Policies\Explorer\Run</code></li>
@@ -141,35 +143,38 @@
       <li>Local Group Policy startup, shutdown, logon and logoff scripts</li>
       <li>Services that run from a user folder, stopped and disabled if you agree</li>
     </ul>
-  </section>
-
-  <section>
-    <h2>What happens to each finding</h2>
+      </div>
+    </details>
+    <details class="fold">
+      <summary><h2>What happens to each finding</h2></summary>
+      <div class="in">
     <p>Since version 3.0.0 the tool resolves what it finds instead of only listing it. Every finding falls into one of these groups:</p>
     <ul>
-      <li><strong>Confirmed infection, one question.</strong> Files and folders move to quarantine. Running malware is stopped. Run values, scheduled tasks, WMI consumers, logon hooks and forced extensions are removed. Changed Windows settings such as <code>Winlogon\Shell</code> go back to their default.</li>
-      <li><strong>Repaired, not deleted.</strong> A modified Discord loader gets its original line back. A malicious <code>PreBuildEvent</code> is emptied and the project stays. A bad launch flag is taken off a browser shortcut. C2 lines are removed from the hosts file. These are part of the same question.</li>
-      <li><strong>Could be yours, asked one by one.</strong> Unsigned programs, unknown tasks, a service in a user folder, unpacked extensions, debugger entries, your own logon script, broad Defender exclusions, SmartScreen or Windows Defender turned off, or a blocked Task Manager. The default is no.</li>
-      <li><strong>Leftover traces, one question.</strong> The pasted command in the Run dialog, File Explorer address bar and PowerShell history, and bad domains in the DNS cache.</li>
+      <li><strong>Confirmed infection, ticked for you.</strong> Files and folders move to quarantine. Running malware is stopped. Run values, scheduled tasks, WMI consumers, logon hooks and forced extensions are removed. Changed Windows settings such as <code>Winlogon\Shell</code> go back to their default.</li>
+      <li><strong>Repaired, not deleted.</strong> A modified Discord loader gets its original line back. A malicious <code>PreBuildEvent</code> is emptied and the project stays. A bad launch flag is taken off a browser shortcut. C2 lines are removed from the hosts file. These are ticked too.</li>
+      <li><strong>Could be yours, not ticked.</strong> Unsigned programs, unknown tasks, a service in a user folder, unpacked extensions, debugger entries, your own logon script, broad Defender exclusions, SmartScreen or Windows Defender turned off, or a blocked Task Manager. Nothing happens to them unless you tick them.</li>
+      <li><strong>Leftover traces, ticked for you.</strong> The pasted command in the Run dialog, File Explorer address bar and PowerShell history, and bad domains in the DNS cache.</li>
       <li><strong>Evidence, left alone.</strong> Prefetch, BAM, the PowerShell event log, recent writes to saved-password files, the Discord token store and known Discord mods. They are proof or your own choice, and there is nothing to remove.</li>
     </ul>
     <p>Files, folders, registry values, tasks and repaired files are backed up first and can be put back on the next run. A stopped process, the DNS cache and Windows Defender have nothing to put back, a clipboard copy is never put back, and a WMI consumer is saved as text and has to be re-created by hand.</p>
-  </section>
-
-  <section>
-    <h2>2026 additions: ClickFix lures, fake AI extensions and Java sideloads</h2>
+      </div>
+    </details>
+    <details class="fold">
+      <summary><h2>2026 additions: ClickFix lures, fake AI extensions and Java sideloads</h2></summary>
+      <div class="in">
     <p>The “verify you are human” trick kept evolving. Version 2.6.0 covers three shapes:</p>
     <ul>
       <li><strong>Clipboard lure.</strong> A fake verification page often leaves a command on the clipboard. The tool scores it with the same ClickFix rules: hidden or encoded PowerShell, a download-and-run cradle combined with another strong signal, remote <code>mshta</code> or <code>msiexec</code>, remote <code>regsvr32</code> or <code>rundll32</code>, the browser-cache batch trick and fake verification ZIP names. A bare <code>irm ... | iex</code> install command stays below the threshold on purpose. When you confirm quarantine, the text is saved as <code>clipboard_lure.txt</code> and the clipboard is cleared. Restore never puts clipboard text back and keeps the folder while it holds the copy. PowerShell history (last 5,000 lines) and Run dialog history report the same patterns as Low traces, cleaned after one yes with a copy saved first.</li>
       <li><strong>Fake AI editor extension.</strong> The Geaix/Alpme family spreads as trojanized AI coding extensions for VS Code, VS Code Insiders, Antigravity, Cursor, Windsurf and Positron. The scan checks extension folder names for the family brands and scans the first and last 256 KB of <code>extension.js</code> for family endpoints and markers. After one yes the extension folder moves to quarantine. Then change passwords and revoke sessions from a clean device.</li>
-      <li><strong>Fake Java runtime sideload.</strong> A signed <code>javaw.exe</code> runs next to a rogue <code>jli.dll</code> inside a <code>%TEMP%</code> folder with an update-style name such as <code>wuauclt-b38806a7</code> or <code>runtime_d43f300e</code>. The known fake hash or an unsigned <code>jli.dll</code> in such a folder is High and is quarantined; a signed DLL and the other files in the folder are asked about. A Java launcher running from such a folder is stopped. Fake AI domains in the DNS cache are Low traces only. The hosts-file block and firewall rules are unchanged: 27 domains and five addresses.</li>
+      <li><strong>Fake Java runtime sideload.</strong> A signed <code>javaw.exe</code> runs next to a rogue <code>jli.dll</code> inside a <code>%TEMP%</code> folder with an update-style name such as <code>wuauclt-b38806a7</code> or <code>runtime_d43f300e</code>. The known fake hash or an unsigned <code>jli.dll</code> in such a folder is High and is quarantined; a signed DLL and the other files in the folder are left to you. A Java launcher running from such a folder is stopped. Fake AI domains in the DNS cache are Low traces only. The hosts-file block and firewall rules are unchanged: 27 domains and five addresses.</li>
     </ul>
-  </section>
-
-  <section>
-    <h2>Browser hijack guard</h2>
+      </div>
+    </details>
+    <details class="fold">
+      <summary><h2>Browser hijack guard</h2></summary>
+      <div class="in">
     <p>
-      Version 2.7.0 checks the browser side of the same family. Since version 3.0.0 confirmed hijacks are fixed after one yes: the family extension moves to quarantine, the policy that forces a non-store extension is removed with a backup, and the flag is taken off the shortcut while the shortcut stays. A store policy, an unpacked extension or a debugging flag could be yours, so each one is asked about and the default is no. The browser has to close for some of these, and the tool asks before it closes it. Then change passwords and revoke sessions from a clean device.
+      Version 2.7.0 checks the browser side of the same family. Since version 3.0.0 confirmed hijacks are fixed with one click: the family extension moves to quarantine, the policy that forces a non-store extension is removed with a backup, and the flag is taken off the shortcut while the shortcut stays. A store policy, an unpacked extension or a debugging flag could be yours, so none of them is ticked for you. The browser has to close for some of these, and the tool asks before it closes it. Then change passwords and revoke sessions from a clean device.
     </p>
     <ul>
       <li><strong>Forced extension policies.</strong> <code>ExtensionInstallForcelist</code> and <code>ExtensionSettings</code> policy keys for Edge, Chrome, Brave, Chromium and Vivaldi in <code>HKLM</code> and <code>HKCU</code>, plus Firefox <code>distribution\policies.json</code> (<code>Extensions.Install</code> and <code>ExtensionSettings</code> with <code>force_installed</code>). A policy that points at a non-store update URL is High; an official store URL is Medium. The known store hosts are <code>clients2.google.com</code>, <code>chrome.google.com</code>, <code>chromewebstore.google.com</code>, <code>edge.microsoft.com</code>, <code>microsoftedge.microsoft.com</code> and <code>addons.mozilla.org</code>.</li>
@@ -177,10 +182,11 @@
       <li><strong>Family-matching extensions.</strong> Installed Chromium extension folders and Firefox add-ons whose name, manifest or JavaScript files (up to 40 <code>.js</code> files, first and last 128 KB) contain a strong family marker, a known C2 domain or a Geaix/Alpme brand, domain or endpoint are High. Generic marker names are left out to avoid flagging ordinary helper extensions.</li>
       <li><strong>Launch flags.</strong> Running <code>msedge.exe</code>, <code>chrome.exe</code>, <code>brave.exe</code>, <code>vivaldi.exe</code>, <code>chromium.exe</code>, <code>firefox.exe</code> or <code>opera.exe</code> processes, and Start Menu or taskbar shortcuts, with <code>--load-extension</code>, <code>--disable-extensions-except</code> or <code>--remote-debugging-port</code> / <code>--remote-debugging-pipe</code> are reported. An extension path in Temp or Downloads is High; other load or debugging flags are Medium.</li>
     </ul>
-  </section>
-
-  <section>
-    <h2>Discord client check</h2>
+      </div>
+    </details>
+    <details class="fold">
+      <summary><h2>Discord client check</h2></summary>
+      <div class="in">
     <p>
       Token stealers change the Discord program so that it reports your logins.
       Since version 3.3.0 the tool checks the whole client in Discord, Discord
@@ -190,53 +196,57 @@
       <li><strong>Start file.</strong> <code>discord_desktop_core\index.js</code> is one line in a stock client, and <code>package.json</code> must start it. A changed file is repaired and a copy is saved.</li>
       <li><strong>Archives.</strong> <code>app.asar</code> and <code>core.asar</code> contain a SHA-256 checksum for every file inside. The tool compares them, so a change inside the archive shows.</li>
       <li><strong>Other modules and the start folder.</strong> Injected code in a module such as <code>discord_voice</code>, or a <code>resources\app</code> folder that starts before the real client. All scripts in that folder are read.</li>
-      <li><strong>Programs and DLLs.</strong> Discord signs all of its programs. An unsigned one is asked about, and a Windows system name such as <code>profapi.dll</code> or <code>version.dll</code> is <strong>High</strong>.</li>
+      <li><strong>Programs and DLLs.</strong> Discord signs all of its programs. An unsigned one is left to you, and a Windows system name such as <code>profapi.dll</code> or <code>version.dll</code> is <strong>High</strong>.</li>
       <li><strong>Update address.</strong> A setting that makes Discord take its updates from another server.</li>
     </ul>
     <p>
       Code that sends data to a webhook, watches logins, cards, backup codes or
       QR codes, or asks for the account token is <strong>High</strong>. Known
       client mods such as BetterDiscord and Vencord are <strong>Info</strong>, and
-      an unknown change is asked about. If an archive or a module had to go,
+      an unknown change is left to you. If an archive or a module had to go,
       reinstall Discord from discord.com.
     </p>
-  </section>
-
-  <section>
-    <h2>Wallet programs, borrowed names and disguised Java</h2>
+      </div>
+    </details>
+    <details class="fold">
+      <summary><h2>Wallet programs, borrowed names and disguised Java</h2></summary>
+      <div class="in">
     <p>Version 3.4.0 adds the tricks of the Discord stealers described in 2026:</p>
     <ul>
       <li><strong>Changed wallets.</strong> Skuld, Pentagon and Powercat swap <code>app.asar</code> of Exodus or Atomic Wallet. The tool looks for a webhook in the licence file and for stealer code in the archive, and compares the archive with the checksum inside the wallet program when there is one. The <a href="exodus-atomic-wallet-discord-stealer.html">wallet page</a> explains what to do next.</li>
       <li><strong>Borrowed names.</strong> <a href="windowssystemservice-exe-amcastealer.html">AmcaStealer</a> calls itself Windows System Service, Skuld uses the name of a Realtek audio service, and Powercat that of the display calibration. The tool looks at the signature of the program behind the name. An entry called Google Updater that starts an unsigned program in your user folder is High, and so is a program whose “Microsoft” certificate was made by its own author. The real updaters are signed and pass.</li>
       <li><strong>Disguised Java.</strong> Powercat stores its last stage as <code>mscorlib.dll</code> in the <code>GameDVR</code> folder. The file is really a Java archive, and a Java launcher runs it. The tool reads the first bytes and the file list, not the ending.</li>
-      <li><strong>Locked PC.</strong> HADES blocks browsers and tools, the Windows key and the right-click menu. The policies are removed, and a restore can put them back. A school or company PC can have the same settings, so fewer than three blocked browsers are asked about.</li>
+      <li><strong>Locked PC.</strong> HADES blocks browsers and tools, the Windows key and the right-click menu. The policies are removed, and a restore can put them back. A school or company PC can have the same settings, so fewer than three blocked browsers are left to you.</li>
     </ul>
-  </section>
-
-  <section>
-    <h2>Weakened security settings</h2>
+      </div>
+    </details>
+    <details class="fold">
+      <summary><h2>Weakened security settings</h2></summary>
+      <div class="in">
     <p>Stealers turn protections off first and leave them off. The tool checks and repairs them:</p>
     <ul>
-      <li><strong>Defender exclusions.</strong> Entries for the malware's own files, such as <code>%APPDATA%\Adobe\ARM</code>, <code>WinSysSvc</code> or the fake Java folder, are removed after one yes, together with the broad ones next to them. A whole drive, Downloads, Temp, all <code>.exe</code> files or <code>powershell.exe</code> on the list is asked about, because you may have added it. An exclusion for a single game or project folder is ignored.</li>
+      <li><strong>Defender exclusions.</strong> Entries for the malware's own files, such as <code>%APPDATA%\Adobe\ARM</code>, <code>WinSysSvc</code> or the fake Java folder, are removed with the cleanup, together with the broad ones next to them. A whole drive, Downloads, Temp, all <code>.exe</code> files or <code>powershell.exe</code> on the list is left to you, because you may have added it. An exclusion for a single game or project folder is ignored.</li>
       <li><strong>Cloud protection.</strong> If cloud reporting and sample submission are both off, the tool offers to turn them back on.</li>
-      <li><strong>SmartScreen and blocked tools.</strong> SmartScreen switched off, and Task Manager, Registry Editor or Command Prompt blocked by a policy. The tool asks first, since a school or a company can set this.</li>
+      <li><strong>SmartScreen and blocked tools.</strong> SmartScreen switched off, and Task Manager, Registry Editor or Command Prompt blocked by a policy. The tool leaves that to you, since a school or a company can set this.</li>
       <li><strong>Undo.</strong> The old value is saved in quarantine, and a restore puts it back.</li>
     </ul>
-  </section>
-
-  <section>
-    <h2>Hidden logon hooks and policy scripts</h2>
-    <p>Version 2.11.0 also reads the places that start a program at logon without showing up in the Startup folder or in Task Manager. A confirmed hook is removed after one yes; any other is asked about first:</p>
+      </div>
+    </details>
+    <details class="fold">
+      <summary><h2>Hidden logon hooks and policy scripts</h2></summary>
+      <div class="in">
+    <p>Version 2.11.0 also reads the places that start a program at logon without showing up in the Startup folder or in Task Manager. A confirmed hook is removed with the cleanup; any other is left to you:</p>
     <ul>
       <li><strong>Logon hooks.</strong> <code>UserInitMprLogonScript</code>, the Command Processor <code>AutoRun</code> value, the legacy Windows <code>Load</code> and <code>Run</code> values, and a screen saver stored outside the Windows and Program Files folders.</li>
       <li><strong>Group Policy scripts.</strong> Startup, shutdown, logon and logoff scripts in the local <code>scripts.ini</code> and <code>psscripts.ini</code> files.</li>
       <li><strong>Batch and PowerShell files in Startup.</strong> Earlier versions skipped <code>.bat</code>, <code>.cmd</code> and <code>.ps1</code> files there. One that contains a known pattern is High; your own batch file is a Low note.</li>
-      <li><strong>How they are rated.</strong> A hook is High only when its command, or the script it starts, matches a known pattern. Anything else is Medium, and the tool asks before it removes it. Common shell add-ons such as Clink and Conda are skipped.</li>
+      <li><strong>How they are rated.</strong> A hook is High only when its command, or the script it starts, matches a known pattern. Anything else is Medium, and the tool leaves it to you. Common shell add-ons such as Clink and Conda are skipped.</li>
     </ul>
-  </section>
-
-  <section>
-    <h2>The obfuscation heuristic</h2>
+      </div>
+    </details>
+    <details class="fold">
+      <summary><h2>The obfuscation heuristic</h2></summary>
+      <div class="in">
     <p>
       The reference loader stores the real script as pairs of English words.
       The file looks like prose:
@@ -252,10 +262,11 @@
       spaces in the first 64 KB. Above 0.90, with a file over 200 KB, the file
       is flagged. It does not need to know the dictionary.
     </p>
-  </section>
-
-  <section>
-    <h2>What is not detected</h2>
+      </div>
+    </details>
+    <details class="fold">
+      <summary><h2>What is not detected</h2></summary>
+      <div class="in">
     <ul>
       <li><strong>A new persistence mechanism</strong> that is not in the list above.</li>
       <li><strong>A signed binary</strong> planted in a user folder. The signature check would pass; the location check only fires for <code>AdobeARM</code> and for the Startup folder.</li>
@@ -268,17 +279,18 @@
       <li><strong>An ordinary install one-liner.</strong> A plain <code>irm ... | iex</code> command without hidden or encoded PowerShell, a remote script host or the browser-cache trick is not treated as a ClickFix lure. PowerShell history is checked only in the last 5,000 lines, with multi-line windows only for strong fake verification markers. Script-block traces are missed when logging is disabled or the block is split across multiple 4104 events.</li>
       <li><strong>A repacked editor extension.</strong> New brand names, new endpoint strings or markers outside the first and last 256 KB of <code>extension.js</code> are not matched. Brand folder matches are name-based.</li>
       <li><strong>A fake AI domain that left the DNS cache.</strong> Those domains are reported from the DNS cache only and are never added to the hosts block or firewall rules.</li>
-      <li><strong>A clean repacked browser extension.</strong> Family matching uses names, manifest metadata and the first and last 128 KB of up to 40 JavaScript files per installed extension. New brands, new endpoints or markers outside those edges are not matched. The policy check covers the listed browser keys and Firefox <code>policies.json</code>, not every Chromium fork, and an official store-installed extension is only asked about unless it matches the family.</li>
+      <li><strong>A clean repacked browser extension.</strong> Family matching uses names, manifest metadata and the first and last 128 KB of up to 40 JavaScript files per installed extension. New brands, new endpoints or markers outside those edges are not matched. The policy check covers the listed browser keys and Firefox <code>policies.json</code>, not every Chromium fork, and an official store-installed extension is only listed unless it matches the family.</li>
       <li><strong>A Discord archive that was packed again.</strong> The checksums are part of the archive, so a careful attacker can renew them. The search for stealer code still applies, unless that code is hidden as well.</li>
       <li><strong>A wallet without a built-in checksum.</strong> If the wallet program does not contain the checksum of its archive, only known stealer code and the licence file are checked. Other desktop wallets and browser wallets are not covered.</li>
       <li><strong>A borrowed name from another company.</strong> The list holds only the names malware borrows most often. Malware with an invented name is only found by its other traits.</li>
       <li><strong>Hidden exclusions.</strong> Defender exclusions can only be read in an administrator window and while Defender is on.</li>
-      <li><strong>Domain-managed logon scripts.</strong> The logon hook check reads the current user and the local policy files. Scripts pushed by a company domain are not listed, and a hook you or your administrator set is Medium: the tool asks, and the default is no.</li>
+      <li><strong>Domain-managed logon scripts.</strong> The logon hook check reads the current user and the local policy files. Scripts pushed by a company domain are not listed, and a hook you or your administrator set is Medium and not ticked.</li>
     </ul>
-  </section>
-
-  <section>
-    <h2>Adding a variant</h2>
+      </div>
+    </details>
+    <details class="fold">
+      <summary><h2>Adding a variant</h2></summary>
+      <div class="in">
     <p>If you have a sample that is not detected:</p>
     <ol class="steps">
       <li>Run the tool normally. The deep sweep is part of every scan. The readable report is <code>report.html</code> in the quarantine folder, and the JSON report is written next to it as <code>report.json</code>.</li>
@@ -290,10 +302,11 @@
       <code>src/MrBeast-Discord-Scam-Remover.ps1</code>. A new persistence
       location gets its own check function and a test.
     </p>
-  </section>
-
-  <section>
-    <h2>Reporting a false positive</h2>
+      </div>
+    </details>
+    <details class="fold">
+      <summary><h2>Reporting a false positive</h2></summary>
+      <div class="in">
     <p>
       More useful than a new detection. Open an
       <a href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/issues">issue</a>
@@ -302,28 +315,25 @@
       per-user installs under <code>%LOCALAPPDATA%\Programs</code> and signed
       software, but no heuristic is perfect.
     </p>
-  </section>
-
-  <section>
-    <h2>Keep reading</h2>
-    <p>
-      <a href="discord-account-sent-mrbeast-scam.html">My Discord account sent a MrBeast scam message</a> ·
-      <a href="remove-mrbeast-discord-scam.html">How to remove the MrBeast Discord scam malware</a> ·
-      <a href="adobearm-s836-removal.html">AdobeARM.exe, S836.ps1 and curandle.txt explained</a> ·
-      <a href="windowssystemservice-exe-amcastealer.html">WindowsSystemService.exe and AmcaStealer</a> ·
-      <a href="exodus-atomic-wallet-discord-stealer.html">Exodus and Atomic Wallet</a> ·
-      <a href="mrbeast-discord-scam-analysis.html">Full chain analysis with hashes</a> ·
-      <a href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/releases/latest">Download the latest release</a>
-    </p>
+      </div>
+    </details>
   </section>
 
 </main>
 
 <footer>
   <div class="wrap">
-    <p><a href="index.html">Home</a> · <a href="remove-mrbeast-discord-scam.html">Removal guide</a> · <a href="discord-account-sent-mrbeast-scam.html">Account recovery</a> · <a href="adobearm-s836-removal.html">AdobeARM files</a> · <a href="windowssystemservice-exe-amcastealer.html">WindowsSystemService.exe</a> · <a href="exodus-atomic-wallet-discord-stealer.html">Exodus and Atomic</a> · <a href="mrbeast-discord-scam-analysis.html">Full analysis</a> · <a href="mrbeast-discord-scam-variants.html">Variants</a></p>
-    <p>MrBeast Discord Scam Remover · MIT license · 2026 · maintained by <a href="https://github.com/Pace1337">Pace1337</a></p>
-    <p>The tool targets one malware family. It is not an antivirus and it cannot clean other infections or restore stolen credentials.</p>
+    <ul class="links">
+      <li><a href="index.html">Home</a></li>
+      <li><a href="remove-mrbeast-discord-scam.html">Removal guide</a></li>
+      <li><a href="discord-account-sent-mrbeast-scam.html">Account recovery</a></li>
+      <li><a href="adobearm-s836-removal.html">AdobeARM files</a></li>
+      <li><a href="windowssystemservice-exe-amcastealer.html">WindowsSystemService.exe</a></li>
+      <li><a href="exodus-atomic-wallet-discord-stealer.html">Exodus and Atomic</a></li>
+      <li><a href="mrbeast-discord-scam-analysis.html">Full analysis</a></li>
+    </ul>
+    <p>Made by <a href="https://github.com/Pace1337">Pace1337</a>. MIT license. It knows one scam and is not an antivirus.</p>
+    <p>Not affiliated with MrBeast, Discord, Adobe, Exodus, Atomic Wallet or Microsoft. The scammers use these names without permission.</p>
   </div>
 </footer>
 
@@ -339,15 +349,39 @@
       "dateModified": "2026-12-28",
       "inLanguage": "en",
       "mainEntityOfPage": "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/mrbeast-discord-scam-variants.html",
-      "author": { "@type": "Person", "name": "Pace1337", "url": "https://github.com/Pace1337" },
-      "publisher": { "@type": "Person", "name": "Pace1337", "url": "https://github.com/Pace1337" },
-      "about": ["MrBeast Discord scam variants", "malware detection", "PowerShell loader", "AdobeARM", "Startup persistence"]
+      "author": {
+        "@type": "Person",
+        "name": "Pace1337",
+        "url": "https://github.com/Pace1337"
+      },
+      "publisher": {
+        "@type": "Person",
+        "name": "Pace1337",
+        "url": "https://github.com/Pace1337"
+      },
+      "about": [
+        "MrBeast Discord scam variants",
+        "malware detection",
+        "PowerShell loader",
+        "AdobeARM",
+        "Startup persistence"
+      ]
     },
     {
       "@type": "BreadcrumbList",
       "itemListElement": [
-        { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/" },
-        { "@type": "ListItem", "position": 2, "name": "Variants and detection", "item": "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/mrbeast-discord-scam-variants.html" }
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Variants and detection",
+          "item": "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/mrbeast-discord-scam-variants.html"
+        }
       ]
     }
   ]

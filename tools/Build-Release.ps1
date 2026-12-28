@@ -5,7 +5,7 @@
 #
 # CI passes the version from the tag. Locally, the default is fine.
 param(
-    [string]$Version = '3.4.0'
+    [string]$Version = '4.0.0'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -28,65 +28,59 @@ Copy-Item -LiteralPath (Join-Path $root 'src\MrBeast-Discord-Scam-Remover.ps1') 
 Copy-Item -LiteralPath (Join-Path $root 'guides\MRBEAST-DISCORD-SCAM-REMOVAL.md') -Destination (Join-Path $stage 'MRBEAST-DISCORD-SCAM-REMOVAL.md')
 
 $readme = @'
-MrBeast Discord Scam Remover 3.4.0
+MrBeast Discord Scam Remover 4.0.0
 by Pace1337
 
-Double-click MrBeast-Discord-Scam-Remover.cmd.
 
-Windows will ask for administrator rights. The tool scans the machine and shows
-what it found. Nothing changes until you answer its questions:
+HOW TO USE IT
 
-1. Confirmed infection. One yes stops the malware, moves its files to
-   quarantine, removes its scheduled tasks, Run values, logon hooks and
-   extensions, and repairs what it changed: the Discord loader,
-   project files, browser shortcuts, the hosts file and Windows settings.
-2. Items that could be yours, such as an unsigned program or a service in a
-   user folder. The tool asks about each one. The default is no.
-3. Leftover traces: the pasted command in your history and bad domains in the
-   DNS cache.
+  1. Double-click MrBeast-Discord-Scam-Remover.cmd
+     Windows asks for administrator rights. Allow it.
 
-A question only appears when there is something to ask. Everything is backed up
-first in:
+  2. Press "Check this PC"
+     It takes 2 to 5 minutes and changes nothing.
 
-    %USERPROFILE%\MrBeastScam_Quarantine
+  3. Look at the colour
+     Yellow  it is still checking, or something deserves a look
+     Red     it found the malware. Press "Fix".
+     Green   it found nothing.
 
-Then the tool re-runs its removal checks and opens that folder, so you can read
-report.html in a browser, or the list in README.txt and manifest.csv. The last
-question is whether to delete the folder for good. The default is no. If you
-keep it, running the tool again will offer to put everything back. Restore
-checks each backup against the manifest hash. A cleared clipboard copy stays in
-the folder and is never put back. A stopped process, the DNS cache and Windows
-Defender have nothing to put back.
+  4. Restart the PC and check again.
 
-What it covers: the MrBeast loader and AdobeARM implant, a modified Discord
-client, a changed Exodus or Atomic wallet program, stealers that pose as
-Windows, Realtek or Microsoft programs, Java malware disguised as a DLL,
-ClickFix lures on the clipboard and in your history, fake AI coding editor
-extensions, hijacked browser extensions, policies and shortcuts, and the
-giveaway kit programs. It also reads hidden logon hooks such as logon scripts,
-AutoRun and local Group Policy scripts, and repairs settings that malware
-changes: Windows Defender exclusions, blocked browsers and a dead Windows key.
+  5. Change your passwords from your phone. Email first, then Discord.
+     The thief stays logged in until you log out every device.
 
-If you have a crypto wallet on this PC, do not open it before the scan is done.
+If you have a crypto wallet on this PC, do not open it before the check is done.
 
-In an administrator window, the cleanup also blocks five known C2 addresses in
-Windows Firewall and 27 known C2 domains in a marked section of the hosts file.
 
-Prefetch, BAM and the PowerShell event log are evidence. They are reported and
-left alone.
+GOOD TO KNOW
 
-Removing the malware does not log the attacker out. Reboot, run the tool again,
-then change your passwords from another device and revoke every session.
+- What is certainly part of the infection is ticked for you. What could be
+  yours is not. You decide before anything changes.
 
-There are no switches to remember.
+- Everything is backed up first in %USERPROFILE%\MrBeastScam_Quarantine
+  "Put everything back" on the start screen undoes the cleanup.
 
-Requirements: Windows 10 or 11, Windows PowerShell 5.1 (already installed).
+- Three things have no backup, because there is nothing to save: a program
+  that was stopped, the DNS cache and the state of Windows Defender. A scam
+  command that was wiped from the clipboard is never put back.
 
-If Windows shows a SmartScreen warning because the file came from the
-internet: More info, then Run anyway. Or right-click the .zip, Properties,
-Unblock before extracting.
+- The cleanup also blocks five known addresses in Windows Firewall and 27 known
+  domains in a marked section of the hosts file.
 
-This is a defensive tool. It never runs anything it finds.
+- The tool never goes online and never runs anything it finds.
+
+- It knows this one scam and its relatives. It is not an antivirus.
+
+
+IF WINDOWS SHOWS A BLUE WARNING
+
+  More info, then Run anyway. Or right-click the zip, Properties, tick Unblock,
+  and extract it again.
+
+
+Works on Windows 10 and 11. Nothing to install.
+The full guide is in MRBEAST-DISCORD-SCAM-REMOVAL.md, next to this file.
 '@
 
 Set-Content -LiteralPath (Join-Path $stage 'README.txt') -Value $readme -Encoding ASCII

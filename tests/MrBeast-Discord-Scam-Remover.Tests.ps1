@@ -82,7 +82,7 @@ Describe 'MrBeastScamRemover engine' {
     }
 
     It 'always runs the deep sweep' {
-        $content | Should -Match '(?m)^\s*Test-DeepSweep\s*$'
+        $script:ScanSteps[-1][0] | Should -Be 'Test-DeepSweep'
         $content | Should -Not -Match 'if\s*\(\s*\$Deep\s*\)'
     }
 
@@ -3594,6 +3594,190 @@ Describe 'Cleanup verification' {
     }
 }
 
+Describe 'The window' {
+
+    BeforeAll {
+        [void](Test-WindowSupport)
+
+        function New-WindowFinding {
+            param([string]$Title, [string]$Tier = '', [string]$Severity = 'High', [string]$Action = 'Quarantine')
+            [pscustomobject]@{
+                Rule = 'TEST'; Severity = $Severity; Category = 'File'; Title = $Title; Target = ('C:\x\' + $Title); Detail = 'detail'; Evidence = ''; Sha256 = ''
+                Removable = [bool]$Tier; Action = $Action; ActionLabel = 'move to quarantine'; Tier = $Tier; Data = @{}
+            }
+        }
+        function New-TestLink {
+            [hashtable]::Synchronized(@{
+                Queue = New-Object 'System.Collections.Concurrent.ConcurrentQueue[object]'; Reply = New-Object Threading.AutoResetEvent $false
+                Answer = 'N'; Findings = @(); Outcome = $null; Recovery = ''; Files = 0; Finished = ''
+            })
+        }
+    }
+
+    BeforeEach {
+        $script:Ui           = New-TestLink
+        $script:Findings     = New-Object System.Collections.Generic.List[object]
+        $script:Actions      = New-Object System.Collections.Generic.List[object]
+        $script:CheckBuffer  = New-Object System.Collections.Generic.List[object]
+        $script:Targets      = @{}
+        $script:Declined     = @{}
+        $script:CheckOpen    = $false
+        $script:SilentScan   = $false
+        $script:SavedSteps   = $script:ScanSteps
+    }
+
+    AfterEach {
+        if ($script:App -and $script:App.Window) { $script:App.Window.Close() }
+        $script:App        = $null
+        $script:Ui         = $null
+        $script:CanPrompt  = $false
+        $script:SilentScan = $false
+        $script:ScanSteps  = $script:SavedSteps
+    }
+
+    It 'runs every check once and shows it under a known area' {
+        $names = @($script:ScanSteps | ForEach-Object { $_[0] })
+        $names.Count | Should -Be 30
+        @($names | Sort-Object -Unique).Count | Should -Be 30
+        $areas = @($script:AreaList | ForEach-Object { $_[0] })
+        foreach ($step in $script:ScanSteps) {
+            Get-Command -Name $step[0] -CommandType Function -ErrorAction SilentlyContinue | Should -Not -BeNullOrEmpty -Because "$($step[0]) must exist"
+            $areas | Should -Contain $step[1]
+            $step[2] | Should -BeGreaterThan 0
+        }
+        foreach ($check in $script:VerificationChecks) { $names | Should -Contain $check }
+    }
+
+    It 'has every part the code asks for' {
+        ([xml]$script:WindowXaml).DocumentElement.LocalName | Should -Be 'Window'
+        ([xml]$script:CardXaml).DocumentElement.LocalName | Should -Be 'Border'
+        ([xml]$script:AreaXaml).DocumentElement.LocalName | Should -Be 'Border'
+        $names = @([regex]::Matches($script:WindowXaml, 'x:Name="(\w+)"') | ForEach-Object { $_.Groups[1].Value })
+        $region = [regex]::Match($content, '(?s)#region window\r?\n.+?#endregion').Value
+        foreach ($match in [regex]::Matches($region, '(?:App\.Part|\$parts?)\.([A-Z]\w+)')) {
+            if ($match.Groups[1].Value -in @('Visibility', 'BeginAnimation')) { continue }
+            $names | Should -Contain $match.Groups[1].Value
+        }
+    }
+
+    It 'never hides its own console' {
+        $starter = [regex]::Match($content, '(?s)function Start-Elevated \{.+?\n\}').Value
+        $starter | Should -Match "WindowStyle = 'Minimized'"
+        $starter | Should -Not -Match 'Hidden'
+    }
+
+    It 'asks through the window and waits for the answer' {
+        $script:CanPrompt = $true
+        $script:Ui.Answer = 'Y'
+        [void]$script:Ui.Reply.Set()
+        Get-Answer 'Close Discord now?' 'N' | Should -Be 'Y'
+        $message = $null
+        $script:Ui.Queue.TryDequeue([ref]$message) | Should -BeTrue
+        $message.Kind | Should -Be 'Ask'
+        $message.Data.Question | Should -Be 'Close Discord now?'
+    }
+
+    It 'reports a scan as finished only when every check ran' {
+        function Test-WindowOne { Add-Finding -Rule 'X' -Severity Info -Category File -Title 'one' -Target 'C:\one' }
+        function Test-WindowTwo { throw 'boom' }
+        $script:ScanSteps = @(, @('Test-WindowOne', 'Files', 1))
+        Invoke-UiJob -Name 'Scan'
+        $script:Ui.Finished | Should -Be 'Scan'
+        $script:Ui.Findings.Count | Should -Be 1
+
+        $script:Ui.Finished = ''
+        $script:ScanSteps = @(@('Test-WindowOne', 'Files', 1), @('Test-WindowTwo', 'Files', 1))
+        { Invoke-UiJob -Name 'Scan' } | Should -Throw
+        $script:Ui.Finished | Should -Be ''
+        $script:Ui.Findings.Count | Should -Be 0
+    }
+
+    It 'removes only what was ticked and remembers the rest' {
+        foreach ($name in 'a', 'b', 'c') { $script:Findings.Add((New-WindowFinding $name 'Fix')) }
+        Mock Invoke-Repair { [pscustomobject]@{ Handled = $Accepted.Count; Names = @($Accepted | ForEach-Object { $_.Title }) } }
+        Invoke-UiJob -Name 'Repair' -Argument @(0, 2)
+        $script:Ui.Outcome.Names | Should -Be @('a', 'c')
+        $script:Declined.Count | Should -Be 1
+        $script:Declined.ContainsKey((Get-FindingKey 'TEST' 'C:\x\b')) | Should -BeTrue
+
+        { Invoke-UiJob -Name 'Repair' -Argument @() } | Should -Throw
+    }
+
+    It 'does not call an interrupted removal a success' {
+        $script:Findings.Add((New-WindowFinding 'a' 'Fix'))
+        Mock Invoke-Repair { }
+        { Invoke-UiJob -Name 'Repair' -Argument @(0) } | Should -Throw
+        $script:Ui.Finished | Should -Be ''
+    }
+
+    # The launcher always starts Windows PowerShell, so the window is tested there.
+    Context 'screens' -Skip:($PSVersionTable.PSEdition -ne 'Desktop') {
+
+        BeforeEach {
+            [void](New-AppWindow)
+        }
+
+        It 'turns red, ticks the infection and leaves the rest to the user' {
+            $script:Ui.Findings = @((New-WindowFinding 'bad' 'Fix'), (New-WindowFinding 'maybe' 'Review' 'Medium'), (New-WindowFinding 'trace' 'Trace' 'Low'), (New-WindowFinding 'note' '' 'Info'))
+            Show-ScanResult
+            $script:App.Part.ResultTitle.Text | Should -Be '1 threat found'
+            $script:App.Part.ResultMain.Content | Should -Be 'Fix 2 items'
+            $script:App.Cards.Count | Should -Be 3
+            @($script:App.Cards | Where-Object { $_.IsChecked } | ForEach-Object { $_.Tag.Title }) | Should -Be @('bad', 'trace')
+        }
+
+        It 'cannot remove anything while nothing is ticked' {
+            $script:Ui.Findings = @((New-WindowFinding 'maybe' 'Review' 'Medium'))
+            Show-ScanResult
+            $script:App.Part.ResultTitle.Text | Should -Be 'No sign of the scam'
+            $script:App.Part.ResultMain.IsEnabled | Should -BeFalse
+        }
+
+        It 'says clean only without findings to act on' {
+            $script:Ui.Findings = @((New-WindowFinding 'note' '' 'Info'))
+            Show-ScanResult
+            $script:App.Part.ResultTitle.Text | Should -Be 'This PC is clean'
+            $script:Ui.Findings = @((New-WindowFinding 'stuck' '' 'High'))
+            Show-ScanResult
+            $script:App.Part.ResultTitle.Text | Should -Be '1 threat found'
+        }
+
+        It 'shows an error when a job stops halfway' {
+            $script:App.JobName = 'Scan'
+            $shell = [powershell]::Create()
+            [void]$shell.AddScript('1')
+            $script:App.Job = @{ Shell = $shell; Wait = $shell.BeginInvoke() }
+            Complete-AppJob
+            $script:App.Part.ResultTitle.Text | Should -Be 'That did not work'
+        }
+
+        It 'treats names from malware as plain text' {
+            $name = '<Button Content="{x:Null}"/> & {Binding Path=x}'
+            Add-AppCard -Title $name -Place $name -More $name
+            $card = $script:App.Part.Cards.Children[0]
+            $card.FindName('CardTitle').Text | Should -Be $name
+            $card.FindName('CardMore').Text | Should -Be $name
+        }
+
+        It 'says what is left when the removal was not complete' {
+            $script:Ui.Outcome = [pscustomobject]@{
+                Handled = 1; Infected = $true; Clean = $false; High = 1; Checks = 26; Reinstall = $false; Wallet = $false; Folder = ''; Report = ''; Guide = ''; Lines = @()
+                Remaining = @([pscustomobject]@{ Title = 'left'; Target = 'C:\left'; Detail = 'in use' })
+            }
+            Show-RepairResult
+            $script:App.Part.ResultTitle.Text | Should -Be '1 item is still here'
+            $script:App.Part.DeleteBackup.Visibility | Should -Be 'Visible'
+        }
+
+        It 'puts the focus on the safe answer' {
+            Show-AppSheet -Title 'Delete the backup for good?' -Text 'x' -Accept 'Delete it' -Refuse 'Keep it' -OnYes { $script:Declined['yes'] = 1 }
+            $script:App.Part.Sheet.Visibility | Should -Be 'Visible'
+            $script:App.Part.SheetNo.Content | Should -Be 'Keep it'
+            $script:App.OnNo | Should -BeNullOrEmpty
+        }
+    }
+}
+
 Describe 'Launcher' {
 
     It 'exists' {
@@ -3665,6 +3849,40 @@ Describe 'Repository files' {
         $indexContent | Should -Not -Match 'og\.png'
     }
 
+    It 'finds every picture the README shows' {
+        $readmeText = Get-Content -LiteralPath $readme -Raw
+        $pictures = @([regex]::Matches($readmeText, 'src="(docs/[^"]+)"') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+        $pictures.Count | Should -BeGreaterThan 3
+        foreach ($picture in $pictures) { Test-Path -LiteralPath (Join-Path $root $picture) | Should -BeTrue -Because "the README shows $picture" }
+    }
+
+    It 'ships pictures that look the same on every computer' {
+        foreach ($picture in Get-ChildItem -LiteralPath (Join-Path $root 'docs\img') -File) {
+            $picture.Extension | Should -Be '.svg'
+            $text = Get-Content -LiteralPath $picture.FullName -Raw -Encoding UTF8
+            { [xml]$text } | Should -Not -Throw -Because "$($picture.Name) must be valid"
+            $text | Should -Not -Match '<text|<script|<image|font-family' -Because "$($picture.Name) must not depend on fonts or other files"
+            Test-Path -LiteralPath (Join-Path $root ('tools\artwork\' + $picture.Name)) | Should -BeTrue -Because "$($picture.Name) needs its source"
+        }
+    }
+
+    It 'says the same version everywhere' {
+        $version = $script:Version
+        foreach ($place in @(
+            @('tools\Build-Release.ps1', "Version = '$version'"),
+            @('tools\Build-Release.ps1', "MrBeast Discord Scam Remover $version"),
+            @('guides\MRBEAST-DISCORD-SCAM-REMOVAL.md', "Remover-$version.zip"),
+            @('docs\index.html', "Version $version"),
+            @('docs\index.html', "`"softwareVersion`": `"$version`""),
+            @('docs\remove-mrbeast-discord-scam.html', "Remover-$version.zip"),
+            @('docs\llms.txt', "Current version: $version"),
+            @('CHANGELOG.md', "## $version - ")
+        )) {
+            $text = Get-Content -LiteralPath (Join-Path $root $place[0]) -Raw -Encoding UTF8
+            $text.Contains($place[1]) | Should -BeTrue -Because "$($place[0]) must say $($place[1])"
+        }
+    }
+
     It 'does not show command-line switches in the README' {
         $readmeContent = Get-Content -LiteralPath $readme -Raw
         $readmeContent | Should -Not -Match 'MrBeast-Discord-Scam-Remover\.cmd\s+-'
@@ -3705,7 +3923,7 @@ Describe 'Website' {
     It 'has no broken local links' {
         foreach ($page in Get-ChildItem -LiteralPath $docs -Filter *.html) {
             $text = Get-Content -LiteralPath $page.FullName -Raw
-            foreach ($match in [regex]::Matches($text, 'href="([^"#]+)"')) {
+            foreach ($match in [regex]::Matches($text, '(?:href|src)="([^"#]+)"')) {
                 $href = $match.Groups[1].Value
                 if ($href -match '^(https?:|mailto:)') { continue }
                 Test-Path -LiteralPath (Join-Path $docs $href) | Should -BeTrue -Because "$($page.Name) links to $href"

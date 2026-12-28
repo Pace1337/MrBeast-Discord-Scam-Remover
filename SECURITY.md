@@ -15,11 +15,11 @@ Out of scope:
 
 - Requests to add offensive capability.
 - Requests to remove detection for a specific sample.
-- "Is this file malware?" questions. Open a discussion instead.
+- "Is this file malware?" questions. Open a [discussion](https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/discussions) instead.
 
 ## Reporting
 
-Open a private security advisory on GitHub, or open an issue if the report does not contain sensitive data.
+Open a [private security advisory](https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/security/advisories/new), or open an issue if the report does not contain sensitive data.
 
 Include:
 

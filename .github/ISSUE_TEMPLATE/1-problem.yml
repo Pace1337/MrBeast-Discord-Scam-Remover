@@ -1,0 +1,35 @@
+name: Something does not work
+description: The tool stops, shows an error or does something it should not do.
+title: "[Problem] "
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you press, and what did the window say?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: It is next to the name at the top of the window.
+      placeholder: 4.0.0
+    validations:
+      required: true
+  - type: dropdown
+    id: windows
+    attributes:
+      label: Windows
+      options:
+        - Windows 11
+        - Windows 10
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Text from the report or the error
+      description: Remove your user name and anything private first.
+      render: text

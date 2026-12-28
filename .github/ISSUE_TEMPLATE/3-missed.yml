@@ -1,0 +1,27 @@
+name: It missed something
+description: You found malware from this scam that the tool does not see.
+title: "[Missed] "
+body:
+  - type: markdown
+    attributes:
+      value: "**Do not attach the file.** A hash and the path are enough to add a rule."
+  - type: textarea
+    id: sample
+    attributes:
+      label: The file or entry
+      value: |
+        SHA-256:
+        Size:
+        Path:
+        First seen:
+        Starts with Windows through:
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: link
+    attributes:
+      label: What connects it to the scam?
+      description: For example the fake giveaway page, the pasted command, or a public analysis.
+    validations:
+      required: true

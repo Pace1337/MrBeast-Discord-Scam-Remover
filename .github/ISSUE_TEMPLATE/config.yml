@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: My account still sends the scam
+    url: https://pace1337.github.io/MrBeast-Discord-Scam-Remover/discord-account-sent-mrbeast-scam.html
+    about: How to throw the thief out of your Discord account, step by step.
+  - name: Ask a question
+    url: https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/discussions
+    about: Not sure what a result means? Ask here.
+  - name: Report a security problem in the tool
+    url: https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/security/advisories/new
+    about: Private. Only the maintainer can read it.

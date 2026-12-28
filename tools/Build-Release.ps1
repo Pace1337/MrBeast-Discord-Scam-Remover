@@ -5,7 +5,7 @@
 #
 # CI passes the version from the tag. Locally, the default is fine.
 param(
-    [string]$Version = '3.3.0'
+    [string]$Version = '3.4.0'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -25,10 +25,10 @@ New-Item -ItemType Directory -Path $stage -Force | Out-Null
 
 Copy-Item -LiteralPath (Join-Path $root 'MrBeast-Discord-Scam-Remover.cmd')      -Destination $stage
 Copy-Item -LiteralPath (Join-Path $root 'src\MrBeast-Discord-Scam-Remover.ps1')  -Destination $stage
-Copy-Item -LiteralPath (Join-Path $root 'docs\MRBEAST-DISCORD-SCAM-REMOVAL.md') -Destination (Join-Path $stage 'MRBEAST-DISCORD-SCAM-REMOVAL.md')
+Copy-Item -LiteralPath (Join-Path $root 'guides\MRBEAST-DISCORD-SCAM-REMOVAL.md') -Destination (Join-Path $stage 'MRBEAST-DISCORD-SCAM-REMOVAL.md')
 
 $readme = @'
-MrBeast Discord Scam Remover 3.3.0
+MrBeast Discord Scam Remover 3.4.0
 by Pace1337
 
 Double-click MrBeast-Discord-Scam-Remover.cmd.
@@ -59,11 +59,15 @@ the folder and is never put back. A stopped process, the DNS cache and Windows
 Defender have nothing to put back.
 
 What it covers: the MrBeast loader and AdobeARM implant, a modified Discord
-client, ClickFix lures on the clipboard and in your history, fake AI coding
-editor extensions, fake Java runtime DLLs, hijacked browser extensions,
-policies and shortcuts, and the giveaway kit programs. It also reads hidden
-logon hooks such as logon scripts, AutoRun and local Group Policy scripts, and
-repairs Windows Defender exclusions and other settings that malware weakens.
+client, a changed Exodus or Atomic wallet program, stealers that pose as
+Windows, Realtek or Microsoft programs, Java malware disguised as a DLL,
+ClickFix lures on the clipboard and in your history, fake AI coding editor
+extensions, hijacked browser extensions, policies and shortcuts, and the
+giveaway kit programs. It also reads hidden logon hooks such as logon scripts,
+AutoRun and local Group Policy scripts, and repairs settings that malware
+changes: Windows Defender exclusions, blocked browsers and a dead Windows key.
+
+If you have a crypto wallet on this PC, do not open it before the scan is done.
 
 In an administrator window, the cleanup also blocks five known C2 addresses in
 Windows Firewall and 27 known C2 domains in a marked section of the hosts file.

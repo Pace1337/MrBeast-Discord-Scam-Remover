@@ -45,7 +45,7 @@
     <a class="btn btn-primary" href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/releases/latest">Download the remover</a>
     <a class="btn btn-ghost" href="remove-mrbeast-discord-scam.html">Step-by-step removal guide</a>
   </div>
-  <p class="meta">By <a href="https://github.com/Pace1337">Pace1337</a> · Published <time datetime="2026-12-14">December 14, 2026</time> · Updated <time datetime="2026-12-25">December 25, 2026</time> · Detection notes</p>
+  <p class="meta">By <a href="https://github.com/Pace1337">Pace1337</a> · Published <time datetime="2026-12-14">December 14, 2026</time> · Updated <time datetime="2026-12-28">December 28, 2026</time> · Detection notes</p>
 
   <section>
     <h2>What changes between variants</h2>
@@ -83,7 +83,7 @@
           <tr><th>Layer</th><th>What it looks for</th><th>Weight</th></tr>
         </thead>
         <tbody>
-          <tr><td>Known hash</td><td>The four samples from the analysis, and six of VVS Stealer, NyxStealer and Cipher</td><td>Absolute</td></tr>
+          <tr><td>Known hash</td><td>The four samples from the analysis, and 18 of stealers that change Discord or a wallet: VVS Stealer, NyxStealer, Cipher, SILENT, AmcaStealer, Powercat and Skuld</td><td>Absolute</td></tr>
           <tr><td>Exact size</td><td>5,938,176 bytes, 581,335 bytes</td><td>High</td></tr>
           <tr><td>Filename</td><td><code>[A-Z]\d{3}\.ps1</code> in a temp folder</td><td>Strong</td></tr>
           <tr><td>Script content</td><td><code>ScriptBlock::Create</code>, <code>VirtualAlloc</code> + <code>CreateThread</code>, <code>DownloadData</code>, <code>AesManaged</code> + <code>FromBase64String</code>, <code>GetConsoleWindow</code> + <code>ShowWindow</code>, <code>TR1991</code></td><td>Strong</td></tr>
@@ -98,8 +98,12 @@
           <tr><td>Fake Java runtime sideload</td><td><code>jli.dll</code> in <code>%TEMP%</code> folders named <code>&lt;prefix&gt;_&lt;hex&gt;</code> or <code>&lt;prefix&gt;-&lt;hex&gt;</code>: known fake hash or unsigned</td><td>Known hash or unsigned: High, DLL quarantined. Signed DLL and sibling files: asked about. <code>javaw</code> or <code>java</code> running from that folder: High, stopped</td></tr>
           <tr><td>Fake AI domains</td><td>Geaix/Alpme delivery and C2 domains in the DNS cache</td><td>Low trace; not added to hosts or firewall</td></tr>
           <tr><td>Discord client</td><td>Start file, modules, <code>app.asar</code> and <code>core.asar</code> with their own checksums, <code>resources\app</code>, unsigned programs, system DLL names, update address</td><td>Stealer code or a system DLL name: High. Any other change: asked about. Known mods: Info</td></tr>
-          <tr><td>Stolen data</td><td><code>&lt;user&gt;_vault.zip</code>, work folders of NyxStealer, Cipher and SILENT, folders and zips sorted into passwords, cookies, tokens, autofill, cards and history</td><td>Known name or four kinds of data: High. Three kinds: asked about</td></tr>
+          <tr><td>Stolen data</td><td><code>&lt;user&gt;_vault.zip</code>, work folders of NyxStealer, Cipher, SILENT, AmcaStealer, SakuraCraft, Skuld, HADES and Powercat, folders and zips sorted into passwords, cookies, tokens, autofill, cards and history</td><td>Known name or four kinds of data: High. Three kinds: asked about</td></tr>
           <tr><td>Startup copy</td><td>Unsigned program in the Startup folder: known hash, or a packed Python program</td><td>Known hash, or packed Python on a PC with a changed Discord: High. Otherwise asked about</td></tr>
+          <tr><td>Wallet programs</td><td>Exodus and Atomic Wallet: licence file, <code>app.asar</code>, extra start folder, system DLL names</td><td>A webhook or known stealer code: High, removed. Only a wrong checksum: asked about</td></tr>
+          <tr><td>Borrowed names</td><td>Autostart entries and tasks named after Microsoft, Google, Adobe, Discord, NVIDIA, Realtek or CCleaner that start a program from a user folder, and self-made certificates with such a name</td><td>Known stealer entry, forged certificate, or a program the named company did not sign: High. An unsigned program that only says it is from Microsoft: asked about</td></tr>
+          <tr><td>Disguised Java</td><td>A Java archive with the ending of a program or DLL, and Java started with such a file</td><td>High, stopped and quarantined</td></tr>
+          <tr><td>Blocked browsers and desktop</td><td><code>DisallowRun</code>, <code>NoWinKeys</code>, <code>NoViewContextMenu</code>, <code>NoSetTaskbar</code>, <code>NoTrayItemsDisplay</code>, <code>HideIcons</code> and a <code>Scancode Map</code> that kills the Windows key</td><td>Three blocked browsers: High, removed. Otherwise asked about</td></tr>
           <tr><td>Redirected Windows programs</td><td><code>ms-settings</code>, <code>mscfile</code> and <code>exefile</code> commands and a <code>windir</code> value for the current user</td><td>High, removed</td></tr>
           <tr><td>Known processes</td><td>Running <code>Berok.exe</code> or <code>Retev.exe</code></td><td>High, stopped</td></tr>
           <tr><td>Scheduled tasks</td><td>Commands from user-writable folders or with a long encoded argument</td><td>Asked about; hidden or encoded command lines are scored High and removed</td></tr>
@@ -176,6 +180,51 @@
   </section>
 
   <section>
+    <h2>Discord client check</h2>
+    <p>
+      Token stealers change the Discord program so that it reports your logins.
+      Since version 3.3.0 the tool checks the whole client in Discord, Discord
+      PTB, Canary and Development, not just one file:
+    </p>
+    <ul>
+      <li><strong>Start file.</strong> <code>discord_desktop_core\index.js</code> is one line in a stock client, and <code>package.json</code> must start it. A changed file is repaired and a copy is saved.</li>
+      <li><strong>Archives.</strong> <code>app.asar</code> and <code>core.asar</code> contain a SHA-256 checksum for every file inside. The tool compares them, so a change inside the archive shows.</li>
+      <li><strong>Other modules and the start folder.</strong> Injected code in a module such as <code>discord_voice</code>, or a <code>resources\app</code> folder that starts before the real client. All scripts in that folder are read.</li>
+      <li><strong>Programs and DLLs.</strong> Discord signs all of its programs. An unsigned one is asked about, and a Windows system name such as <code>profapi.dll</code> or <code>version.dll</code> is <strong>High</strong>.</li>
+      <li><strong>Update address.</strong> A setting that makes Discord take its updates from another server.</li>
+    </ul>
+    <p>
+      Code that sends data to a webhook, watches logins, cards, backup codes or
+      QR codes, or asks for the account token is <strong>High</strong>. Known
+      client mods such as BetterDiscord and Vencord are <strong>Info</strong>, and
+      an unknown change is asked about. If an archive or a module had to go,
+      reinstall Discord from discord.com.
+    </p>
+  </section>
+
+  <section>
+    <h2>Wallet programs, borrowed names and disguised Java</h2>
+    <p>Version 3.4.0 adds the tricks of the Discord stealers described in 2026:</p>
+    <ul>
+      <li><strong>Changed wallets.</strong> Skuld, Pentagon and Powercat swap <code>app.asar</code> of Exodus or Atomic Wallet. The tool looks for a webhook in the licence file and for stealer code in the archive, and compares the archive with the checksum inside the wallet program when there is one. The <a href="exodus-atomic-wallet-discord-stealer.html">wallet page</a> explains what to do next.</li>
+      <li><strong>Borrowed names.</strong> <a href="windowssystemservice-exe-amcastealer.html">AmcaStealer</a> calls itself Windows System Service, Skuld uses the name of a Realtek audio service, and Powercat that of the display calibration. The tool looks at the signature of the program behind the name. An entry called Google Updater that starts an unsigned program in your user folder is High, and so is a program whose “Microsoft” certificate was made by its own author. The real updaters are signed and pass.</li>
+      <li><strong>Disguised Java.</strong> Powercat stores its last stage as <code>mscorlib.dll</code> in the <code>GameDVR</code> folder. The file is really a Java archive, and a Java launcher runs it. The tool reads the first bytes and the file list, not the ending.</li>
+      <li><strong>Locked PC.</strong> HADES blocks browsers and tools, the Windows key and the right-click menu. The policies are removed, and a restore can put them back. A school or company PC can have the same settings, so fewer than three blocked browsers are asked about.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Weakened security settings</h2>
+    <p>Stealers turn protections off first and leave them off. The tool checks and repairs them:</p>
+    <ul>
+      <li><strong>Defender exclusions.</strong> Entries for the malware's own files, such as <code>%APPDATA%\Adobe\ARM</code>, <code>WinSysSvc</code> or the fake Java folder, are removed after one yes, together with the broad ones next to them. A whole drive, Downloads, Temp, all <code>.exe</code> files or <code>powershell.exe</code> on the list is asked about, because you may have added it. An exclusion for a single game or project folder is ignored.</li>
+      <li><strong>Cloud protection.</strong> If cloud reporting and sample submission are both off, the tool offers to turn them back on.</li>
+      <li><strong>SmartScreen and blocked tools.</strong> SmartScreen switched off, and Task Manager, Registry Editor or Command Prompt blocked by a policy. The tool asks first, since a school or a company can set this.</li>
+      <li><strong>Undo.</strong> The old value is saved in quarantine, and a restore puts it back.</li>
+    </ul>
+  </section>
+
+  <section>
     <h2>Hidden logon hooks and policy scripts</h2>
     <p>Version 2.11.0 also reads the places that start a program at logon without showing up in the Startup folder or in Task Manager. A confirmed hook is removed after one yes; any other is asked about first:</p>
     <ul>
@@ -221,6 +270,8 @@
       <li><strong>A fake AI domain that left the DNS cache.</strong> Those domains are reported from the DNS cache only and are never added to the hosts block or firewall rules.</li>
       <li><strong>A clean repacked browser extension.</strong> Family matching uses names, manifest metadata and the first and last 128 KB of up to 40 JavaScript files per installed extension. New brands, new endpoints or markers outside those edges are not matched. The policy check covers the listed browser keys and Firefox <code>policies.json</code>, not every Chromium fork, and an official store-installed extension is only asked about unless it matches the family.</li>
       <li><strong>A Discord archive that was packed again.</strong> The checksums are part of the archive, so a careful attacker can renew them. The search for stealer code still applies, unless that code is hidden as well.</li>
+      <li><strong>A wallet without a built-in checksum.</strong> If the wallet program does not contain the checksum of its archive, only known stealer code and the licence file are checked. Other desktop wallets and browser wallets are not covered.</li>
+      <li><strong>A borrowed name from another company.</strong> The list holds only the names malware borrows most often. Malware with an invented name is only found by its other traits.</li>
       <li><strong>Hidden exclusions.</strong> Defender exclusions can only be read in an administrator window and while Defender is on.</li>
       <li><strong>Domain-managed logon scripts.</strong> The logon hook check reads the current user and the local policy files. Scripts pushed by a company domain are not listed, and a hook you or your administrator set is Medium: the tool asks, and the default is no.</li>
     </ul>
@@ -259,6 +310,8 @@
       <a href="discord-account-sent-mrbeast-scam.html">My Discord account sent a MrBeast scam message</a> ·
       <a href="remove-mrbeast-discord-scam.html">How to remove the MrBeast Discord scam malware</a> ·
       <a href="adobearm-s836-removal.html">AdobeARM.exe, S836.ps1 and curandle.txt explained</a> ·
+      <a href="windowssystemservice-exe-amcastealer.html">WindowsSystemService.exe and AmcaStealer</a> ·
+      <a href="exodus-atomic-wallet-discord-stealer.html">Exodus and Atomic Wallet</a> ·
       <a href="mrbeast-discord-scam-analysis.html">Full chain analysis with hashes</a> ·
       <a href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/releases/latest">Download the latest release</a>
     </p>
@@ -268,7 +321,7 @@
 
 <footer>
   <div class="wrap">
-    <p><a href="index.html">Home</a> · <a href="remove-mrbeast-discord-scam.html">Removal guide</a> · <a href="discord-account-sent-mrbeast-scam.html">Account recovery</a> · <a href="adobearm-s836-removal.html">AdobeARM files</a> · <a href="mrbeast-discord-scam-analysis.html">Full analysis</a> · <a href="mrbeast-discord-scam-variants.html">Variants</a></p>
+    <p><a href="index.html">Home</a> · <a href="remove-mrbeast-discord-scam.html">Removal guide</a> · <a href="discord-account-sent-mrbeast-scam.html">Account recovery</a> · <a href="adobearm-s836-removal.html">AdobeARM files</a> · <a href="windowssystemservice-exe-amcastealer.html">WindowsSystemService.exe</a> · <a href="exodus-atomic-wallet-discord-stealer.html">Exodus and Atomic</a> · <a href="mrbeast-discord-scam-analysis.html">Full analysis</a> · <a href="mrbeast-discord-scam-variants.html">Variants</a></p>
     <p>MrBeast Discord Scam Remover · MIT license · 2026 · maintained by <a href="https://github.com/Pace1337">Pace1337</a></p>
     <p>The tool targets one malware family. It is not an antivirus and it cannot clean other infections or restore stolen credentials.</p>
   </div>
@@ -283,7 +336,7 @@
       "headline": "MrBeast Discord scam variants and what the remover detects",
       "description": "What changes between MrBeast Discord scam variants, how the remover scores loaders, payloads, metadata and Startup persistence, plus ClickFix clipboard lures, fake AI editor extensions, fake Java runtime sideloads, the browser hijack guard and what it does not detect.",
       "datePublished": "2026-12-14",
-      "dateModified": "2026-12-25",
+      "dateModified": "2026-12-28",
       "inLanguage": "en",
       "mainEntityOfPage": "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/mrbeast-discord-scam-variants.html",
       "author": { "@type": "Person", "name": "Pace1337", "url": "https://github.com/Pace1337" },

@@ -45,7 +45,7 @@
     <a class="btn btn-primary" href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/releases/latest">Download the remover</a>
     <a class="btn btn-ghost" href="remove-mrbeast-discord-scam.html">Full removal guide</a>
   </div>
-  <p class="meta">By <a href="https://github.com/Pace1337">Pace1337</a> · Updated <time datetime="2026-12-25">December 25, 2026</time> · Works for Discord, Discord PTB and Canary</p>
+  <p class="meta">By <a href="https://github.com/Pace1337">Pace1337</a> · Updated <time datetime="2026-12-28">December 28, 2026</time> · Works for Discord, Discord PTB and Canary</p>
 
   <section>
     <h2>Do this in this order</h2>
@@ -89,13 +89,25 @@
       </thead>
       <tbody>
         <tr><td><code>discord_desktop_core\index.js</code></td><td>NyxStealer, SILENT</td><td>Puts the original line back</td></tr>
-        <tr><td><code>resources\app</code> beside <code>app.asar</code></td><td>Cipher</td><td>Moves the folder to quarantine</td></tr>
+        <tr><td><code>resources\app</code> beside <code>app.asar</code></td><td>Cipher, <a href="windowssystemservice-exe-amcastealer.html">AmcaStealer</a></td><td>Moves the folder to quarantine</td></tr>
         <tr><td>Another module, such as <code>discord_voice</code></td><td>Older token grabbers</td><td>Moves the file to quarantine, then you reinstall Discord</td></tr>
         <tr><td><code>app.asar</code> or <code>core.asar</code></td><td>Possible with the same method</td><td>Compares the files inside with their own checksums, then asks or removes</td></tr>
         <tr><td>A copy in the Startup folder</td><td>VVS Stealer</td><td>Moves it to quarantine, so the change does not come back after a reinstall</td></tr>
       </tbody>
     </table>
     </div>
+  </section>
+
+  <section>
+    <h2>If your browsers will not open</h2>
+    <p>
+      One Discord stealer, called HADES, tells Windows not to start Chrome,
+      Edge, Firefox and other browsers. It also turns off the Windows key and
+      hides the desktop icons. The point is time: as long as you cannot open
+      the Discord website, the attacker stays in. Use your phone for the
+      account steps. The remover finds the block, shows it as high and lifts
+      it. Then sign out of Windows and in again.
+    </p>
   </section>
 
   <section>
@@ -123,9 +135,10 @@
       their files, and nothing leaves the PC.
     </p>
     <p>
-      If a wallet was on the PC, move the funds to a new wallet with a new
-      recovery phrase, made on a clean device. A new password on the old wallet
-      does not protect it.
+      A wallet needs more than a new password, and some stealers even change
+      the wallet program. Do not open it on this PC. Read
+      <a href="exodus-atomic-wallet-discord-stealer.html">how to check Exodus and Atomic</a>
+      first.
     </p>
   </section>
 
@@ -163,6 +176,8 @@
       <li><a href="https://blog.techtransthai.org/posts/geaix-infostealer/">From a fake AI coding extension to the MrBeast scam</a>: a victim's own analysis, with the Ignored accounts trick</li>
       <li><a href="https://unit42.paloaltonetworks.com/vvs-stealer/">Unit 42 on VVS Stealer</a>: Discord injection and the Startup copy</li>
       <li><a href="https://research.jfrog.com/post/solara-cipher-npm/">JFrog on the Cipher stealer</a>: the <code>resources\app</code> change</li>
+      <li><a href="https://threatmon.io/amcastealer-chrome-app-bound-encryption-bypass/">ThreatMon on AmcaStealer</a>: the same change, found in December 2026</li>
+      <li><a href="https://github.com/destiny-creates/hades-stealer/blob/main/ANALYSIS.md">An analysis of the HADES stealer</a>: blocked browsers</li>
       <li><a href="https://blog.gridinsoft.com/mrbeast-discord-crypto-spam/">Gridinsoft on the MrBeast Discord spam</a>: causes, including QR logins</li>
       <li><a href="https://trojan-killer.net/mrbeast-virus-removal-discord-instagram-spam/">Trojan Killer on the MrBeast spam</a>: undoing an email change</li>
     </ul>
@@ -187,7 +202,7 @@
 
 <footer>
   <div class="wrap">
-    <p><a href="index.html">Home</a> · <a href="remove-mrbeast-discord-scam.html">Removal guide</a> · <a href="discord-account-sent-mrbeast-scam.html">Account recovery</a> · <a href="adobearm-s836-removal.html">AdobeARM files</a> · <a href="mrbeast-discord-scam-analysis.html">Full analysis</a> · <a href="mrbeast-discord-scam-variants.html">Variants</a></p>
+    <p><a href="index.html">Home</a> · <a href="remove-mrbeast-discord-scam.html">Removal guide</a> · <a href="discord-account-sent-mrbeast-scam.html">Account recovery</a> · <a href="adobearm-s836-removal.html">AdobeARM files</a> · <a href="windowssystemservice-exe-amcastealer.html">WindowsSystemService.exe</a> · <a href="exodus-atomic-wallet-discord-stealer.html">Exodus and Atomic</a> · <a href="mrbeast-discord-scam-analysis.html">Full analysis</a> · <a href="mrbeast-discord-scam-variants.html">Variants</a></p>
     <p>MrBeast Discord Scam Remover · MIT license · 2026 · maintained by <a href="https://github.com/Pace1337">Pace1337</a></p>
     <p>The tool targets one malware family. It is not an antivirus and it cannot clean other infections or restore stolen credentials.</p>
   </div>
@@ -202,7 +217,7 @@
       "headline": "My Discord account sent a MrBeast scam message: what to do",
       "description": "How to get a hijacked Discord account back after it sent the fake MrBeast giveaway, in the right order, and how to find the malware that caused it.",
       "datePublished": "2026-12-25",
-      "dateModified": "2026-12-25",
+      "dateModified": "2026-12-28",
       "inLanguage": "en",
       "mainEntityOfPage": "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/discord-account-sent-mrbeast-scam.html",
       "author": {

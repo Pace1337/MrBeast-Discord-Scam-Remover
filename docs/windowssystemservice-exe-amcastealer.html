@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WindowsSystemService.exe: AmcaStealer Check and Removal</title>
+<meta name="description" content="WindowsSystemService.exe is not part of Windows. It is the AmcaStealer, which takes Discord accounts and browser passwords. How to check and remove it.">
+<meta name="robots" content="index, follow">
+<meta name="author" content="Pace1337">
+<link rel="canonical" href="https://pace1337.github.io/MrBeast-Discord-Scam-Remover/windowssystemservice-exe-amcastealer.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="WindowsSystemService.exe: What It Is and How to Remove It">
+<meta property="og:description" content="Not part of Windows. How to recognise the AmcaStealer, remove it and secure your accounts.">
+<meta property="og:url" content="https://pace1337.github.io/MrBeast-Discord-Scam-Remover/windowssystemservice-exe-amcastealer.html">
+<meta property="og:site_name" content="MrBeast Discord Scam Remover">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="WindowsSystemService.exe: What It Is and How to Remove It">
+<meta name="twitter:description" content="Not part of Windows. How to recognise the AmcaStealer, remove it and secure your accounts.">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+
+<header>
+  <div class="wrap brand">
+    <span class="dot" aria-hidden="true"></span>
+    <span><a href="index.html" style="color:inherit">MrBeast Discord Scam Remover</a></span>
+    <span class="tag">Windows 10/11 · free · by Pace1337</span>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <p class="breadcrumb"><a href="index.html">Home</a> / WindowsSystemService.exe</p>
+  <p class="eyebrow">Discord token stealer · file reference</p>
+  <h1>WindowsSystem<wbr>Service.exe: what it is and how to remove it</h1>
+
+  <p class="lead">
+    The name sounds like Windows. It is not. Researchers at ThreatMon described
+    this file on December 26, 2026 as the main program of AmcaStealer, which
+    takes Discord accounts, browser passwords and crypto wallets.
+  </p>
+
+  <div class="actions">
+    <a class="btn btn-primary" href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/releases/latest">Download the remover</a>
+    <a class="btn btn-ghost" href="discord-account-sent-mrbeast-scam.html">Get my Discord account back</a>
+  </div>
+  <p class="meta">By <a href="https://github.com/Pace1337">Pace1337</a> · Published <time datetime="2026-12-28">December 28, 2026</time> · The remover detects it since version 3.4.0</p>
+
+  <section>
+    <h2>Do I have it?</h2>
+    <ul class="checks">
+      <li>Press <code>Win+R</code>, type <code>%TEMP%\WinSysSvc</code> and press Enter. If the folder opens, AmcaStealer was unpacked on this PC.</li>
+      <li>Open Task Manager, Startup apps. An entry called <code>WindowsSystemService</code> does not belong there.</li>
+      <li>Open <code>%LOCALAPPDATA%\Discord</code>, then the newest <code>app-</code> folder, then <code>resources</code>. A folder called <code>app</code> next to <code>app.asar</code> means that Discord was changed.</li>
+      <li>In Windows Security, look at the exclusions of virus protection. The stealer adds its own.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>What each file does</h2>
+    <div class="table-scroll">
+    <table class="table">
+      <thead>
+        <tr><th>File or entry</th><th>Where</th><th>Purpose</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>WindowsSystemService.exe</code></td><td><code>%TEMP%\WinSysSvc</code></td><td>The main program, built with Electron like Discord itself</td></tr>
+        <tr><td><code>resources\pypython</code></td><td>Same folder</td><td>A complete Python that runs the actual theft</td></tr>
+        <tr><td><code>abe_hook.dll</code></td><td>Same folder</td><td>Is loaded into Chrome, Edge or Brave to get the password key</td></tr>
+        <tr><td><code>SystemService_README.txt</code>, <code>service.log</code></td><td>Same folder</td><td>Decoys that make the folder look official</td></tr>
+        <tr><td><code>wss_uac.vbs</code></td><td><code>%TEMP%</code></td><td>Asks for administrator rights</td></tr>
+        <tr><td><code>abe_worker_*.py</code>, <code>_abecmd_*.cmd</code></td><td><code>%TEMP%</code></td><td>Run for a few seconds with system rights to decrypt passwords</td></tr>
+        <tr><td><code>WindowsSystemService</code></td><td>Run key of the current user</td><td>Starts the program with <code>--silent</code> at every logon</td></tr>
+        <tr><td><code>package.json</code>, <code>index.js</code></td><td><code>resources\app</code> of Discord</td><td>Report logins, new passwords, 2FA codes and backup codes</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p>
+      One of the four known builds came as <code>unoplay.exe</code>, dressed up
+      as a game. The stolen data goes to a Discord webhook, and large archives
+      go to public file hosts. There is no attacker server to block, which is
+      why a firewall does not help here.
+    </p>
+  </section>
+
+  <section>
+    <h2>Remove it</h2>
+    <p>
+      <strong>With the tool:</strong> download it, start it with a double-click and
+      say yes to the high findings. It ends the program, removes the Run entry
+      and the exclusion, moves <code>WinSysSvc</code> and the scripts to quarantine
+      and takes the extra folder out of Discord. Everything is backed up first.
+    </p>
+    <p><strong>By hand,</strong> in this order:</p>
+    <ol class="steps">
+      <li>Go offline. Then end <code>WindowsSystemService.exe</code> and any <code>pythonw.exe</code> from the same folder in Task Manager.</li>
+      <li>Disable <code>WindowsSystemService</code> under Startup apps, or delete its value in the Run key if you know the Registry Editor.</li>
+      <li>Delete <code>%TEMP%\WinSysSvc</code> and the scripts from the table.</li>
+      <li>Close Discord completely and delete the folder <code>resources\app</code>. Leave <code>app.asar</code> alone, because that is the real program.</li>
+      <li>Remove the exclusions in Windows Security and run a full scan.</li>
+      <li>Restart and check the four places from the top of this page again.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Then change the passwords, from your phone</h2>
+    <p>
+      The stealer copies the Discord token, the saved passwords and cards, the
+      cookies and the data of Telegram, Exodus and other wallets. Start with your
+      email, then follow the <a href="discord-account-sent-mrbeast-scam.html">Discord steps</a>.
+      Sign out of all sessions everywhere, because a stolen cookie works without
+      a password. Do not type a wallet phrase on this PC before you have read the
+      <a href="exodus-atomic-wallet-discord-stealer.html">wallet page</a>.
+    </p>
+  </section>
+
+  <section>
+    <h2>Questions about this file</h2>
+    <details open>
+      <summary>Is WindowsSystemService.exe part of Windows?</summary>
+      <p>No. Windows runs its services through <code>svchost.exe</code> and <code>services.exe</code>. A program called WindowsSystemService.exe in a temp folder is the AmcaStealer or something that copies it.</p>
+    </details>
+    <details>
+      <summary>The file says Microsoft Corporation. Is it real?</summary>
+      <p>Open Properties, Digital Signatures. The certificate in this malware was made by its author and only carries the name Microsoft. Windows reports that it is not trusted. A real one ends at a Microsoft root certificate.</p>
+    </details>
+    <details>
+      <summary>Is it enough to delete the file?</summary>
+      <p>No. The Run entry, the change inside Discord and the Windows Defender exclusion stay behind. More important, the passwords and cookies are already gone, so the accounts need new passwords and all sessions must be closed.</p>
+    </details>
+    <details>
+      <summary>Does this stealer send the MrBeast spam?</summary>
+      <p>Possibly, but no report proves it. AmcaStealer takes exactly what the spammers need, the Discord token. The published reports do not say what its buyers do with the accounts.</p>
+    </details>
+    <details>
+      <summary>Can it read passwords that Chrome encrypts?</summary>
+      <p>Yes. Newer Chrome versions tie the key to the browser itself. This stealer loads its own DLL into the browser and asks for the key from there, and it has several other ways if that fails. Treat every password saved in Chrome, Edge or Brave as known to the attacker.</p>
+    </details>
+  </section>
+
+  <section>
+    <h2>Hashes and sources</h2>
+    <div class="table-scroll">
+    <table class="table">
+      <thead>
+        <tr><th>SHA-256</th><th>File</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>df0f611867b3f673c80e673ce22f7512867b59ce5e7ca1807d8a5c6943984f18</code></td><td>WindowsSystemService.exe</td></tr>
+        <tr><td><code>fa41e9479a82742cbcb8a43c94f86384c74eec54edaf417ee5e1eaf629b4f506</code></td><td>abe_hook.dll</td></tr>
+        <tr><td><code>6474498073d57dca2fb1c43aa11a30b9299ab0b6197087ec820b7743efa35fd8</code></td><td>Installer, build 4</td></tr>
+        <tr><td><code>43d211c6e217ae423e6084b2d7ad814717126058a21695bfd80ef55ccbfdec7d</code></td><td>Installer, build 3</td></tr>
+        <tr><td><code>d1f9544e9b74152083f260e0a1572d9be94c7f92f5e52ae68c373d0307dfa3ec</code></td><td>unoplay.exe, build 2</td></tr>
+        <tr><td><code>dbe61f46bef0a4c5db5276f5822fa68e235e37bb6ed2ccc530eb0c4e9705c153</code></td><td>Installer, build 1</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <ul>
+      <li><a href="https://threatmon.io/amcastealer-chrome-app-bound-encryption-bypass/">ThreatMon: AmcaStealer analysis</a>, the source of the file names and hashes</li>
+      <li><a href="https://intel.threadlinqs.com/threat/TL-2026-9072">Threadlinqs: TL-2026-9072</a>, a second summary</li>
+    </ul>
+    <p>The removal steps were written for this page and tested on a copy of the folder layout, not on the live malware.</p>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p><a href="index.html">Home</a> · <a href="remove-mrbeast-discord-scam.html">Removal guide</a> · <a href="discord-account-sent-mrbeast-scam.html">Account recovery</a> · <a href="adobearm-s836-removal.html">AdobeARM files</a> · <a href="windowssystemservice-exe-amcastealer.html">WindowsSystemService.exe</a> · <a href="exodus-atomic-wallet-discord-stealer.html">Exodus and Atomic</a> · <a href="mrbeast-discord-scam-analysis.html">Full analysis</a> · <a href="mrbeast-discord-scam-variants.html">Variants</a></p>
+    <p>MrBeast Discord Scam Remover · MIT license · 2026 · maintained by <a href="https://github.com/Pace1337">Pace1337</a></p>
+    <p>The tool targets one malware family. It is not an antivirus and it cannot clean other infections or restore stolen credentials.</p>
+  </div>
+</footer>
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Article",
+      "headline": "WindowsSystemService.exe: what it is and how to remove it",
+      "description": "WindowsSystemService.exe is the main program of AmcaStealer, a Windows stealer that takes Discord tokens, browser passwords and crypto wallets. How to recognise it, remove it and secure the accounts.",
+      "datePublished": "2026-12-28",
+      "dateModified": "2026-12-28",
+      "inLanguage": "en",
+      "mainEntityOfPage": "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/windowssystemservice-exe-amcastealer.html",
+      "author": {
+        "@type": "Person",
+        "name": "Pace1337",
+        "url": "https://github.com/Pace1337"
+      },
+      "publisher": {
+        "@type": "Person",
+        "name": "Pace1337",
+        "url": "https://github.com/Pace1337"
+      },
+      "about": [
+        "AmcaStealer",
+        "WindowsSystemService.exe",
+        "Discord token stealer",
+        "malware removal"
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Is WindowsSystemService.exe part of Windows?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. Windows runs its services through svchost.exe and services.exe. A program called WindowsSystemService.exe in a temp folder is the AmcaStealer or something that copies it."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "The file says Microsoft Corporation. Is it real?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Open Properties, Digital Signatures. The certificate in this malware was made by its author and only carries the name Microsoft. Windows reports that it is not trusted. A real one ends at a Microsoft root certificate."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Is it enough to delete the file?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. The Run entry, the change inside Discord and the Windows Defender exclusion stay behind. More important, the passwords and cookies are already gone, so the accounts need new passwords and all sessions must be closed."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does this stealer send the MrBeast spam?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Possibly, but no report proves it. AmcaStealer takes exactly what the spammers need, the Discord token. The published reports do not say what its buyers do with the accounts."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can it read passwords that Chrome encrypts?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. Newer Chrome versions tie the key to the browser itself. This stealer loads its own DLL into the browser and asks for the key from there, and it has several other ways if that fails. Treat every password saved in Chrome, Edge or Brave as known to the attacker."
+          }
+        }
+      ]
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "WindowsSystemService.exe",
+          "item": "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/windowssystemservice-exe-amcastealer.html"
+        }
+      ]
+    }
+  ]
+}
+</script>
+
+</body>
+</html>

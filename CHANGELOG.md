@@ -2,6 +2,26 @@
 
 All notable changes to this project are documented here. Maintained by [Pace1337](https://github.com/Pace1337).
 
+## 3.4.0 - 2026-12-28
+
+Stealers that pose as Windows, change your wallet and lock you out of your own browsers. All of them take over Discord accounts, which is how the MrBeast spam spreads. Not every one of them has been seen sending it.
+
+- **Crypto wallet programs.** Skuld (Check Point), Pentagon (ANY.RUN) and Powercat (ThreatLocker) swap a part of Exodus or Atomic Wallet, and the changed program sends the recovery phrase when you unlock it. The tool looks for:
+  - a webhook, a Telegram bot or a tracking code in the licence file
+  - stealer code in `app.asar`
+  - an archive that does not match the checksum inside the wallet program
+  - an extra start folder and planted system DLLs
+  - Changed program files go to quarantine. Your wallet data is never touched, and the recovery checklist starts with moving the funds.
+- **Programs behind a trusted name.** An autostart entry called Google Updater or Realtek is compared with the signature of the program it starts. Self-made certificates that say Microsoft are recognised. AmcaStealer (ThreatMon, December 26) uses both tricks.
+- **Disguised Java.** Powercat hides a Java program in a file called `mscorlib.dll`. The tool looks at the content, stops the Java process and removes the file and its start entry.
+- **Blocked browsers and a locked desktop.** The HADES stealer stops every browser from starting, turns off the Windows key and hides the taskbar icons, so that you cannot sign in to Discord. These settings are removed and can be restored.
+- **More leftovers** of AmcaStealer, SakuraCraft, Skuld, HADES and Powercat, and 12 new known hashes.
+- **Discord:** every script in an extra `resources\app` folder is read, not only the first one. New signs of stealer code: watching network answers, backup codes and uploads to public file hosts.
+- **Defender exclusions** for the folders of these stealers are removed as confirmed.
+- **Website rebuilt.** Google read the pages and did not add them to its index. Large parts of the text were on two or three pages at once. Now every topic has one page, and a test keeps it that way. The technical documents `ANALYSIS.md` and `VARIANTS.md` are gone, because the same text is on the site.
+- **New pages:** [WindowsSystemService.exe](https://pace1337.github.io/MrBeast-Discord-Scam-Remover/windowssystemservice-exe-amcastealer.html) and [Exodus or Atomic Wallet after a Discord stealer](https://pace1337.github.io/MrBeast-Discord-Scam-Remover/exodus-atomic-wallet-discord-stealer.html).
+- The verification pass now re-runs 26 removal checks. Hosts block and firewall rules are unchanged: 27 domains and five addresses.
+
 ## 3.3.0 - 2026-12-25
 
 The whole Discord client, the stolen data, and the way back into your account. Everything here deals with how a PC ends up sending the MrBeast spam.

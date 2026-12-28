@@ -302,7 +302,7 @@
     ]
   },
   "discord_client_injection": {
-    "description": "Stealers that change the Discord client or restart that change. They match the behaviour behind hijacked accounts; only VVS Stealer is named as an example in a public article about the MrBeast spam.",
+    "description": "Stealers that change the Discord client or restart that change. They match the behaviour behind hijacked accounts; a public article about the MrBeast spam names VVS Stealer and Powercat only as examples.",
     "client_files": [
       "discord_desktop_core\\index.js",
       "discord_desktop_core\\package.json",
@@ -316,7 +316,19 @@
       "%TEMP%\\<user>_vault.zip",
       "%LOCALAPPDATA%\\nyx-local",
       "%TEMP%\\MicrosoftServicingDevicingService",
-      "X7G8JQW9LFH3YD2KP6ZTQ4VMX5N8WB1RHFJQ.txt"
+      "X7G8JQW9LFH3YD2KP6ZTQ4VMX5N8WB1RHFJQ.txt",
+      "%TEMP%\\WinSysSvc",
+      "%TEMP%\\wss_uac.vbs",
+      "%TEMP%\\abe_worker_*.py",
+      "%TEMP%\\_abecmd_*.cmd",
+      "%TEMP%\\abe_hook_*.log",
+      "%LOCALAPPDATA%\\HostService\\py\\python.exe",
+      "%LOCALAPPDATA%\\ServiceHelper",
+      "%APPDATA%\\Microsoft\\Protect\\SecurityHealthSystray.exe",
+      "%TEMP%\\hades_error.log",
+      "%TEMP%\\hades_logs",
+      "%USERPROFILE%\\SquirrelInteractive.bin",
+      "%USERPROFILE%\\-ntcache"
     ],
     "registry": [
       "HKCU\\Software\\Classes\\ms-settings\\shell\\open\\command",
@@ -348,6 +360,50 @@
       {
         "sha256": "8B18F0218C28317B5870505B3A27D64536ED8E508A440638D56EAC6600740432",
         "family": "Cipher stealer"
+      },
+      {
+        "sha256": "6474498073D57DCA2FB1C43AA11A30B9299AB0B6197087EC820B7743EFA35FD8",
+        "family": "AmcaStealer"
+      },
+      {
+        "sha256": "43D211C6E217AE423E6084B2D7AD814717126058A21695BFD80EF55CCBFDEC7D",
+        "family": "AmcaStealer"
+      },
+      {
+        "sha256": "D1F9544E9B74152083F260E0A1572D9BE94C7F92F5E52AE68C373D0307DFA3EC",
+        "family": "AmcaStealer (unoplay.exe)"
+      },
+      {
+        "sha256": "DBE61F46BEF0A4C5DB5276F5822FA68E235E37BB6ED2CCC530EB0C4E9705C153",
+        "family": "AmcaStealer"
+      },
+      {
+        "sha256": "DF0F611867B3F673C80E673CE22F7512867B59CE5E7CA1807D8A5C6943984F18",
+        "family": "AmcaStealer (WindowsSystemService.exe)"
+      },
+      {
+        "sha256": "FA41E9479A82742CBCB8A43C94F86384C74EEC54EDAF417EE5E1EAF629B4F506",
+        "family": "AmcaStealer (abe_hook.dll)"
+      },
+      {
+        "sha256": "A9B4823A1B2C0702A1EB8A1BF18DB2D9C9604D2D2DD98A99F1D388BF7CFA71E3",
+        "family": "Powercat stealer"
+      },
+      {
+        "sha256": "A33A96CBD92EEF15116C0C1DCAA8FEB6EEE28A818046AC9576054183E920EEB5",
+        "family": "Powercat loader (jd-gui.jar)"
+      },
+      {
+        "sha256": "C0C3A0331B57D10D23A172A79BDF13AB066255DE41774E5A19DD8A8E8446E1FA",
+        "family": "Powercat dropper"
+      },
+      {
+        "sha256": "8135F126764592BE3DF17200F49140BFB546EC1B2C34A153AA509465406CB46C",
+        "family": "Skuld stealer"
+      },
+      {
+        "sha256": "9577D4CF2D0B2000B63CE597B04CD07A917387BBDE1CF31F8619541A8E9333C3",
+        "family": "SILENT stealer (PinkieCraft.exe)"
       }
     ],
     "sources": [
@@ -356,11 +412,63 @@
       "https://research.jfrog.com/post/solara-cipher-npm/",
       "https://intel.breakglass.tech/post/dissecting-silent-a-full-stack-malware-as-a-service-operation-targeting-gamers",
       "https://isc.sans.edu/diary/Compromized+Desktop+Applications+by+Web+Technologies/26384/",
-      "https://www.fenrai.app/blog/mrbeast-discord-scam"
+      "https://www.fenrai.app/blog/mrbeast-discord-scam",
+      "https://threatmon.io/amcastealer-chrome-app-bound-encryption-bypass/",
+      "https://intel.breakglass.tech/post/sakuracraft-infostealer-multi-stage-discord-token-browser-credential-stealer",
+      "https://www.threatlocker.com/blog/powercat-malware-campaign-fake-game-cheats-deliver-infostealer-targeting-discord-roblox-and-crypto-wallets",
+      "https://github.com/destiny-creates/hades-stealer/blob/main/ANALYSIS.md"
+    ],
+    "autoruns": [
+      {
+        "value": "WindowsSystemService",
+        "family": "AmcaStealer"
+      },
+      {
+        "value": "Realtek HD Audio Universal Service",
+        "family": "Skuld",
+        "note": "only when it starts a file in the user profile"
+      },
+      {
+        "value": "Display Calibration",
+        "family": "Powercat",
+        "note": "only when it starts Java or a file in GameDVR or Xeno"
+      }
+    ],
+    "lockdown_policies": [
+      "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer\\DisallowRun",
+      "Policies\\Explorer :: NoWinKeys",
+      "Policies\\Explorer :: NoViewContextMenu",
+      "Policies\\Explorer :: NoSetTaskbar",
+      "Policies\\Explorer :: NoTrayItemsDisplay",
+      "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Keyboard Layout :: Scancode Map"
+    ]
+  },
+  "wallet_program_injection": {
+    "description": "Stealers that swap the program archive of a desktop wallet. The changed copy sends the password and the recovery phrase when the wallet is unlocked.",
+    "files": [
+      "%LOCALAPPDATA%\\exodus\\app-<version>\\resources\\app.asar",
+      "%LOCALAPPDATA%\\exodus\\app-<version>\\LICENSE",
+      "%LOCALAPPDATA%\\Programs\\atomic\\resources\\app.asar",
+      "%LOCALAPPDATA%\\Programs\\atomic\\LICENSE.electron.txt"
+    ],
+    "signs": [
+      "the licence file holds a Discord webhook, a Telegram bot address or only a short tracking code",
+      "app.asar does not match the SHA-256 stored inside the wallet program"
+    ],
+    "hashes": [
+      {
+        "sha256": "84C4A9DBE24CDAE8E2AD9BD7EB3D116CEA7F5202CD92A49FA3CC005EC585B95A",
+        "family": "Exodus archive changed by a stealer"
+      }
+    ],
+    "sources": [
+      "https://research.checkpoint.com/2025/from-trust-to-threat-hijacked-discord-invites-used-for-multi-stage-malware-delivery/",
+      "https://any.run/cybersecurity-blog/pentagon-stealer-malware-analysis/",
+      "https://isc.sans.edu/diary/31276"
     ]
   },
   "references": [
-    "docs/MRBEAST-DISCORD-SCAM-ANALYSIS.md",
-    "docs/MRBEAST-DISCORD-SCAM-VARIANTS.md"
+    "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/mrbeast-discord-scam-analysis.html",
+    "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/mrbeast-discord-scam-variants.html"
   ]
 }

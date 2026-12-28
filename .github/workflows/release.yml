@@ -61,7 +61,7 @@ jobs:
             'There are no switches. If you keep the quarantine, the next run offers',
             'to put the files back before scanning.',
             '',
-            'Read docs/MRBEAST-DISCORD-SCAM-VARIANTS.md for what is detected and what is not.'
+            'What is detected and what is not: https://pace1337.github.io/MrBeast-Discord-Scam-Remover/mrbeast-discord-scam-variants.html'
           ) -join "`n"
           $notes = @(
             $intro,

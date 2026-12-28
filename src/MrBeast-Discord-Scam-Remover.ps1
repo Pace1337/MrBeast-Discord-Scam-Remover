@@ -22,13 +22,13 @@ Campaigns with no known link to that scam do not belong here. Stealers that
 rewrite the Discord client are in scope, because that is how a hijacked
 account keeps sending the spam.
 
-Version 3.3.0. MIT. Built by Pace1337.
+Version 3.4.0. MIT. Built by Pace1337.
 #>
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference    = 'SilentlyContinue'
 
-$script:Version = '3.3.0'
+$script:Version = '3.4.0'
 $script:RunId   = Get-Date -Format 'yyyyMMdd-HHmmss'
 
 $script:QuarantineRoot = Join-Path $env:USERPROFILE 'MrBeastScam_Quarantine'
@@ -69,6 +69,7 @@ $script:VerificationChecks = @(
     'Test-PayloadFiles',
     'Test-DiscordClient',
     'Test-StolenData',
+    'Test-WalletApps',
     'Test-EditorExtensions',
     'Test-FamilySignatures',
     'Test-JavaSideload',
@@ -106,6 +107,21 @@ $script:KnownHashes = @{
     '1209F141BAE435F4A8EC0CC0D79360AE55EA01B6BA736FCD8AF6AB35823AE6D2' = 'NyxStealer downloader'
     '148AA39667EB2359601CCEABDD4CEE6C4C85B2F1BF28D0BD4CE92E4174EADE9F' = 'NyxStealer'
     '8B18F0218C28317B5870505B3A27D64536ED8E508A440638D56EAC6600740432' = 'Cipher stealer (fake Solara)'
+
+    # AmcaStealer (ThreatMon), Powercat (ThreatLocker), Skuld (Check Point),
+    # SILENT (Breakglass), changed Exodus archive (SANS ISC).
+    '6474498073D57DCA2FB1C43AA11A30B9299AB0B6197087EC820B7743EFA35FD8' = 'AmcaStealer'
+    '43D211C6E217AE423E6084B2D7AD814717126058A21695BFD80EF55CCBFDEC7D' = 'AmcaStealer'
+    'D1F9544E9B74152083F260E0A1572D9BE94C7F92F5E52AE68C373D0307DFA3EC' = 'AmcaStealer (unoplay.exe)'
+    'DBE61F46BEF0A4C5DB5276F5822FA68E235E37BB6ED2CCC530EB0C4E9705C153' = 'AmcaStealer'
+    'DF0F611867B3F673C80E673CE22F7512867B59CE5E7CA1807D8A5C6943984F18' = 'AmcaStealer (WindowsSystemService.exe)'
+    'FA41E9479A82742CBCB8A43C94F86384C74EEC54EDAF417EE5E1EAF629B4F506' = 'AmcaStealer (abe_hook.dll)'
+    'A9B4823A1B2C0702A1EB8A1BF18DB2D9C9604D2D2DD98A99F1D388BF7CFA71E3' = 'Powercat stealer'
+    'A33A96CBD92EEF15116C0C1DCAA8FEB6EEE28A818046AC9576054183E920EEB5' = 'Powercat loader (jd-gui.jar)'
+    'C0C3A0331B57D10D23A172A79BDF13AB066255DE41774E5A19DD8A8E8446E1FA' = 'Powercat dropper'
+    '8135F126764592BE3DF17200F49140BFB546EC1B2C34A153AA509465406CB46C' = 'Skuld stealer'
+    '9577D4CF2D0B2000B63CE597B04CD07A917387BBDE1CF31F8619541A8E9333C3' = 'SILENT stealer (PinkieCraft.exe)'
+    '84C4A9DBE24CDAE8E2AD9BD7EB3D116CEA7F5202CD92A49FA3CC005EC585B95A' = 'Exodus archive changed by a stealer'
 }
 
 # What injected Discord code does and the stock client files never do. Checked
@@ -117,7 +133,11 @@ $script:DiscordStealerMarkers = @(
     @('(?i)remote-auth-gateway', 'watches QR code logins'),
     @('(?i)/auth/login[\s\S]{0,4000}/mfa/totp|/mfa/totp[\s\S]{0,4000}/auth/login', 'watches logins and 2FA codes'),
     @('(?i)webpackChunkdiscord_app[\s\S]{0,600}getToken', 'asks the client for the account token'),
-    @('(?i)discord-injection|injection-obf|hackirby', 'names a known Discord injector')
+    @('Network\.getResponseBody', 'reads the answers Discord gives to a login'),
+    @('(?i)/mfa/codes|codes-verification', 'watches 2FA backup codes'),
+    @('(?i)qrCodeContainer', 'interferes with QR code logins'),
+    @('(?i)https?://[a-z0-9.-]*(gofile\.io|catbox\.moe)', 'uploads files to a file host'),
+    @('(?i)discord-injection|injection-obf|hackirby|window\.__patched', 'names a known Discord injector')
 )
 $script:DiscordModPattern = '(?i)(betterdiscord|vencord|equicord|powercord|goosemod|replugged|openasar)'
 
@@ -129,13 +149,67 @@ $script:DiscordSideloadNames = @(
     'iphlpapi.dll', 'secur32.dll', 'sspicli.dll', 'netapi32.dll', 'dinput8.dll', 'xinput1_4.dll'
 )
 
-# Work folders and markers these stealers leave on the disk.
+# Work folders and markers these stealers leave on the disk. A name can end in
+# a wildcard. When files are listed at the end, the folder only counts if one of
+# them is inside, because the folder name alone could belong to something else.
 $script:StealerLeftovers = @(
     @('LocalAppData', 'nyx-local', 'NyxStealer hides its files in this folder'),
     @('Temp', 'MicrosoftServicingDevicingService', 'the Cipher stealer collects stolen data in this folder; it is not a Windows service'),
     @('Temp', 'X7G8JQW9LFH3YD2KP6ZTQ4VMX5N8WB1RHFJQ.txt', 'the SILENT stealer marks an infected PC with this file'),
     @('LocalAppData', 'X7G8JQW9LFH3YD2KP6ZTQ4VMX5N8WB1RHFJQ.txt', 'the SILENT stealer marks an infected PC with this file'),
-    @('AppData', 'X7G8JQW9LFH3YD2KP6ZTQ4VMX5N8WB1RHFJQ.txt', 'the SILENT stealer marks an infected PC with this file')
+    @('AppData', 'X7G8JQW9LFH3YD2KP6ZTQ4VMX5N8WB1RHFJQ.txt', 'the SILENT stealer marks an infected PC with this file'),
+    @('Temp', 'WinSysSvc', 'AmcaStealer runs from this folder and calls itself Windows System Service', @('WindowsSystemService.exe', 'resources\app.asar', 'resources\pypython')),
+    @('Temp', 'wss_uac.vbs', 'AmcaStealer asks for administrator rights with this script'),
+    @('Temp', 'abe_worker_*.py', 'AmcaStealer runs this script to decrypt saved browser passwords'),
+    @('Temp', '_abecmd_*.cmd', 'AmcaStealer runs this script to decrypt saved browser passwords'),
+    @('Temp', 'abe_hook_*.log', 'log of the DLL AmcaStealer loads into the browser'),
+    @('LocalAppData', 'HostService', 'SakuraCraft keeps its own Python in this folder', @('py\python.exe')),
+    @('LocalAppData', 'ServiceHelper', 'a Skuld campaign restarts itself from this folder every five minutes', @('runsys.vbs', 'nat1.vbs', 'syshelpers.exe')),
+    @('AppData', 'Microsoft\Protect\SecurityHealthSystray.exe', 'Skuld copies itself here under the name of a Windows program'),
+    @('Temp', 'hades_error.log', 'log of the HADES stealer'),
+    @('Temp', 'hades_logs', 'the HADES stealer collects stolen data in this folder'),
+    @('UserProfile', 'SquirrelInteractive.bin', 'Powercat writes data from the Exodus wallet into this file. Treat the recovery phrase as stolen'),
+    @('UserProfile', '-ntcache', 'log of the Powercat stealer')
+)
+
+# Programs that hide behind a name people trust: the certificate names, and
+# who has to sign a program that starts with Windows under that name.
+$script:UserWritable = '(?i)\\(appdata|programdata|temp|users\\public|downloads)\\'
+$script:FamousVendors = '(?i)(?:^|, ?)(?:CN|O)="?((?:Microsoft|Google|Adobe|Discord|Valve|NVIDIA|Intel|Mozilla|Realtek|Apple)\b[^",]*)'
+$script:VendorNames = @(
+    @('^Google ?Updat', 'O="?Google', 'Google'),
+    @('^Adobe', 'O="?Adobe', 'Adobe'),
+    @('^CCleaner', 'Piriform|Gen Digital|Avast|NortonLifeLock', 'CCleaner'),
+    @('^(Microsoft ?)?(Edge ?(Update|AutoLaunch)|OneDrive)|^SecurityHealth|^Windows ?(Defender|Security|System|Update)', 'O="?Microsoft', 'Microsoft'),
+    @('^Discord(PTB|Canary)?$', 'Discord', 'Discord'),
+    @('^NVIDIA|^NvBackend', 'NVIDIA', 'NVIDIA'),
+    @('^Realtek|^RtkAud', 'Realtek', 'Realtek')
+)
+$script:KnownAutoruns = @(
+    @('^WindowsSystemService$', '(?i)WindowsSystemService\.exe', 'AmcaStealer starts with Windows through this entry'),
+    @('^Realtek HD Audio Universal Service$', '(?i)\\appdata\\', 'Skuld starts with Windows through this entry; it is not from Realtek'),
+    @('^Display Calibration$', '(?i)javaw?(\.exe)?"?\s|\\GameDVR\\|\\Xeno\\', 'Powercat starts with Windows through this entry; Windows calibrates displays without Java')
+)
+
+# Wallet programs the Discord stealers change: name, folder, licence file and
+# the site to get a clean copy from. Skuld, Pentagon and Powercat swap
+# app.asar, and the changed copy reads its orders from the licence file.
+$script:WalletApps = @(
+    @('Exodus', 'exodus', 'LICENSE', 'exodus.com'),
+    @('Atomic Wallet', 'Programs\atomic', 'LICENSE.electron.txt', 'atomicwallet.io')
+)
+$script:WalletNeedles = @(
+    @('discord.com/api/webhooks/', 'it sends data to a Discord webhook'),
+    @('discordapp.com/api/webhooks/', 'it sends data to a Discord webhook'),
+    @('api.telegram.org/bot', 'it sends data to a Telegram bot'),
+    @('hackirby', 'it contains the code of a known wallet injector'),
+    @('Exodus Injection', 'it contains the code of a known wallet injector'),
+    @('exodus injection', 'it contains the code of a known wallet injector'),
+    @('Atomic Injection', 'it contains the code of a known wallet injector'),
+    @('atomic injection', 'it contains the code of a known wallet injector'),
+    @('SquirrelInteractive.bin', 'it writes wallet data into a hidden log'),
+    @('wallets-gate.io', 'it contacts a known wallet thief'),
+    @('pentagon.cy', 'it contacts a known wallet thief')
 )
 
 $script:KnownSizes = @(5938176, 581335)
@@ -887,6 +961,86 @@ function Get-ClickFixVerdict {
     }
 }
 
+function Get-SignerClaim {
+    param([string]$Path)
+
+    # Who a program says it is from. This reads the certificate and does not
+    # check it, so it is quick even for a 200 MB program.
+    $claim = [pscustomobject]@{ Subject = ''; SelfSigned = $false; Famous = '' }
+    $certificate = $null
+    try { $certificate = [Security.Cryptography.X509Certificates.X509Certificate]::CreateFromSignedFile($Path) } catch { return $claim }
+    $claim.Subject = [string]$certificate.Subject
+    $claim.SelfSigned = ($claim.Subject -and $claim.Subject -ceq [string]$certificate.Issuer)
+    if ($claim.Subject -match $script:FamousVendors) { $claim.Famous = $Matches[1].Trim() }
+    return $claim
+}
+
+function Get-ImpostorVerdict {
+    param([string]$Name, [string]$Command)
+
+    # Anyone can name an entry after Google or Microsoft. The signature of the
+    # program it starts tells whether that is true.
+    $verdict = [pscustomobject]@{ High = $false; Reason = ''; Program = (Get-CommandTargetPath $Command) }
+    foreach ($known in $script:KnownAutoruns) {
+        if ($Name -match $known[0] -and $Command -match $known[1]) {
+            $verdict.High = $true
+            $verdict.Reason = $known[2]
+            return $verdict
+        }
+    }
+    $program = $verdict.Program
+    if (-not $program -or $program -notmatch $script:UserWritable -or -not (Test-Path -LiteralPath $program -PathType Leaf)) { return $verdict }
+
+    $claim = Get-SignerClaim $program
+    if ($claim.SelfSigned -and $claim.Famous) {
+        $verdict.High = $true
+        $verdict.Reason = 'its certificate says {0}, but it was not issued to them' -f $claim.Famous
+        return $verdict
+    }
+    foreach ($vendor in $script:VendorNames) {
+        if ($Name -notmatch $vendor[0]) { continue }
+        if ($claim.Subject -match $vendor[1] -and (Test-IsSigned $program)) { return $verdict }
+        $verdict.High = $true
+        $verdict.Reason = 'it uses the name of {0}, but {0} did not sign the program' -f $vendor[2]
+        return $verdict
+    }
+    $company = ''
+    try { $company = [string][Diagnostics.FileVersionInfo]::GetVersionInfo($program).CompanyName } catch { }
+    if ($company -match '(?i)^Microsoft Corp' -and -not (Test-IsSigned $program)) {
+        $verdict.Reason = 'the program says it is from Microsoft, but it is not signed'
+    }
+    return $verdict
+}
+
+function Add-ImpostorProgram {
+    param($Verdict)
+
+    # The entry is only half of it. The program goes too, unless it is a
+    # signed one that the malware merely uses, such as java or PowerShell.
+    $program = [string]$Verdict.Program
+    if (-not $Verdict.High -or $program -notmatch $script:UserWritable) { return }
+    if (-not (Test-Path -LiteralPath $program -PathType Leaf) -or (Test-IsSigned $program)) { return }
+    Add-Finding -Rule 'IMPOSTOR-PROGRAM' -Severity High -Category File `
+        -Title 'Program that hides behind a trusted name' -Target $program `
+        -Detail $Verdict.Reason -Sha256 (Get-FileSha256 $program)
+}
+
+function Get-JavaProgramPath {
+    param([string]$Command)
+
+    # The file a java command starts. Class path lists belong to normal
+    # programs and games, so they are left out.
+    if ($Command -notmatch '(?i)(^|[\\/"\s])javaw?(\.exe)?"?\s') { return '' }
+    foreach ($option in @('-jar', '-cp', '-classpath')) {
+        if ($Command -notmatch ('(?i)\s' + $option + '\s+(?:"([^"]+)"|(\S+))')) { continue }
+        $value = [string]$Matches[1]
+        if (-not $value) { $value = [string]$Matches[2] }
+        if ($value -match ';') { return '' }
+        return $value
+    }
+    return ''
+}
+
 function Get-CommandRisk {
     param([string]$CommandLine)
 
@@ -936,6 +1090,15 @@ function Get-CommandRisk {
     if ($c -match '\\start menu\\') { $score += 2; $reasons.Add('runs from a Start Menu folder') }
 
     if ($c -match 'adobearm') { $score += 4; $reasons.Add('references AdobeARM') }
+
+    $jar = Get-JavaProgramPath $CommandLine
+    if ($jar -match '(?i)\.(dll|exe|sys|scr|ocx|png|jpe?g|ico|gif|txt|log|dat|tmp)$') {
+        $score += 6
+        $reasons.Add('Java starts a file disguised as .' + $Matches[1].ToLowerInvariant())
+    } elseif ($jar -match $script:UserWritable) {
+        $score += 2
+        $reasons.Add('Java starts a program from a user folder')
+    }
 
     if ($script:IndicatorPattern -and $c -match $script:IndicatorPattern) {
         $score += 5
@@ -1409,6 +1572,16 @@ function Test-PayloadFiles {
                 $high = $true
             }
 
+            $title = 'Stage 2 payload'
+            if (-not $high) {
+                $claim = Get-SignerClaim $file.FullName
+                if ($claim.SelfSigned -and $claim.Famous) {
+                    $title = 'Program with a forged certificate'
+                    $reason = 'the certificate says {0}, but it was not issued to them' -f $claim.Famous
+                    $high = $true
+                }
+            }
+
             if ($high) {
                 $hash = Get-FileSha256 $file.FullName
                 if ($script:KnownHashes.ContainsKey($hash)) {
@@ -1419,7 +1592,7 @@ function Test-PayloadFiles {
                 if ($reason) { $detail += ' - ' + $reason }
 
                 Add-Finding -Rule 'PAYLOAD-EXE' -Severity High -Category File `
-                    -Title 'Stage 2 payload' -Target $file.FullName -Detail $detail -Sha256 $hash `
+                    -Title $title -Target $file.FullName -Detail $detail -Sha256 $hash `
                     -Removable -Action 'Quarantine' -ActionLabel 'move to quarantine'
                 continue
             }
@@ -1523,6 +1696,14 @@ function Test-DiscordResources {
         $text = ''
         try { $text = Get-TextHead -Path (Join-Path $appFolder $main) -Bytes 2MB } catch { }
         $verdict = Get-DiscordClientVerdict -Text $text
+        # The start file can be a clean looking line that loads another one.
+        foreach ($file in @(Get-ChildItem -LiteralPath $appFolder -File -Filter '*.js' -ErrorAction SilentlyContinue | Select-Object -First 20)) {
+            foreach ($hit in @(Get-DiscordMarkerHits -Text (Get-TextHead -Path $file.FullName -Bytes 2MB))) {
+                if (-not $verdict.Reasons.Contains($hit)) { $verdict.Reasons.Add($hit) }
+                $verdict.High = $true
+                $verdict.Kind = 'suspicious'
+            }
+        }
         $after = ''
         if (-not (Test-Path -LiteralPath $archive)) { $after = ' app.asar is missing, so reinstall Discord from discord.com afterwards.' }
 
@@ -1772,13 +1953,23 @@ function Test-StolenData {
 
     Start-Check 'Stolen data left behind'
 
-    $bases = @{ Temp = $Temp; LocalAppData = $LocalAppData; AppData = $AppData }
+    $bases = @{ Temp = $Temp; LocalAppData = $LocalAppData; AppData = $AppData; UserProfile = $UserProfile }
     foreach ($item in $script:StealerLeftovers) {
-        if (-not $bases[$item[0]]) { continue }
-        $path = Join-Path $bases[$item[0]] $item[1]
-        if ((Test-QuietPath $path) -or -not (Test-Path -LiteralPath $path)) { continue }
-        Add-Finding -Rule 'STEALER-LEFTOVER' -Severity High -Category File `
-            -Title 'Work files of a Discord stealer' -Target $path -Detail $item[2]
+        $base = $bases[$item[0]]
+        if (-not $base) { continue }
+        $paths = @(Join-Path $base $item[1])
+        if ($item[1].Contains('*')) {
+            $paths = @(Get-ChildItem -LiteralPath $base -File -Force -Filter $item[1] -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
+        }
+        foreach ($path in $paths) {
+            if ((Test-QuietPath $path) -or -not (Test-Path -LiteralPath $path)) { continue }
+            if ($item.Count -gt 3) {
+                $proof = @($item[3] | Where-Object { Test-Path -LiteralPath (Join-Path $path $_) })
+                if ($proof.Count -eq 0) { continue }
+            }
+            Add-Finding -Rule 'STEALER-LEFTOVER' -Severity High -Category File `
+                -Title 'Work files of a Discord stealer' -Target $path -Detail $item[2]
+        }
     }
 
     $advice = 'It shows what was taken. Read it in the quarantine folder, change those passwords, then delete the folder.'
@@ -1829,6 +2020,177 @@ function Add-LootFinding {
         Add-Finding -Rule 'STOLEN-DATA' -Severity Medium -Category File -Title 'Files that look like stolen data' -Target $Path `
             -Detail ('contains {0}. Say no if you exported this yourself.' -f $list)
     }
+}
+
+function Find-FileText {
+    param([string]$Path, [string[]]$Needles)
+
+    # Reads piece by piece, because a wallet archive can be 300 MB.
+    $found = New-Object System.Collections.Generic.List[string]
+    try {
+        $stream = [IO.File]::Open($Path, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
+        try {
+            $encoding = [Text.Encoding]::GetEncoding(28591)
+            $buffer = New-Object byte[] 8MB
+            $tail = ''
+            while (($read = $stream.Read($buffer, 0, $buffer.Length)) -gt 0) {
+                $text = $tail + $encoding.GetString($buffer, 0, $read)
+                foreach ($needle in $Needles) {
+                    if (-not $found.Contains($needle) -and $text.IndexOf($needle, [StringComparison]::Ordinal) -ge 0) { $found.Add($needle) }
+                }
+                $tail = $text.Substring([Math]::Max(0, $text.Length - 256))
+            }
+        } finally { $stream.Dispose() }
+    } catch { }
+    return $found.ToArray()
+}
+
+function Get-AsarHeaderHash {
+    param([string]$Path)
+
+    # Electron identifies an archive by the SHA-256 of its index.
+    try {
+        $stream = [IO.File]::Open($Path, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
+        try {
+            $head = New-Object byte[] 16
+            if ($stream.Read($head, 0, 16) -ne 16 -or [BitConverter]::ToUInt32($head, 0) -ne 4) { return '' }
+            $size = [BitConverter]::ToUInt32($head, 12)
+            if ($size -lt 2 -or $size -gt 64MB) { return '' }
+            $json = New-Object byte[] $size
+            $done = 0
+            while ($done -lt $size) {
+                $read = $stream.Read($json, $done, [int]$size - $done)
+                if ($read -le 0) { return '' }
+                $done += $read
+            }
+            $sha = [Security.Cryptography.SHA256]::Create()
+            try { return ([BitConverter]::ToString($sha.ComputeHash($json)) -replace '-', '') } finally { $sha.Dispose() }
+        } finally { $stream.Dispose() }
+    } catch { return '' }
+}
+
+function Get-BuiltInAsarHash {
+    param([string]$Program)
+
+    # Many Electron programs carry the hash of the app.asar they were built
+    # with in their resources. Empty means this one does not.
+    try {
+        $stream = [IO.File]::Open($Program, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
+        try {
+            $head = New-Object byte[] 4096
+            if ($stream.Read($head, 0, 4096) -lt 512 -or $head[0] -ne 0x4D -or $head[1] -ne 0x5A) { return '' }
+            $pe = [BitConverter]::ToInt32($head, 0x3C)
+            if ($pe -le 0 -or $pe -gt 2048) { return '' }
+            $table = $pe + 24 + [BitConverter]::ToUInt16($head, $pe + 20)
+            for ($index = 0; $index -lt [BitConverter]::ToUInt16($head, $pe + 6); $index++) {
+                $entry = $table + 40 * $index
+                if ($entry + 40 -gt 4096) { return '' }
+                if ([Text.Encoding]::ASCII.GetString($head, $entry, 5) -cne '.rsrc') { continue }
+                $size = [BitConverter]::ToUInt32($head, $entry + 16)
+                if ($size -eq 0 -or $size -gt 64MB) { return '' }
+                [void]$stream.Seek([BitConverter]::ToUInt32($head, $entry + 20), [IO.SeekOrigin]::Begin)
+                $bytes = New-Object byte[] $size
+                $done = 0
+                while ($done -lt $size -and ($read = $stream.Read($bytes, $done, [int]$size - $done)) -gt 0) { $done += $read }
+                $text = [Text.Encoding]::GetEncoding(28591).GetString($bytes, 0, $done)
+                if ($text -match '"file":"resources[\\/]+app\.asar","alg":"SHA256","value":"([0-9a-fA-F]{64})"') { return $Matches[1].ToUpperInvariant() }
+                return ''
+            }
+        } finally { $stream.Dispose() }
+    } catch { }
+    return ''
+}
+
+function Get-WalletLicenceVerdict {
+    param([string]$Text)
+
+    # The changed wallet reads its orders from this file. The addresses are
+    # not repeated here, because a webhook address is a working key.
+    if (-not $Text) { return '' }
+    if ($Text -match '(?i)discord(app)?\.com/api/(v\d+/)?webhooks/') { return 'holds the address of a Discord webhook' }
+    if ($Text -match '(?i)api\.telegram\.org/bot') { return 'holds the address of a Telegram bot' }
+    if ($Text.Trim() -match '^[A-Za-z0-9_-]{6,80}$') { return 'was replaced by a tracking number' }
+    return ''
+}
+
+function Test-WalletInstall {
+    param([string]$Folder, [object[]]$Wallet)
+
+    $name = $Wallet[0]
+    $archive = Join-Path $Folder 'resources\app.asar'
+    $start = Join-Path $Folder 'resources\app'
+    if (-not (Test-Path -LiteralPath $archive) -and -not (Test-Path -LiteralPath $start)) { return }
+    $after = ('Do not open {0} on this PC again and do not type the recovery phrase here. Your wallet data stays where it is. ' +
+        'Make a new wallet with a new phrase on a clean device and move the funds there. Get a clean copy only from {1}.') -f $name, $Wallet[3]
+
+    $licence = Join-Path $Folder $Wallet[2]
+    $orders = ''
+    if (Test-Path -LiteralPath $licence) { $orders = Get-WalletLicenceVerdict -Text (Get-TextHead -Path $licence) }
+    if ($orders) {
+        Add-Finding -Rule 'WALLET-ORDERS' -Severity High -Category Wallet `
+            -Title ('{0} was changed to steal your recovery phrase' -f $name) -Target $licence `
+            -Detail ('the licence file {0}. The changed wallet reads it to know where to send the phrase. {1}' -f $orders, $after) `
+            -Data @{ Paths = @($licence, $archive) }
+    }
+
+    if (Test-Path -LiteralPath $archive) {
+        $reasons = New-Object System.Collections.Generic.List[string]
+        foreach ($needle in @(Find-FileText -Path $archive -Needles @($script:WalletNeedles | ForEach-Object { $_[0] }))) {
+            $why = @($script:WalletNeedles | Where-Object { $_[0] -ceq $needle })[0][1]
+            if (-not $reasons.Contains($why)) { $reasons.Add($why) }
+        }
+        if ($reasons.Count -gt 0) {
+            Add-Finding -Rule 'WALLET-ARCHIVE' -Severity High -Category Wallet `
+                -Title ('{0} contains code that steals your recovery phrase' -f $name) -Target $archive `
+                -Detail ('{0}. {1}' -f ($reasons -join '; '), $after) -Sha256 (Get-FileSha256 $archive)
+        } elseif (-not $orders) {
+            $program = @(Get-ChildItem -LiteralPath $Folder -File -Filter '*.exe' -ErrorAction SilentlyContinue | Sort-Object Length -Descending) | Select-Object -First 1
+            $expected = ''
+            if ($program) { $expected = Get-BuiltInAsarHash $program.FullName }
+            $actual = Get-AsarHeaderHash $archive
+            if ($expected -and $actual -and $expected -ne $actual) {
+                Add-Finding -Rule 'WALLET-ARCHIVE' -Severity Medium -Category Wallet `
+                    -Title ('{0} is not the program it was built as' -f $name) -Target $archive `
+                    -Detail ('app.asar does not match the checksum inside the program. Stealers swap this file; a broken update can do it too. {0}' -f $after) `
+                    -Sha256 (Get-FileSha256 $archive)
+            }
+        }
+    }
+
+    if (Test-Path -LiteralPath $start -PathType Container) {
+        $hits = @()
+        foreach ($file in @(Get-ChildItem -LiteralPath $start -File -Filter '*.js' -ErrorAction SilentlyContinue | Select-Object -First 20)) {
+            $hits += @(Get-DiscordMarkerHits -Text (Get-TextHead -Path $file.FullName -Bytes 2MB))
+        }
+        $severity = 'Medium'
+        $detail = 'the wallet is delivered with app.asar only, and this folder starts before it'
+        if ($hits.Count -gt 0) { $severity = 'High'; $detail += ': ' + (($hits | Select-Object -Unique -First 3) -join '; ') }
+        Add-Finding -Rule 'WALLET-START' -Severity $severity -Category Wallet `
+            -Title ('Extra start folder in {0}' -f $name) -Target $start -Detail ('{0}. {1}' -f $detail, $after)
+    }
+
+    foreach ($file in @(Get-ChildItem -LiteralPath $Folder -File -Filter '*.dll' -ErrorAction SilentlyContinue)) {
+        if ($script:DiscordSideloadNames -notcontains $file.Name.ToLowerInvariant() -or (Test-IsSigned $file.FullName)) { continue }
+        Add-Finding -Rule 'WALLET-DLL' -Severity High -Category Wallet `
+            -Title ('System DLL name inside the {0} folder' -f $name) -Target $file.FullName `
+            -Detail ('{0} belongs to Windows. A copy here is loaded into the wallet. {1}' -f $file.Name, $after) -Sha256 (Get-FileSha256 $file.FullName)
+    }
+}
+
+function Test-WalletApps {
+    param([string]$LocalAppData = $env:LOCALAPPDATA)
+
+    Start-Check 'Crypto wallet programs'
+
+    foreach ($wallet in $script:WalletApps) {
+        if (-not $LocalAppData) { continue }
+        $root = Join-Path $LocalAppData $wallet[1]
+        if (-not (Test-Path -LiteralPath $root) -or (Test-QuietPath $root)) { continue }
+        $folders = @($root) + @(Get-ChildItem -LiteralPath $root -Directory -Filter 'app-*' -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
+        foreach ($folder in $folders) { Test-WalletInstall -Folder $folder -Wallet $wallet }
+    }
+
+    Stop-Check
 }
 
 function Test-FamilySignatures {
@@ -1988,9 +2350,11 @@ function Test-StartupFolders {
                 $hasEncoded = $arguments -match '(?i)-enc(odedcommand)?\b'
                 $isAdobe    = $command -match '(?i)AdobeARM'
                 $risk       = Get-CommandRisk $command
+                $fake       = Get-ImpostorVerdict -Name $file.BaseName -Command ('"{0}" {1}' -f $target, $arguments)
 
-                if ($isHost -or $hasRemote -or $hasEncoded -or $isAdobe -or $risk.Score -ge 5) {
+                if ($isHost -or $hasRemote -or $hasEncoded -or $isAdobe -or $fake.High -or $risk.Score -ge 5) {
                     $causes = New-Object System.Collections.Generic.List[string]
+                    if ($fake.High) { $causes.Add($fake.Reason) }
                     if ($isAdobe) { $causes.Add('references AdobeARM') }
                     if ($hasRemote) { $causes.Add('arguments contain a URL') }
                     if ($hasEncoded) { $causes.Add('encoded PowerShell') }
@@ -2004,6 +2368,7 @@ function Test-StartupFolders {
                         -Title 'Startup shortcut' -Target $file.FullName `
                         -Detail ('{0} -> {1}' -f $why, (Format-ShortPath $command)) `
                         -Removable -Action 'Quarantine' -ActionLabel 'move to quarantine'
+                    Add-ImpostorProgram $fake
                     continue
                 }
 
@@ -2084,20 +2449,24 @@ function Test-StartupFolders {
 }
 
 function Test-RunKeys {
+    param([string[]]$Keys = @())
+
     Start-Check 'Run and RunOnce keys'
 
-    $keys = @(
-        'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run',
-        'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce',
-        'HKLM:\Software\Microsoft\Windows\CurrentVersion\Run',
-        'HKLM:\Software\Microsoft\Windows\CurrentVersion\RunOnce',
-        'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run',
-        'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\RunOnce',
-        'HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer\Run',
-        'HKLM:\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer\Run'
-    )
+    if ($Keys.Count -eq 0) {
+        $Keys = @(
+            'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run',
+            'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce',
+            'HKLM:\Software\Microsoft\Windows\CurrentVersion\Run',
+            'HKLM:\Software\Microsoft\Windows\CurrentVersion\RunOnce',
+            'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run',
+            'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\RunOnce',
+            'HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer\Run',
+            'HKLM:\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer\Run'
+        )
+    }
 
-    foreach ($key in $keys) {
+    foreach ($key in $Keys) {
         if (-not (Test-Path -LiteralPath $key)) { continue }
 
         $item = $null
@@ -2108,14 +2477,22 @@ function Test-RunKeys {
             if (-not $value) { continue }
 
             $risk = Get-CommandRisk $value
-            if ($risk.Score -lt 3) { continue }
+            $fake = Get-ImpostorVerdict -Name $name -Command $value
+            if ($risk.Score -lt 3 -and -not $fake.Reason) { continue }
 
             $why = ($risk.Reasons | Select-Object -First 3) -join '; '
             if (-not $why) { $why = 'command profile' }
 
             $data = @{ Path = $key; Name = $name }
 
-            if ($risk.Score -ge 5) {
+            if ($fake.High -or ($fake.Reason -and $risk.Score -lt 5)) {
+                $severity = 'Medium'
+                if ($fake.High) { $severity = 'High' }
+                Add-Finding -Rule 'RUN-IMPOSTOR' -Severity $severity -Category Registry `
+                    -Title 'Autorun value that hides behind a trusted name' -Target ('{0} :: {1}' -f (Format-ShortPath $key), $name) `
+                    -Detail ('{0}  [{1}]' -f (Format-ShortPath $value), $fake.Reason) -Data $data
+                Add-ImpostorProgram $fake
+            } elseif ($risk.Score -ge 5) {
                 Add-Finding -Rule 'RUN-VALUE' -Severity High -Category Registry `
                     -Title 'Suspicious autorun value' -Target ('{0} :: {1}' -f (Format-ShortPath $key), $name) `
                     -Detail ('{0}  [{1}]' -f (Format-ShortPath $value), $why) `
@@ -2156,6 +2533,14 @@ function Test-ScheduledTasks {
         }
 
         foreach ($command in $commands) {
+            $fake = Get-ImpostorVerdict -Name $task.TaskName -Command $command
+            if ($fake.High) {
+                Add-Finding -Rule 'TASK-IMPOSTOR' -Severity High -Category Task `
+                    -Title 'Scheduled task that hides behind a trusted name' -Target ('{0}{1}' -f $task.TaskPath, $task.TaskName) `
+                    -Detail ('{0}  [{1}]' -f (Format-ShortPath $command), $fake.Reason) -Data @{ Name = $task.TaskName; Path = $task.TaskPath }
+                Add-ImpostorProgram $fake
+                continue
+            }
             $risk       = Get-CommandRisk $command
             $encodedArg = ($risk.Reasons -contains 'long encoded argument')
             $expanded   = $command
@@ -2229,16 +2614,25 @@ function Test-Services {
 }
 
 function Test-WmiPersistence {
+    param([object[]]$Consumers = $null)
+
     Start-Check 'WMI event subscriptions'
 
     try {
-        $consumers = @(Get-CimInstance -Namespace 'root/subscription' -ClassName 'CommandLineEventConsumer' -ErrorAction Stop)
-        foreach ($consumer in $consumers) {
+        if ($null -eq $Consumers) { $Consumers = @(Get-CimInstance -Namespace 'root/subscription' -ClassName 'CommandLineEventConsumer' -ErrorAction Stop) }
+        foreach ($consumer in $Consumers) {
             $command = [string]$consumer.CommandLineTemplate
+            if (-not $command) { $command = [string]$consumer.ExecutablePath }
             $risk = Get-CommandRisk $command
-            if ($risk.Score -lt 4) { continue }
+
+            # SILENT starts itself this way from the user profile. No normal
+            # program does that with an unsigned file.
+            $program = Get-CommandTargetPath $command
+            $foreign = ($program -match $script:UserWritable -and (Test-Path -LiteralPath $program -PathType Leaf) -and -not (Test-IsSigned $program))
+            if ($risk.Score -lt 4 -and -not $foreign) { continue }
 
             $why = ($risk.Reasons | Select-Object -First 3) -join '; '
+            if ($foreign) { $why = (@('starts an unsigned program from a user folder') + @($why | Where-Object { $_ })) -join '; ' }
             Add-Finding -Rule 'WMI-CONSUMER' -Severity High -Category Wmi `
                 -Title 'WMI command consumer' -Target $consumer.Name `
                 -Detail ('{0}  [{1}]' -f (Format-ShortPath $command), $why) `
@@ -2516,15 +2910,27 @@ function Test-MaliciousProcesses {
         try { $Processes = @(Get-Process -ErrorAction SilentlyContinue) } catch { $Processes = @() }
     }
 
+    $claims = @{}
     $names = @('Berok', 'Retev')
     foreach ($process in $Processes) {
         $name = [string]$process.ProcessName
         $knownName = ($names -contains $name)
         $isJavaName = ($name -ieq 'javaw' -or $name -ieq 'java')
-        if (-not $knownName -and -not $isJavaName) { continue }
 
         $path = ''
         try { if ($process.Path) { $path = [string]$process.Path } } catch { }
+
+        if (-not $knownName -and -not $isJavaName) {
+            if ($path -notmatch $script:UserWritable -or $claims.ContainsKey($path)) { continue }
+            $claim = Get-SignerClaim $path
+            $claims[$path] = $true
+            if ($claim.SelfSigned -and $claim.Famous) {
+                Add-Finding -Rule 'IMPOSTOR-PROCESS' -Severity High -Category Process `
+                    -Title 'A program with a forged certificate is running' -Target ('{0}.exe (PID {1})' -f $name, $process.Id) `
+                    -Detail ('{0} - the certificate says {1}, but it was not issued to them' -f (Format-ShortPath $path), $claim.Famous)
+            }
+            continue
+        }
 
         if ($knownName) {
             $detail = 'the process ends before its files are moved'
@@ -2543,7 +2949,20 @@ function Test-MaliciousProcesses {
                     -Title 'Java launcher is running from a temp update folder' `
                     -Target ('{0}.exe (PID {1})' -f $name, $process.Id) `
                     -Detail (Format-ShortPath $path)
+                continue
             }
+        }
+
+        $line = ''
+        if ($process.PSObject.Properties['CommandLine']) { try { $line = [string]$process.CommandLine } catch { } }
+        if (-not $line -and $process -is [Diagnostics.Process]) {
+            try { $line = [string](Get-CimInstance -ClassName Win32_Process -Filter ('ProcessId={0}' -f $process.Id) -ErrorAction Stop).CommandLine } catch { }
+        }
+        $jar = Get-JavaProgramPath $line
+        if ($jar -match '(?i)\.(dll|exe|sys|scr|ocx|png|jpe?g|ico|gif|txt|log|dat|tmp)$') {
+            Add-Finding -Rule 'JAVA-PROCESS' -Severity High -Category Process `
+                -Title 'Java is running a disguised program' -Target ('{0}.exe (PID {1})' -f $name, $process.Id) `
+                -Detail ('it runs {0}, which is not named like a Java program' -f (Format-ShortPath $jar))
         }
     }
 
@@ -2931,6 +3350,9 @@ function Get-ExclusionVerdict {
         $hit = 'fake Java folder of the Geaix stealer'
     } elseif ($text -match '(?:^|\\)(?:berok|retev)\.exe$') {
         $hit = 'program of the giveaway kit'
+    } elseif ($text -match '\\temp\\winsyssvc(?:\\|$)' -or $text -match '\\appdata\\local\\(?:servicehelper|hostservice|nyx-local|xeno\\workspace)(?:\\|$)' -or
+              $text -match '(?:^|\\)windowssystemservice\.exe$') {
+        $hit = 'folder or program of a Discord stealer'
     }
     if ($hit) { $result.Level = 'High'; $result.Reason = $hit; return $result }
 
@@ -2950,6 +3372,80 @@ function Get-ExclusionVerdict {
     return $result
 }
 
+function Test-LockedDesktop {
+    param(
+        [string[]]$PolicyKeys = @(
+            'HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer',
+            'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Explorer'
+        ),
+        [string]$AdvancedKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced',
+        [string]$KeyboardKey = 'HKLM:\SYSTEM\CurrentControlSet\Control\Keyboard Layout'
+    )
+
+    # The HADES stealer blocks every browser, the Windows key and the taskbar
+    # so that the owner cannot sign in to Discord and end the session.
+    $browsers = '^(chrome|msedge|firefox|opera|operagx|opera_gx|brave|vivaldi|chromium|browser)\.exe$'
+    $helpers = '^(taskmgr|regedit|powershell|pwsh|cmd|msconfig|mbam|mbamservice|adwcleaner|hijackthis|autoruns|autoruns64|procexp|procexp64|securityhealthsystray|mrt)\.exe$'
+    $read = { param($key) try { Get-Item -LiteralPath $key -ErrorAction Stop } catch { $null } }
+
+    $locked = $false
+    foreach ($key in $PolicyKeys) {
+        $policy = & $read $key
+        if (-not $policy) { continue }
+        if (@('', '0') -contains [string]$policy.GetValue('DisallowRun')) { continue }
+        $list = & $read ($key + '\DisallowRun')
+        if (-not $list) { continue }
+
+        $blocked = @($list.GetValueNames() | Where-Object { [string]$list.GetValue($_) -match $browsers -or [string]$list.GetValue($_) -match $helpers })
+        $count = @($blocked | Where-Object { [string]$list.GetValue($_) -match $browsers }).Count
+        $severity = 'Medium'
+        $detail = 'Say no if this PC belongs to a school or a company.'
+        if ($count -ge 3) {
+            $locked = $true
+            $severity = 'High'
+            $detail = '{0} browsers are blocked. A stealer does this so that you cannot sign in to Discord and throw it out.' -f $count
+        }
+        foreach ($name in $blocked) {
+            Add-Finding -Rule 'PROGRAM-BLOCKED' -Severity $severity -Category Posture `
+                -Title ('Windows was told not to start {0}' -f [string]$list.GetValue($name)) -Target ('{0}\DisallowRun :: {1}' -f $key, $name) `
+                -Detail $detail -Data @{ Path = ($key + '\DisallowRun'); Name = $name }
+        }
+    }
+
+    $severity = 'Medium'
+    $detail = 'Malware does this to keep you from working. Say no if this PC belongs to a school or a company.'
+    if ($locked) { $severity = 'High'; $detail = 'found together with blocked browsers. Sign out and in again after the cleanup.' }
+    $titles = [ordered]@{ NoWinKeys = 'The Windows key shortcuts are off'; NoViewContextMenu = 'The right-click menu is off'; NoSetTaskbar = 'The taskbar settings are locked'; NoTrayItemsDisplay = 'The icons beside the clock are hidden' }
+    foreach ($key in $PolicyKeys) {
+        $policy = & $read $key
+        if (-not $policy) { continue }
+        $names = @($titles.Keys | Where-Object { @('', '0') -notcontains [string]$policy.GetValue($_) })
+        # One of these can be a personal choice. Three are not.
+        if (-not $locked -and $names.Count -lt 3) { continue }
+        foreach ($name in $names) {
+            Add-Finding -Rule 'DESKTOP-LOCKED' -Severity $severity -Category Posture -Title $titles[$name] `
+                -Target ('{0} :: {1}' -f $key, $name) -Detail $detail -Data @{ Path = $key; Name = $name }
+        }
+    }
+    if (-not $locked) { return }
+
+    $advanced = & $read $AdvancedKey
+    if ($advanced -and [string]$advanced.GetValue('HideIcons') -eq '1') {
+        Add-Finding -Rule 'DESKTOP-LOCKED' -Severity High -Category Posture -Title 'The desktop icons are hidden' `
+            -Target ($AdvancedKey + ' :: HideIcons') -Detail $detail -Data @{ Path = $AdvancedKey; Name = 'HideIcons' }
+    }
+    # Gamers turn the Windows key off too, so this only counts beside blocked
+    # browsers. 5B E0 and 5C E0 are the two Windows keys.
+    $keyboard = & $read $KeyboardKey
+    $map = $null
+    if ($keyboard) { $map = $keyboard.GetValue('Scancode Map') }
+    if ($map -is [byte[]] -and ([BitConverter]::ToString($map)) -match '00-00-5[BC]-E0') {
+        Add-Finding -Rule 'DESKTOP-LOCKED' -Severity High -Category Posture -Title 'The Windows key was switched off' `
+            -Target ($KeyboardKey + ' :: Scancode Map') -Detail 'found together with blocked browsers. The key works again after a restart.' `
+            -Data @{ Path = $KeyboardKey; Name = 'Scancode Map' }
+    }
+}
+
 function Test-SecuritySettings {
     param(
         [object]$Preference = $null,
@@ -2959,10 +3455,13 @@ function Test-SecuritySettings {
             'HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\System',
             'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System',
             'HKCU:\Software\Policies\Microsoft\Windows\System'
-        )
+        ),
+        [hashtable]$DesktopKeys = @{}
     )
 
     Start-Check 'Weakened security settings'
+
+    Test-LockedDesktop @DesktopKeys
 
     if ($null -eq $Preference) { $Preference = Get-DefenderPreference }
     if ($Preference) {
@@ -3988,12 +4487,60 @@ function Test-SourceInfection {
     Stop-Check
 }
 
+function Test-IsJavaArchive {
+    param([string]$Path)
+
+    # A .jar is a zip with a manifest and compiled classes.
+    try {
+        $stream = [IO.File]::Open($Path, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
+        try {
+            if ($stream.ReadByte() -ne 0x50 -or $stream.ReadByte() -ne 0x4B -or $stream.ReadByte() -ne 3) { return $false }
+        } finally { $stream.Dispose() }
+    } catch { return $false }
+    $names = @(Get-ArchiveNames -Path $Path)
+    return (($names -contains 'MANIFEST.MF') -and @($names | Where-Object { $_ -like '*.class' }).Count -gt 0)
+}
+
+function Test-DisguisedJava {
+    param([object[]]$Folders = @())
+
+    # Powercat keeps its last stage as a .jar with the name of a system DLL.
+    if ($Folders.Count -eq 0) {
+        $Folders = @(
+            @{ Path = (Join-Path $env:LOCALAPPDATA 'Microsoft\GameDVR'); Depth = 1 },
+            @{ Path = (Join-Path $env:LOCALAPPDATA 'Xeno'); Depth = 4 },
+            @{ Path = $env:TEMP; Depth = 2 },
+            @{ Path = $env:LOCALAPPDATA; Depth = 1 },
+            @{ Path = $env:APPDATA; Depth = 1 }
+        )
+    }
+    $seen = @{}
+    foreach ($folder in $Folders) {
+        if (-not $folder.Path -or -not (Test-Path -LiteralPath $folder.Path)) { continue }
+        $files = @(Get-ChildItem -LiteralPath $folder.Path -File -Force -Recurse -Depth $folder.Depth -ErrorAction SilentlyContinue |
+            Where-Object { @('.dll', '.exe', '.scr', '.sys') -contains $_.Extension.ToLowerInvariant() -and $_.Length -gt 100 -and $_.Length -le 200MB })
+        foreach ($file in $files) {
+            if ($seen.ContainsKey($file.FullName) -or (Test-QuietPath $file.FullName)) { continue }
+            $seen[$file.FullName] = $true
+            if (-not (Test-IsJavaArchive $file.FullName)) { continue }
+            $hash = Get-FileSha256 $file.FullName
+            $detail = 'the file is named like a Windows file, but it is a Java program. The Powercat stealer hides this way'
+            if ($hash -and $script:KnownHashes.ContainsKey($hash)) { $detail = 'known sample: ' + $script:KnownHashes[$hash] }
+            Add-Finding -Rule 'JAVA-DISGUISED' -Severity High -Category File `
+                -Title 'Java program disguised as a Windows file' -Target $file.FullName -Detail $detail -Sha256 $hash
+        }
+    }
+}
+
 function Test-JavaSideload {
     param([string]$TempDir = '')
 
-    Start-Check 'Java sideload staging'
+    Start-Check 'Java sideload and disguised Java files'
 
-    if (-not $TempDir) { $TempDir = $env:TEMP }
+    if (-not $TempDir) {
+        $TempDir = $env:TEMP
+        Test-DisguisedJava
+    }
     if (-not $TempDir -or -not (Test-Path -LiteralPath $TempDir)) {
         Stop-Check
         return
@@ -4451,6 +4998,18 @@ $script:RemedyRules = @{
     'DISCORD-ARCHIVE'        = @('Quarantine', 'Auto')
     'DISCORD-MODULE'         = @('Quarantine', 'Fix')
     'STARTUP-STEALER'        = @('Quarantine', 'Fix')
+    'WALLET-ORDERS'          = @('Quarantine', 'Fix')
+    'WALLET-ARCHIVE'         = @('Quarantine', 'Auto')
+    'WALLET-START'           = @('Quarantine', 'Auto')
+    'WALLET-DLL'             = @('Quarantine', 'Fix')
+    'RUN-IMPOSTOR'           = @('RemoveValue', 'Auto')
+    'TASK-IMPOSTOR'          = @('UnregisterTask', 'Fix')
+    'IMPOSTOR-PROGRAM'       = @('Quarantine', 'Fix')
+    'IMPOSTOR-PROCESS'       = @('StopProcess', 'Fix')
+    'JAVA-PROCESS'           = @('StopProcess', 'Fix')
+    'JAVA-DISGUISED'         = @('Quarantine', 'Fix')
+    'PROGRAM-BLOCKED'        = @('RemoveValue', 'Auto')
+    'DESKTOP-LOCKED'         = @('RemoveValue', 'Auto')
     'STOLEN-DATA'            = @('Quarantine', 'Auto')
     'STEALER-LEFTOVER'       = @('Quarantine', 'Fix')
     'SHELL-HANDLER'          = @('RemoveKey', 'Fix')
@@ -5231,6 +5790,7 @@ function Get-AffectedApps {
         @('(?i)\\BraveSoftware\\', 'brave'), @('(?i)\\Vivaldi\\', 'vivaldi'), @('(?i)\\Mozilla\\Firefox\\', 'firefox'),
         @('(?i)\\DiscordPTB\\', 'DiscordPTB'), @('(?i)\\DiscordCanary\\', 'DiscordCanary'),
         @('(?i)\\DiscordDevelopment\\', 'DiscordDevelopment'), @('(?i)\\Discord\\', 'Discord'),
+        @('(?i)\\exodus\\app-', 'Exodus'), @('(?i)\\Programs\\atomic\\', 'Atomic Wallet'),
         @('(?i)\\\.vscode\\', 'Code'), @('(?i)\\\.vscode-insiders\\', 'Code - Insiders'), @('(?i)\\\.cursor\\', 'Cursor'),
         @('(?i)\\\.windsurf\\', 'Windsurf'), @('(?i)\\\.antigravity\\', 'Antigravity'), @('(?i)\\\.positron\\', 'Positron')
     )
@@ -5248,7 +5808,7 @@ function Close-AffectedApps {
 
     # Ask nicely first. Browsers and Discord restore themselves, so they are
     # stopped if they hang on. An editor may hold unsaved work and is not.
-    $forceable = @('chrome', 'msedge', 'brave', 'vivaldi', 'firefox', 'Discord', 'DiscordPTB', 'DiscordCanary', 'DiscordDevelopment')
+    $forceable = @('chrome', 'msedge', 'brave', 'vivaldi', 'firefox', 'Discord', 'DiscordPTB', 'DiscordCanary', 'DiscordDevelopment', 'Exodus', 'Atomic Wallet')
     foreach ($name in $Names) {
         $running = @(Get-Process -Name $name -ErrorAction SilentlyContinue)
         foreach ($process in $running) { try { [void]$process.CloseMainWindow() } catch { } }
@@ -6306,6 +6866,10 @@ function Write-NextSteps {
         Write-Host '      Reinstall Discord from discord.com. A part of it was replaced' -ForegroundColor White
         Write-Host '      by the malware and is now in quarantine.' -ForegroundColor White
     }
+    if (Test-WalletChanged) {
+        Write-Host '      A crypto wallet program was changed to steal its recovery phrase.' -ForegroundColor Red
+        Write-Host '      Make a new wallet on a clean device and move the funds first.' -ForegroundColor Red
+    }
     Write-Host '   3. Change passwords from a different device: email first,' -ForegroundColor White
     Write-Host '      then Discord (password, 2FA, Devices, remove all sessions),' -ForegroundColor White
     Write-Host '      then the other accounts in the recovery checklist.' -ForegroundColor White
@@ -6426,8 +6990,12 @@ function Get-AccountExposure {
     }
 }
 
+function Test-WalletChanged {
+    return (@($script:Findings | Where-Object { $_.Severity -eq 'High' -and ($_.Rule -like 'WALLET-*' -or $_.Target -like '*\SquirrelInteractive.bin') }).Count -gt 0)
+}
+
 function Get-RecoverySteps {
-    param([object[]]$Exposure = @(), [switch]$Infected)
+    param([object[]]$Exposure = @(), [switch]$Infected, [switch]$WalletChanged)
 
     $names = @($Exposure | ForEach-Object { $_.Name })
     $groups = @($Exposure | ForEach-Object { $_.Group })
@@ -6436,6 +7004,14 @@ function Get-RecoverySteps {
     $clean = @('Reboot and run the tool again until nothing high is left. A password typed on an infected PC is stolen again.')
     if (-not $Infected) { $clean = @('This scan did not remove an infection. The account can still be stolen: the theft may have happened days ago, on another PC, through a fake login page or through a QR code you approved.') }
     & $step 'Start from a clean place' ($clean + 'Do the steps below on a different device, such as your phone.')
+
+    if ($WalletChanged) {
+        & $step 'Your crypto wallet, right now' @(
+            'A wallet program on this PC was changed to steal its recovery phrase. If you unlocked it since then, the thief has the phrase and the password.',
+            'On a clean device, make a new wallet with a new recovery phrase and move the funds there. Do this before the other steps.',
+            'Do not open the old wallet on this PC, and never type a recovery phrase into a website or a chat, whoever asks.',
+            'Install the wallet again only from its official site.')
+    }
 
     & $step 'Email first' @(
         'Change the password of the mailbox that belongs to your Discord account and sign out its other sessions.',
@@ -6477,7 +7053,7 @@ function Get-RecoverySteps {
 }
 
 function New-RecoveryHtml {
-    param([object[]]$Exposure = @(), [switch]$Infected)
+    param([object[]]$Exposure = @(), [switch]$Infected, [switch]$WalletChanged)
 
     $css = @'
 :root { color-scheme: light dark; --bg: #f2f5f7; --card: #fff; --text: #172026; --muted: #566571; --line: #d8e0e6; --brand: #0e5968; }
@@ -6505,7 +7081,7 @@ td { padding: 7px 8px 7px 0; border-top: 1px solid var(--line); vertical-align: 
     [void]$html.AppendLine('<p class="muted">Made on this PC on ' + (Get-Date).ToString('yyyy-MM-dd HH:mm') + ' by MrBeast Discord Scam Remover ' + $script:Version + '. Print it or send it to your phone, then work from top to bottom.</p>')
 
     $number = 0
-    foreach ($step in @(Get-RecoverySteps -Exposure $Exposure -Infected:$Infected)) {
+    foreach ($step in @(Get-RecoverySteps -Exposure $Exposure -Infected:$Infected -WalletChanged:$WalletChanged)) {
         $number++
         [void]$html.AppendLine('<section><h2>' + $number + '. ' + (ConvertTo-HtmlText $step.Title) + '</h2>')
         foreach ($line in $step.Lines) { [void]$html.AppendLine('<label><input type="checkbox"><span>' + (ConvertTo-HtmlText $line) + '</span></label>') }
@@ -6531,7 +7107,7 @@ function Write-RecoveryGuide {
     try {
         if (-not (Test-Path -LiteralPath $script:QuarantineRoot)) { New-Item -ItemType Directory -Path $script:QuarantineRoot -Force -ErrorAction Stop | Out-Null }
         $path = Join-Path $script:QuarantineRoot 'account-recovery.html'
-        $markup = New-RecoveryHtml -Exposure @(Get-AccountExposure) -Infected:$Infected
+        $markup = New-RecoveryHtml -Exposure @(Get-AccountExposure) -Infected:$Infected -WalletChanged:(Test-WalletChanged)
         [IO.File]::WriteAllText($path, $markup, (New-Object Text.UTF8Encoding($false)))
         $script:RecoveryPath = $path
         return $path
@@ -7095,6 +7671,7 @@ function Invoke-Main {
     Test-PayloadFiles
     Test-DiscordClient
     Test-StolenData
+    Test-WalletApps
     Test-EditorExtensions
     Test-FamilySignatures
     Test-JavaSideload

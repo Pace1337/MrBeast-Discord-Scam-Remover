@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exodus or Atomic Wallet After a Discord Stealer: Check It First</title>
+<meta name="description" content="Some Discord stealers swap part of Exodus or Atomic Wallet to steal your recovery phrase. How to check the program before you open it, and what to do.">
+<meta name="robots" content="index, follow">
+<meta name="author" content="Pace1337">
+<link rel="canonical" href="https://pace1337.github.io/MrBeast-Discord-Scam-Remover/exodus-atomic-wallet-discord-stealer.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Exodus or Atomic Wallet After a Discord Stealer">
+<meta property="og:description" content="Check the wallet program before you unlock it, and what to do if it was changed.">
+<meta property="og:url" content="https://pace1337.github.io/MrBeast-Discord-Scam-Remover/exodus-atomic-wallet-discord-stealer.html">
+<meta property="og:site_name" content="MrBeast Discord Scam Remover">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Exodus or Atomic Wallet After a Discord Stealer">
+<meta name="twitter:description" content="Check the wallet program before you unlock it, and what to do if it was changed.">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+
+<header>
+  <div class="wrap brand">
+    <span class="dot" aria-hidden="true"></span>
+    <span><a href="index.html" style="color:inherit">MrBeast Discord Scam Remover</a></span>
+    <span class="tag">Windows 10/11 · free · by Pace1337</span>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <p class="breadcrumb"><a href="index.html">Home</a> / Exodus and Atomic Wallet</p>
+  <p class="eyebrow">Discord stealers · crypto wallets</p>
+  <h1>Exodus or Atomic Wallet after a Discord stealer</h1>
+
+  <p class="lead">
+    Some stealers that hijack Discord also swap a part of your wallet program.
+    It looks and works as before, but the next time you unlock it, your
+    password and recovery phrase go to the attacker. Check the program before
+    you open it.
+  </p>
+
+  <div class="actions">
+    <a class="btn btn-primary" href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/releases/latest">Check with the remover</a>
+    <a class="btn btn-ghost" href="remove-mrbeast-discord-scam.html">Clean the PC first</a>
+  </div>
+  <p class="meta">By <a href="https://github.com/Pace1337">Pace1337</a> · Published <time datetime="2026-12-28">December 28, 2026</time> · Exodus and Atomic Wallet for Windows</p>
+
+  <p class="note"><strong>Until you know:</strong> do not start the wallet on this PC, and never type the recovery phrase into it or into a “wallet check” website.</p>
+
+  <section>
+    <h2>How the swap works</h2>
+    <p>
+      Exodus and Atomic keep their program code in one archive called
+      <code>app.asar</code>. The stealer replaces it with a copy that has a few
+      extra lines at the point where you unlock the wallet. The address for the
+      stolen phrase is hidden in the licence file next to it, because nobody
+      ever opens that one.
+    </p>
+    <div class="table-scroll">
+    <table class="table">
+      <thead>
+        <tr><th>Wallet</th><th>Program folder</th><th>Files that are changed</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Exodus</td><td><code>%LOCALAPPDATA%\exodus\app-(version)</code></td><td><code>resources\app.asar</code> and <code>LICENSE</code></td></tr>
+        <tr><td>Atomic Wallet</td><td><code>%LOCALAPPDATA%\Programs\atomic</code></td><td><code>resources\app.asar</code> and <code>LICENSE.electron.txt</code></td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p>
+      Check Point found this in a Skuld campaign that spread through hijacked
+      Discord invite links. ANY.RUN described it for Pentagon Stealer, and
+      ThreatLocker for Powercat, which was hidden in fake game cheats and
+      patched Exodus 26.1.5.
+    </p>
+  </section>
+
+  <section>
+    <h2>Check it by hand</h2>
+    <ol class="steps">
+      <li>Press <code>Win+R</code> and type the program folder from the table. For Exodus, open the newest <code>app-</code> folder.</li>
+      <li>Open the licence file with Notepad. It should be a long legal text. A web address with <code>api/webhooks</code>, or only a short code, means that the wallet was changed.</li>
+      <li>Look at the date of <code>app.asar</code>. If it is much newer than the other files in the folder, be suspicious.</li>
+      <li>Open <code>%USERPROFILE%</code>. A file called <code>SquirrelInteractive.bin</code> comes from Powercat and holds data from your wallet.</li>
+    </ol>
+    <p>
+      A normal licence file is a good sign but no proof, since an attacker can
+      also write the address into the archive.
+    </p>
+  </section>
+
+  <section>
+    <h2>What the remover checks</h2>
+    <ul>
+      <li><strong>The licence file</strong>, for a webhook, a Telegram bot or a tracking code in place of the text.</li>
+      <li><strong>The archive</strong>, for the code of known wallet stealers and for addresses that no wallet needs.</li>
+      <li><strong>The checksum.</strong> Many programs of this kind carry the checksum of their own archive. If yours does, the tool compares the two, and even an unknown change shows.</li>
+      <li><strong>Extra parts</strong>, such as a start folder that runs before the real program, or a DLL with the name of a Windows file.</li>
+    </ul>
+    <p>
+      A changed program is moved to quarantine after your yes. The folders with
+      your wallet data under <code>%APPDATA%</code> are not touched. Browser wallets
+      such as MetaMask, and other desktop wallets, are not covered by this check.
+    </p>
+  </section>
+
+  <section>
+    <h2>If the wallet was changed</h2>
+    <ol class="steps">
+      <li><strong>Move the funds first, from another device.</strong> Every minute counts. Set up a new wallet there with a new phrase. Open the old one on that device with its phrase and send everything to the new one.</li>
+      <li><strong>Get the program only from its maker:</strong> <code>exodus.com</code> or <code>atomicwallet.io</code>. Type the address yourself, because fake wallet pages buy ads in search engines.</li>
+      <li><strong>Write the new phrase on paper.</strong> No photo, no notes app, no cloud.</li>
+      <li><strong>Clean the PC.</strong> The program that swapped the wallet is probably still there. Follow the <a href="remove-mrbeast-discord-scam.html">removal guide</a>.</li>
+      <li><strong>Never use the old phrase again,</strong> not even for small amounts.</li>
+      <li><strong>Save the transaction numbers</strong> if something is already missing, and report it to the police and to the exchange that received it. Anyone who offers to “recover” coins for a fee is the next scam.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Questions about wallets</h2>
+    <details open>
+      <summary>Does a new wallet password help?</summary>
+      <p>No. The password only locks the wallet file on one PC. Whoever has the recovery phrase can open the same wallet on any device, without your password.</p>
+    </details>
+    <details>
+      <summary>Can I just reinstall Exodus or Atomic?</summary>
+      <p>That replaces the changed program, and you should do it. It does not help a phrase that was already sent. If you unlocked the changed wallet even once, the funds have to move.</p>
+    </details>
+    <details>
+      <summary>I have not opened the wallet since the infection. Is it safe?</summary>
+      <p>Safer, but not safe. The same stealers copy the encrypted wallet file, and then only the strength of your password protects it. Moving the funds is the careful choice.</p>
+    </details>
+    <details>
+      <summary>Does the remover open my wallet?</summary>
+      <p>No. It reads the program files of Exodus and Atomic. It does not open the folders with your wallet data, does not ask for a password or phrase, and has no network code that could send one.</p>
+    </details>
+    <details>
+      <summary>What about a hardware wallet?</summary>
+      <p>The phrase never leaves the device, so this trick cannot take it. A changed program can still show you a wrong address. Compare the address with the one on the device screen before you confirm anything.</p>
+    </details>
+  </section>
+
+  <section>
+    <h2>Sources</h2>
+    <ul>
+      <li><a href="https://research.checkpoint.com/2025/from-trust-to-threat-hijacked-discord-invites-used-for-multi-stage-malware-delivery/">Check Point Research: hijacked Discord invites and the wallet swap</a></li>
+      <li><a href="https://any.run/cybersecurity-blog/pentagon-stealer-malware-analysis/">ANY.RUN: Pentagon Stealer</a></li>
+      <li><a href="https://www.threatlocker.com/blog/powercat-malware-campaign-fake-game-cheats-deliver-infostealer-targeting-discord-roblox-and-crypto-wallets">ThreatLocker: the Powercat campaign</a></li>
+      <li><a href="https://isc.sans.edu/diary/31276">SANS Internet Storm Center: a Python stealer that changes Exodus</a></li>
+    </ul>
+    <p class="note">
+      Not affiliated with Exodus or Atomic Wallet. Their original programs are not
+      the problem. None of these reports links the wallet swap to the MrBeast
+      spam directly: the same kind of stealer does both. This page is security
+      advice, not financial advice.
+    </p>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p><a href="index.html">Home</a> · <a href="remove-mrbeast-discord-scam.html">Removal guide</a> · <a href="discord-account-sent-mrbeast-scam.html">Account recovery</a> · <a href="adobearm-s836-removal.html">AdobeARM files</a> · <a href="windowssystemservice-exe-amcastealer.html">WindowsSystemService.exe</a> · <a href="exodus-atomic-wallet-discord-stealer.html">Exodus and Atomic</a> · <a href="mrbeast-discord-scam-analysis.html">Full analysis</a> · <a href="mrbeast-discord-scam-variants.html">Variants</a></p>
+    <p>MrBeast Discord Scam Remover · MIT license · 2026 · maintained by <a href="https://github.com/Pace1337">Pace1337</a></p>
+    <p>The tool targets one malware family. It is not an antivirus and it cannot clean other infections or restore stolen credentials.</p>
+  </div>
+</footer>
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Article",
+      "headline": "Exodus or Atomic Wallet after a Discord stealer: how to check it",
+      "description": "Some Discord stealers replace part of the Exodus and Atomic wallet programs to steal the recovery phrase. How to check the program before opening it, and what to do if it was changed.",
+      "datePublished": "2026-12-28",
+      "dateModified": "2026-12-28",
+      "inLanguage": "en",
+      "mainEntityOfPage": "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/exodus-atomic-wallet-discord-stealer.html",
+      "author": {
+        "@type": "Person",
+        "name": "Pace1337",
+        "url": "https://github.com/Pace1337"
+      },
+      "publisher": {
+        "@type": "Person",
+        "name": "Pace1337",
+        "url": "https://github.com/Pace1337"
+      },
+      "about": [
+        "Exodus wallet",
+        "Atomic Wallet",
+        "wallet injection",
+        "Discord stealer"
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Does a new wallet password help?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. The password only locks the wallet file on one PC. Whoever has the recovery phrase can open the same wallet on any device, without your password."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I just reinstall Exodus or Atomic?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "That replaces the changed program, and you should do it. It does not help a phrase that was already sent. If you unlocked the changed wallet even once, the funds have to move."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "I have not opened the wallet since the infection. Is it safe?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Safer, but not safe. The same stealers copy the encrypted wallet file, and then only the strength of your password protects it. Moving the funds is the careful choice."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does the remover open my wallet?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. It reads the program files of Exodus and Atomic. It does not open the folders with your wallet data, does not ask for a password or phrase, and has no network code that could send one."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What about a hardware wallet?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "The phrase never leaves the device, so this trick cannot take it. A changed program can still show you a wrong address. Compare the address with the one on the device screen before you confirm anything."
+          }
+        }
+      ]
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Exodus and Atomic Wallet",
+          "item": "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/exodus-atomic-wallet-discord-stealer.html"
+        }
+      ]
+    }
+  ]
+}
+</script>
+
+</body>
+</html>

@@ -6,6 +6,3 @@ contact_links:
   - name: Ask a question
     url: https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/discussions
     about: Not sure what a result means? Ask here.
-  - name: Report a security problem in the tool
-    url: https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/security/advisories/new
-    about: Private. Only the maintainer can read it.

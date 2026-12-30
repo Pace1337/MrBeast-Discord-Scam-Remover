@@ -12,7 +12,7 @@ You can read this file without internet. The longer version, with all account st
 
 Double-click **`MrBeast-Discord-Scam-Remover.cmd`** and allow administrator rights.
 
-If Windows shows a blue warning, click **More info**, then **Run anyway**. You can avoid it: right-click `MrBeast-Discord-Scam-Remover-4.0.0.zip`, open **Properties**, tick **Unblock**, and extract it again.
+If Windows shows a blue warning, click **More info**, then **Run anyway**. You can avoid it: right-click `MrBeast-Discord-Scam-Remover-4.1.0.zip`, open **Properties**, tick **Unblock**, and extract it again.
 
 ## 2. Press “Check this PC”
 
@@ -20,7 +20,7 @@ It takes 2 to 5 minutes and changes nothing. You can close the window at any tim
 
 | Colour | Meaning |
 |---|---|
-| Yellow | It is still checking. At the end: no sign of the scam, but something deserves a look |
+| Yellow | It is still checking. At the end: no sign of the scam, but something deserves a look, or Windows Defender caught a password stealer here earlier |
 | Red | It found the malware |
 | Green | It found nothing |
 
@@ -32,7 +32,9 @@ It takes 2 to 5 minutes and changes nothing. You can close the window at any tim
 | **Could be yours** | Suspicious, but maybe a program you installed. Look at the path | No |
 | **Old traces** | Harmless on their own, such as the command you pasted | Yes |
 
-Click an item to see where it is, why it was found and what will happen. If Discord, a browser, a wallet or an editor still holds a file open, the window asks before it closes that program.
+Click an item to see where it is, why it was found and what will happen. The window also says on which day the malware got in. Under “Could be yours” you may see what you downloaded just before: if you opened it, tick it.
+
+If Discord, a browser, a wallet or an editor still holds a file open, the window asks before it closes that program.
 
 Do not switch off the PC during the cleanup.
 

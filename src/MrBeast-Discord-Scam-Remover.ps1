@@ -17,18 +17,19 @@ anything is still there.
 
 Scope: the malware behind the MrBeast giveaway spam on Discord. That is the
 S836 and AdobeARM chain, a changed Discord client, the Luckyware giveaway
-kit, the Geaix fake AI extension, and the places where they start again.
+kit, the Geaix fake AI extension, the fake Ren'Py games, and the places where
+they start again.
 Campaigns with no known link to that scam do not belong here. Stealers that
 rewrite the Discord client are in scope, because that is how a hijacked
 account keeps sending the spam.
 
-Version 4.0.0. MIT. Built by Pace1337.
+Version 4.1.0. MIT. Built by Pace1337.
 #>
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference    = 'SilentlyContinue'
 
-$script:Version = '4.0.0'
+$script:Version = '4.1.0'
 $script:RunId   = Get-Date -Format 'yyyyMMdd-HHmmss'
 
 $script:QuarantineRoot = Join-Path $env:USERPROFILE 'MrBeastScam_Quarantine'
@@ -72,6 +73,7 @@ $script:ScanSteps = @(
     @('Test-LoaderFiles', 'Files', 2),
     @('Test-LauncherFiles', 'Files', 2),
     @('Test-PayloadFiles', 'Files', 10),
+    @('Test-GameLoader', 'Files', 3),
     @('Test-StolenData', 'Files', 1),
     @('Test-DiscordClient', 'Discord', 3),
     @('Test-WalletApps', 'Wallets', 1),
@@ -98,6 +100,8 @@ $script:ScanSteps = @(
     @('Test-ClipboardLure', 'Traces', 1),
     @('Test-ExecutionTraces', 'Traces', 1),
     @('Test-Network', 'Traces', 1),
+    @('Test-DefenderHistory', 'Traces', 1),
+    @('Test-Origin', 'Traces', 1),
     @('Test-DeepSweep', 'Files', 85)
 )
 
@@ -110,6 +114,7 @@ $script:VerificationChecks = @(
     'Test-LoaderFiles',
     'Test-LauncherFiles',
     'Test-PayloadFiles',
+    'Test-GameLoader',
     'Test-DiscordClient',
     'Test-StolenData',
     'Test-WalletApps',
@@ -165,6 +170,13 @@ $script:KnownHashes = @{
     '8135F126764592BE3DF17200F49140BFB546EC1B2C34A153AA509465406CB46C' = 'Skuld stealer'
     '9577D4CF2D0B2000B63CE597B04CD07A917387BBDE1CF31F8619541A8E9333C3' = 'SILENT stealer (PinkieCraft.exe)'
     '84C4A9DBE24CDAE8E2AD9BD7EB3D116CEA7F5202CD92A49FA3CC005EC585B95A' = 'Exodus archive changed by a stealer'
+
+    # The loader inside the fake Ren'Py games (Cyderes) and the archive of the
+    # InProcSvr32 folder (Triage).
+    '9E3B296339E25B1BAE1F9D028A17F030DCF2AB25AD46221B37731EA4FDFDE057' = 'fake game (RenEngine loader)'
+    '326EC5AEEAFC4C31C234146DC604A849F20F1445E2F973466682CB33889B4E4C' = 'HijackLoader (d3dx9_43.dll)'
+    'DB4CCD0E8F03C6D282726BFB4EE9AA15AA41E7A5EDCB49E13FBD0001452CDFA2' = 'HijackLoader (VSDebugScriptAgent170.dll)'
+    '1D9B44368BCB31D7A40CB9B92DB52715D6B2660BD34BA016D57AA5CC7E4F8DEE' = 'HijackLoader (InProcSvr32.zip)'
 }
 
 # What injected Discord code does and the stock client files never do. Checked
@@ -376,6 +388,32 @@ $script:IndicatorPattern  = ($script:KnownC2 + $script:KnownC2Domains + @(
 ) | ForEach-Object { [regex]::Escape($_) }) -join '|'
 $script:HostsBlockStart = '# MrBeastScamRemover C2 block start'
 $script:HostsBlockEnd   = '# MrBeastScamRemover C2 block end'
+
+# The fake game. A download that looks like a game, a mod or a crack is built
+# with the Ren'Py engine. It hands over to MSBuild, a real Microsoft program,
+# and leaves a signed program of another company beside a changed DLL in a
+# folder called InProcSvr32. The program has a different name on every PC. The
+# folder, and the way it starts again, stay the same.
+$script:GameKitFolder = 'InProcSvr32'
+$script:GameKitPath   = '(?i)[\\/]InProcSvr32(?=[\\/"'']|\s|$)'
+$script:GameDropper   = '(?i)^(goat_aisle_\w+(\.\w+)?|[a-z]{3,12}_[a-z]{3,12}_\d{3,6}\.exe)$'
+$script:GameTwins     = @('broker_crypt_v4_i386')
+
+# Where the fake games were downloaded and what they talk to: a victim whose
+# account sent the MrBeast message, Malwarebytes and Cyderes. Only looked up in
+# the DNS cache, never contacted and not part of the hosts block.
+$script:GameDomains = @(
+    'gamezklop.cc', 'login.orbitalframework.cc', 'analyticstrack-pzh.click', 'go.zovo.ink', 'dodi-repacks.site',
+    'downpro.net', 'macisofile.sbs', 'visitmama.blog', 'visitmama.guru', 'getgamerfree.com', 'fullgames.digital',
+    'flingbase.net', 'citronemu.com', 'filemodo.xyz', 'p03sil.cyou', 'wimsedas.xyz', 'againstmor.store'
+)
+
+# Names Defender gives to password stealers and to the loaders that bring them.
+$script:StealerThreats = '(?i)^(PWS|TrojanSpy|Spyware):|stealer|RenpyLoader|RenEngine|HijackLoader|Penguish|Lumma|Amatera|Rhadamanthys|Vidar|Skuld|TokenGrab'
+$script:FamilyPlaces = '(?i)\\InProcSvr32(\\|$)|\\Adobe\\ARM\\AdobeARM|\\WinSysSvc\\|\\nyx-local\\|\\discord(ptb|canary)?\\app-[^;]*\\(discord_desktop_core|app\.asar|core\.asar)|\\(setup|update|installer|svchost|wuauclt|msupdate|sysprep|runtime|winhlp|wsc)[-_][0-9a-f]{6,}\\jli\.dll'
+$script:InfectionStart = $null
+$script:InstalledPlaces = $null
+$script:Looked = 0
 
 $script:QuietPaths = @()
 if ($PSCommandPath) {
@@ -699,15 +737,9 @@ function Get-ObfuscationRatio {
     if (-not $Text -or $Text.Length -lt 20000) { return 0 }
 
     $sample = $Text.Substring(0, [Math]::Min(65536, $Text.Length))
-    $letters = 0
-    $spaces  = 0
+    $kept = [regex]::Replace($sample, '[^\p{L} ]+', '').Length
 
-    foreach ($character in $sample.ToCharArray()) {
-        if ([char]::IsLetter($character)) { $letters++ }
-        elseif ($character -eq ' ') { $spaces++ }
-    }
-
-    return [Math]::Round(($letters + $spaces) / $sample.Length, 3)
+    return [Math]::Round($kept / $sample.Length, 3)
 }
 
 function Get-LoaderScore {
@@ -719,6 +751,10 @@ function Get-LoaderScore {
 
     if (-not $Text) { $Text = '' }
 
+    # Plain word searches first. They are many times faster than a pattern, and
+    # nearly every script on a normal PC has none of these words.
+    $low = $Text.ToLowerInvariant()
+
     if ($Name -match '^[A-Z]\d{3}\.ps1$') {
         $score += 3
         $strong = $true
@@ -727,52 +763,53 @@ function Get-LoaderScore {
 
     if ($Size -gt 300KB) { $score += 1 }
 
-    if ($Text -match '(?i)ScriptBlock\s*::\s*Create') {
+    if ($low.Contains('scriptblock') -and $low -match 'scriptblock\s*::\s*create') {
         $score += 3
         $strong = $true
         $reasons.Add('script block built at runtime')
     }
 
-    if (($Text -match '(?i)VirtualAlloc') -and ($Text -match '(?i)CreateThread')) {
+    if ($low.Contains('virtualalloc') -and $low.Contains('createthread')) {
         $score += 3
         $strong = $true
         $reasons.Add('allocates and runs shellcode')
     }
 
-    if ($Text -match '(?i)(DownloadData|DownloadString|DownloadFile|Invoke-WebRequest)') {
+    if ($low.Contains('downloaddata') -or $low.Contains('downloadstring') -or $low.Contains('downloadfile') -or $low.Contains('invoke-webrequest')) {
         $score += 2
         $reasons.Add('downloads a remote payload')
     }
 
-    if (($Text -match '(?i)(AesManaged|Aes\.Create|RijndaelManaged)') -and ($Text -match '(?i)FromBase64String')) {
+    if ($low.Contains('frombase64string') -and ($low.Contains('aesmanaged') -or $low.Contains('aes.create') -or $low.Contains('rijndaelmanaged'))) {
         $score += 2
         $reasons.Add('AES + base64 decryption')
     }
 
-    if ($Text -match '(?i)(CloudTrust|Verifying you are human|verify you are human)') {
+    if ($low.Contains('cloudtrust') -or $low.Contains('verifying you are human') -or $low.Contains('verify you are human')) {
         $score += 4
         $strong = $true
         $reasons.Add('fake verification page strings')
     }
 
-    if (($Text -match '(?i)(-ep\s+bypass|ExecutionPolicy\s+Bypass)') -and ($Text -match '(?i)(-w\s+h\b|WindowStyle\s+Hidden)')) {
+    if ($low.Contains('bypass') -and ($low -match '(-ep|executionpolicy)\s+bypass') -and ($low -match '(-w\s+h\b|windowstyle\s+hidden)')) {
         $score += 3
         $reasons.Add('hidden PowerShell with policy bypass')
     }
 
-    if (($Text -match '(?i)GetConsoleWindow') -and ($Text -match '(?i)ShowWindow')) {
+    if ($low.Contains('getconsolewindow') -and $low.Contains('showwindow')) {
         $score += 2
         $reasons.Add('hides its console window')
     }
 
-    if ($Text -match '(?i)TR1991') {
+    if ($low.Contains('tr1991')) {
         $score += 3
         $strong = $true
         $reasons.Add('loader class name TR1991')
     }
 
-    $ratio = Get-ObfuscationRatio $Text
-    if ($ratio -ge 0.90 -and $Size -ge 200KB) {
+    $ratio = 0
+    if ($Size -ge 200KB) { $ratio = Get-ObfuscationRatio $Text }
+    if ($ratio -ge 0.90) {
         $score += 3
         $strong = $true
         $reasons.Add(('word-list obfuscation, {0:P0} letters' -f $ratio))
@@ -1032,7 +1069,7 @@ function Get-ImpostorVerdict {
 
     # Anyone can name an entry after Google or Microsoft. The signature of the
     # program it starts tells whether that is true.
-    $verdict = [pscustomobject]@{ High = $false; Reason = ''; Program = (Get-CommandTargetPath $Command) }
+    $verdict = [pscustomobject]@{ High = $false; Reason = ''; Program = (Get-CommandTargetPath $Command); Folder = '' }
     foreach ($known in $script:KnownAutoruns) {
         if ($Name -match $known[0] -and $Command -match $known[1]) {
             $verdict.High = $true
@@ -1060,6 +1097,13 @@ function Get-ImpostorVerdict {
     try { $company = [string][Diagnostics.FileVersionInfo]::GetVersionInfo($program).CompanyName } catch { }
     if ($company -match '(?i)^Microsoft Corp' -and -not (Test-IsSigned $program)) {
         $verdict.Reason = 'the program says it is from Microsoft, but it is not signed'
+        return $verdict
+    }
+    $borrowed = Get-BorrowedVerdict $program
+    if ($borrowed.Reason) {
+        $verdict.High = $borrowed.High
+        $verdict.Reason = $borrowed.Reason
+        $verdict.Folder = $borrowed.Folder
     }
     return $verdict
 }
@@ -1071,6 +1115,12 @@ function Add-ImpostorProgram {
     # signed one that the malware merely uses, such as java or PowerShell.
     $program = [string]$Verdict.Program
     if (-not $Verdict.High -or $program -notmatch $script:UserWritable) { return }
+    if ($Verdict.Folder) {
+        Add-Finding -Rule 'IMPOSTOR-PROGRAM' -Severity High -Category File `
+            -Title 'Malware behind a real program' -Target $Verdict.Folder `
+            -Detail ('{0}: {1}' -f (Split-Path -Leaf $program), $Verdict.Reason)
+        return
+    }
     if (-not (Test-Path -LiteralPath $program -PathType Leaf) -or (Test-IsSigned $program)) { return }
     Add-Finding -Rule 'IMPOSTOR-PROGRAM' -Severity High -Category File `
         -Title 'Program that hides behind a trusted name' -Target $program `
@@ -1142,6 +1192,8 @@ function Get-CommandRisk {
     if ($c -match '\\start menu\\') { $score += 2; $reasons.Add('runs from a Start Menu folder') }
 
     if ($c -match 'adobearm') { $score += 4; $reasons.Add('references AdobeARM') }
+    if ($c -match $script:GameKitPath) { $score += 6; $reasons.Add('starts the malware of the fake game') }
+    if ($c -match '(^|[\\/"\s])msbuild(\.exe)?"?\s.*\\(temp|appdata|programdata|public)\\.*(proj|\.xml|\.targets|\.props)\b') { $score += 6; $reasons.Add('MSBuild runs a hidden project') }
 
     $jar = Get-JavaProgramPath $CommandLine
     if ($jar -match '(?i)\.(dll|exe|sys|scr|ocx|png|jpe?g|ico|gif|txt|log|dat|tmp)$') {
@@ -1981,7 +2033,7 @@ function Get-LootCategories {
 }
 
 function Get-ArchiveNames {
-    param([string]$Path)
+    param([string]$Path, [switch]$Full)
 
     # Names only. Nothing is unpacked.
     try {
@@ -1989,7 +2041,14 @@ function Get-ArchiveNames {
         $stream = [IO.File]::Open($Path, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
         try {
             $zip = New-Object IO.Compression.ZipArchive($stream, [IO.Compression.ZipArchiveMode]::Read)
-            try { return @($zip.Entries | Select-Object -First 4000 | ForEach-Object { $_.Name }) } finally { $zip.Dispose() }
+            try {
+                $names = New-Object System.Collections.Generic.List[string]
+                foreach ($entry in $zip.Entries) {
+                    if ($names.Count -ge 4000) { break }
+                    if ($Full) { $names.Add($entry.FullName.Replace('\', '/')) } else { $names.Add($entry.Name) }
+                }
+                return $names.ToArray()
+            } finally { $zip.Dispose() }
         } finally { $stream.Dispose() }
     } catch { return @() }
 }
@@ -2337,6 +2396,546 @@ function Test-FamilySignatures {
 
 #endregion
 
+#region fake game
+
+function Get-SignerCompany {
+    param([string]$Path)
+    if ((Get-SignerClaim $Path).Subject -match 'O=(?:"([^"]+)"|([^,]+))') { return ([string]$Matches[1] + [string]$Matches[2]).Trim() }
+    return ''
+}
+
+function Test-IsInstalled {
+    param([string]$Folder)
+
+    # A program somebody installed is listed under Installed apps.
+    if ($null -eq $script:InstalledPlaces) {
+        $script:InstalledPlaces = @(foreach ($root in @('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall',
+                    'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall', 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall')) {
+                foreach ($key in @(Get-ChildItem -LiteralPath $root -ErrorAction SilentlyContinue)) {
+                    foreach ($name in @('InstallLocation', 'DisplayIcon', 'UninstallString')) {
+                        $value = [string]$key.GetValue($name)
+                        if ($value) { $value.ToLowerInvariant() }
+                    }
+                }
+            })
+    }
+    $wanted = $Folder.TrimEnd('\').ToLowerInvariant()
+    foreach ($place in $script:InstalledPlaces) {
+        $at = $place.IndexOf($wanted, [StringComparison]::Ordinal)
+        if ($at -lt 0) { continue }
+        $rest = $place.Substring($at + $wanted.Length)
+        if (-not $rest -or $rest[0] -eq '\' -or $rest[0] -eq '"') { return $true }
+    }
+    return $false
+}
+
+function Get-SignatureState {
+    param([string]$Path)
+    try { return [string](Get-AuthenticodeSignature -LiteralPath $Path -ErrorAction Stop).Status } catch { return '' }
+}
+
+function Get-ProgramPlace {
+    param([string]$Program)
+
+    # Only a program in a folder of its own, right under one of these.
+    if ($Program -match '(?i)^[a-z]:\\(programdata|users\\public)\\[^\\]+\\[^\\]+\.exe$') { return 'Shared' }
+    if ($Program -match '(?i)^[a-z]:\\users\\[^\\]+\\appdata\\(local|roaming)\\(?!temp\\)[^\\]+\\[^\\]+\.exe$') { return 'User' }
+    return ''
+}
+
+function Get-BorrowedVerdict {
+    param([string]$Program)
+
+    # Loaders bring a signed program of another company and change one DLL
+    # beside it. The program is real, so only the company it keeps gives it away.
+    $verdict = [pscustomobject]@{ High = $false; Reason = ''; Folder = '' }
+    $place = Get-ProgramPlace $Program
+    if (-not $place -or -not (Test-Path -LiteralPath $Program -PathType Leaf) -or -not (Test-IsSigned $Program)) { return $verdict }
+    if (Test-IsInstalled (Split-Path -Parent $Program)) { return $verdict }
+
+    $folder = Split-Path -Parent $Program
+    $loose = @()
+    foreach ($file in @(Get-ChildItem -LiteralPath $folder -File -Force -Filter '*.dll' -ErrorAction SilentlyContinue | Select-Object -First 60)) {
+        $state = Get-SignatureState $file.FullName
+        if ($state -eq 'HashMismatch') {
+            $verdict.High = ($place -eq 'Shared')
+            $verdict.Folder = $folder
+            $verdict.Reason = '{0} was changed after its maker signed it, and this program loads it' -f $file.Name
+            return $verdict
+        }
+        if ($state -eq 'NotSigned') { $loose += $file.Name }
+    }
+    if ($place -eq 'Shared' -and $loose.Count -gt 0) {
+        $verdict.Folder = $folder
+        $verdict.High = @($script:Findings | Where-Object { $_.Rule -eq 'GAME-KIT' }).Count -gt 0
+        $verdict.Reason = 'a signed program that nobody installed, beside the unsigned {0}' -f $loose[0]
+    }
+    return $verdict
+}
+
+function Get-GameKitDetail {
+    param([string]$Folder)
+
+    $files = @(Get-ChildItem -LiteralPath $Folder -File -Force -Recurse -Depth 2 -ErrorAction SilentlyContinue)
+    if ($files.Count -eq 0) { return 'The folder is empty, so something already took the malware out. It was here, and what starts it can still be there.' }
+    $detail = 'The name copies a Windows term, but Windows has no such folder.'
+    $program = @($files | Where-Object { $_.Extension -ieq '.exe' }) | Select-Object -First 1
+    $library = @($files | Where-Object { $_.Extension -ieq '.dll' -and -not (Test-IsSigned $_.FullName) }) | Select-Object -First 1
+    $company = ''
+    if ($program) { $company = Get-SignerCompany $program.FullName }
+    if ($company -and $library) { $detail += ' {0} is a real program of {1}. The malware uses it to load {2}.' -f $program.Name, $company, $library.Name }
+    elseif ($program) { $detail += ' It starts {0}.' -f $program.Name }
+    elseif ($library) { $detail += ' It holds {0}.' -f $library.Name }
+    return $detail
+}
+
+function Get-ProjectVerdict {
+    param([string]$Text)
+
+    # MSBuild runs code that is written into a project file. A normal project
+    # does not carry a finished program as text and load it from memory.
+    $score = 0
+    $reasons = @()
+    if ($Text -match '(?i)MSBUILDENABLEALLPROPERTYFUNCTIONS') { $score += 2; $reasons += 'switches off a safety limit of MSBuild' }
+    if ($Text -match '(?i)msbuild(\.exe)?"?\s+"?%~dp0') { $score += 1; $reasons += 'starts MSBuild on a file beside it' }
+    if ($Text -match '(?i)AppDomain\]?(::|\.)CurrentDomain\.Load|Reflection\.Assembly\]::Load|Assembly\.Load\(') { $score += 2; $reasons += 'loads a program from memory' }
+    if ($Text -match '[0-9A-Fa-f]{4000}|[A-Za-z0-9+/]{6000}') { $score += 2; $reasons += 'carries a program as text' }
+    if ($Text -match '(?i)<UsingTask[^>]+CodeTaskFactory' -and
+        $Text -match '(?i)VirtualAlloc|CreateThread|GetDelegateForFunctionPointer|DownloadData|DownloadString|Marshal\.Copy') { $score += 3; $reasons += 'runs hidden code while it builds' }
+    if ($score -lt 3) { return '' }
+    return ($reasons -join ', ')
+}
+
+function Test-GameProjects {
+    param([object[]]$Places)
+
+    $groups = @{}
+    foreach ($place in $Places) {
+        if (-not $place.Path -or -not (Test-Path -LiteralPath $place.Path)) { continue }
+        $prefix = $place.Path.TrimEnd('\').Length + 1
+        $files = @(Get-ChildItem -LiteralPath $place.Path -File -Force -Recurse -Depth $place.Depth -ErrorAction SilentlyContinue |
+            Where-Object { $_.Length -gt 0 -and $_.Length -le 60MB -and $_.Name -match '(?i)\.(csproj|vbproj|proj|props|targets|csproj\.user|bat|cmd|oyb)$' })
+        foreach ($file in $files) {
+            if (Test-QuietPath $file.FullName) { continue }
+            # In a temporary folder everything under the first folder is one
+            # thing. Elsewhere only the folder that holds the project is.
+            $target = $file.DirectoryName
+            if ($place.Whole -and $target.Length -gt $prefix) { $target = Join-Path $place.Path $file.FullName.Substring($prefix).Split('\')[0] }
+            if ($target.Length -lt $prefix) { $target = $file.FullName }
+            if (-not $groups.ContainsKey($target)) { $groups[$target] = New-Object System.Collections.Generic.List[object] }
+            $groups[$target].Add($file)
+        }
+    }
+    foreach ($target in @($groups.Keys | Sort-Object)) {
+        # The program is cut into pieces over several files, so read them together.
+        if (@($groups[$target] | Where-Object { $_.Name -match '(?i)proj$|\.targets$|\.(bat|cmd|oyb)$' }).Count -eq 0) { continue }
+        $text = New-Object Text.StringBuilder
+        foreach ($file in @($groups[$target] | Select-Object -First 40)) { [void]$text.AppendLine((Get-TextHead -Path $file.FullName -Bytes 3MB)) }
+        $why = Get-ProjectVerdict -Text $text.ToString()
+        if (-not $why) { continue }
+        Add-Finding -Rule 'GAME-PROJECT' -Severity High -Category File `
+            -Title 'Hidden build project that starts the malware' -Target $target `
+            -Detail ('The fake game makes MSBuild, a Microsoft program, do the work. This project {0}.' -f $why)
+    }
+}
+
+function Get-FakeGameReason {
+    param([string[]]$Names)
+
+    # Paths inside a folder or a zip, with forward slashes. Real Ren'Py games
+    # keep their files in "game" and have none of these.
+    $misspelt = $false
+    $archive = $false
+    foreach ($name in $Names) {
+        if ($name -match '(?i)(^|/)data/python-packages/sys_config(/|$)') { return 'it checks whether somebody is analysing it before it shows its real side' }
+        if ($name -match '(?i)(^|/)data/libwin32\.rpa$') { return 'the malware sits in the game file libwin32.rpa' }
+        if ($name -match '(?i)(^|/)__init\.py__$') { return 'it carries the start script of the RenEngine loader' }
+        if ($name -match '(?i)(^|/)(setup-)?instaler\.exe$') { $misspelt = $true }
+        if ($name -match '(?i)(^|/)archive\.rpa$') { $archive = $true }
+    }
+    if ($misspelt -and $archive) { return 'an "Instaler" with the malware in the game file archive.rpa' }
+    return ''
+}
+
+function Test-IsLoaderKey {
+    param([string]$Path)
+
+    # RenEngine keeps its orders in a small .key file: Base64 around JSON.
+    $text = (Get-TextHead -Path $Path -Bytes 8192).Trim()
+    if ($text.Length -lt 24 -or $text -notmatch '^[A-Za-z0-9+/=\s]+$') { return $false }
+    try { $plain = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($text)) } catch { return $false }
+    return ($plain -match '"exec_file"' -and $plain -match '"(password|filename|final_zip_name)"')
+}
+
+function Find-GameParts {
+    param([string]$Top, [int]$Depth = 4, [int]$Limit = 8000)
+
+    # Asks Windows for the few names that matter, folder by folder. Walking
+    # through every file of a full Desktop would take far too long.
+    $queue = New-Object 'System.Collections.Generic.Queue[object]'
+    $queue.Enqueue(@($Top, 0))
+    $count = 0
+    while ($queue.Count -gt 0 -and $count -lt $Limit) {
+        $folder, $level = $queue.Dequeue()
+        $count++
+        try {
+            foreach ($pattern in @('*.zip', '*.rpa', '*.key', '__init.py__')) {
+                foreach ($path in [IO.Directory]::GetFiles($folder, $pattern)) {
+                    if ($pattern -ne '*.rpa' -or $path -match '(?i)\\(libwin32|archive)\.rpa$') { $path }
+                }
+            }
+            $marker = [IO.Path]::Combine($folder, 'data\python-packages\sys_config')
+            if ([IO.Directory]::Exists($marker)) { $marker }
+            if ($level -ge $Depth) { continue }
+            foreach ($child in ([IO.DirectoryInfo]$folder).GetDirectories()) {
+                if (($child.Attributes -band [IO.FileAttributes]::ReparsePoint) -and (Test-IsLink (Get-Item -LiteralPath $child.FullName -Force))) { continue }
+                if (@('node_modules', '.git', '__pycache__', 'site-packages', '$RECYCLE.BIN') -contains $child.Name) { continue }
+                $queue.Enqueue(@($child.FullName, ($level + 1)))
+            }
+        } catch { }
+    }
+}
+
+function Get-GameRoot {
+    param([string]$Path, [string]$Top)
+
+    # The folder of the game holds "data" or "game" and the program to start.
+    # Never higher than that: people unpack things beside their own files.
+    $folder = Split-Path -Parent $Path
+    if ($Path -match '(?i)^(.+?)\\data\\(python-packages\\sys_config$|libwin32\.rpa$)') { $folder = $Matches[1] }
+    else {
+        foreach ($candidate in @($folder, (Split-Path -Parent $folder))) {
+            if ($candidate.Length -lt $Top.Length) { break }
+            if (@(Get-ChildItem -LiteralPath $candidate -File -Force -Filter '*.exe' -ErrorAction SilentlyContinue).Count -gt 0) { $folder = $candidate; break }
+        }
+    }
+    if ($folder.Length -lt $Top.Length) { return $Top }
+    return $folder
+}
+
+function Test-FakeGames {
+    param([string[]]$Folders)
+
+    $seen = @{}
+    foreach ($folder in $Folders) {
+        if (-not $folder -or -not (Test-Path -LiteralPath $folder)) { continue }
+        $top = $folder.TrimEnd('\')
+        foreach ($path in @(Find-GameParts -Top $top)) {
+            $item = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+            if (-not $item -or (Test-QuietPath $item.FullName) -or (Test-CloudOnlyFile $item)) { continue }
+
+            if ($item.Extension -ieq '.zip' -and -not $item.PSIsContainer) {
+                if ($item.Length -gt 6GB) { continue }
+                $why = Get-FakeGameReason -Names @(Get-ArchiveNames -Path $item.FullName -Full)
+                if ($why) {
+                    $source = Get-DownloadSource $item.FullName
+                    if ($source) { $why += '. It was downloaded from ' + $source }
+                    Add-Finding -Rule 'FAKE-GAME' -Severity High -Category File -Title 'The fake game that brings the malware' `
+                        -Target $item.FullName -Detail ('Not a game: ' + $why + '. Do not open it again.')
+                }
+                continue
+            }
+
+            $root = Get-GameRoot -Path $item.FullName -Top $top
+            if ($seen.ContainsKey($root)) { continue }
+            $names = @($item.FullName.Substring($top.Length).Replace('\', '/'))
+            $names += @(Get-ChildItem -LiteralPath $root -File -Force -Filter '*.exe' -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
+            $why = Get-FakeGameReason -Names $names
+            if (-not $why -and $item.Extension -ieq '.key' -and -not $item.PSIsContainer -and (Test-IsLoaderKey $item.FullName)) { $why = 'it carries the orders of the RenEngine loader' }
+            if (-not $why) { continue }
+            $seen[$root] = $true
+
+            # Unpacked straight into Downloads: take its parts, not the folder.
+            $paths = @($root)
+            if (-not (Test-SafeToMove $root)) {
+                $part = $item.FullName.Substring($root.TrimEnd('\').Length + 1).Split('\')[0]
+                $paths = @(Join-Path $root $part)
+                $paths += @(Get-ChildItem -LiteralPath $root -File -Force -Filter '*.exe' -ErrorAction SilentlyContinue |
+                    Where-Object { $_.Name -match '(?i)^(setup|(setup-)?instal+er)\.exe$' } | ForEach-Object { $_.FullName })
+            }
+            Add-Finding -Rule 'FAKE-GAME' -Severity High -Category File -Title 'The fake game that brings the malware' `
+                -Target $paths[0] -Detail ('Not a game: ' + $why + '. Do not open it again.') -Data @{ Paths = $paths }
+        }
+    }
+}
+
+function Test-GameLoader {
+    param(
+        [string]$ProgramData = $env:ProgramData,
+        [string]$AppData = $env:APPDATA,
+        [string]$LocalAppData = $env:LOCALAPPDATA,
+        [string]$Public = $env:PUBLIC,
+        [string]$Temp = $env:TEMP,
+        [string[]]$Downloads = $null
+    )
+
+    Start-Check 'Fake game and what it leaves behind'
+
+    # 1. The folder the malware lives in.
+    $born = $null
+    foreach ($base in @(@($ProgramData, $LocalAppData, $AppData, $Public, $Temp) | Where-Object { $_ } | Select-Object -Unique)) {
+        $folder = Join-Path $base $script:GameKitFolder
+        if ((Test-QuietPath $folder) -or -not (Test-Path -LiteralPath $folder -PathType Container)) { continue }
+        try { $born = (Get-Item -LiteralPath $folder -Force -ErrorAction Stop).CreationTime } catch { }
+        Add-Finding -Rule 'GAME-KIT' -Severity High -Category File -Title 'The malware of the fake game' `
+            -Target $folder -Detail (Get-GameKitDetail $folder)
+    }
+
+    # 2. Its working copies: one name, once in ProgramData and once in
+    # AppData, made in the same minutes.
+    if ($ProgramData -and $AppData -and (Test-Path -LiteralPath $ProgramData)) {
+        foreach ($folder in @(Get-ChildItem -LiteralPath $ProgramData -Directory -Force -ErrorAction SilentlyContinue)) {
+            $twin = Join-Path $AppData $folder.Name
+            if ($folder.Name -ieq $script:GameKitFolder -or -not (Test-Path -LiteralPath $twin -PathType Container)) { continue }
+            $data = @{ Paths = @($folder.FullName, $twin) }
+            $severity = 'High'
+            $detail = 'HijackLoader, the second stage of the fake games, works from two folders with this name.'
+            if ($script:GameTwins -notcontains $folder.Name) {
+                if (-not $born) { continue }
+                $made = (Get-Item -LiteralPath $twin -Force).CreationTime
+                $gap = [Math]::Max([Math]::Abs(($folder.CreationTime - $born).TotalMinutes), [Math]::Abs(($made - $born).TotalMinutes))
+                if ($gap -gt 5) { continue }
+                $detail = 'Two folders with this name appeared within minutes of the malware, here and in AppData.'
+                if ($gap -gt 2 -or (Test-IsInstalled $folder.FullName) -or (Test-IsInstalled $twin)) { $severity = 'Medium' }
+            }
+            Add-Finding -Rule 'GAME-TWIN' -Severity $severity -Category File -Title 'Working folders of the malware' `
+                -Target $folder.FullName -Detail $detail -Data $data
+        }
+    }
+    if ($Public) {
+        $folder = Join-Path $Public '.ff_tmp'
+        if (Test-Path -LiteralPath $folder -PathType Container) {
+            $severity = 'Medium'
+            if ($born -and [Math]::Abs(((Get-Item -LiteralPath $folder -Force).CreationTime - $born).TotalMinutes) -le 5) { $severity = 'High' }
+            Add-Finding -Rule 'GAME-LEFTOVER' -Severity $severity -Category File -Title 'Hidden work folder in the public profile' `
+                -Target $folder -Detail 'Seen on a PC with the fake game, made in the same minute as the malware.'
+        }
+    }
+
+    # 3. The program that puts it back.
+    $spots = @()
+    if ($Temp -and (Test-Path -LiteralPath $Temp)) {
+        $spots = @($Temp) + @(Get-ChildItem -LiteralPath $Temp -Directory -Force -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -cmatch '^[A-Za-z0-9]{16}$' } | ForEach-Object { $_.FullName })
+    }
+    foreach ($spot in ($spots + @($ProgramData, $AppData, $LocalAppData, $Public) | Where-Object { $_ })) {
+        foreach ($file in @(Get-ChildItem -LiteralPath $spot -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -match $script:GameDropper })) {
+            if (Test-QuietPath $file.FullName) { continue }
+            $named = ($file.Name -like 'goat_aisle_*')
+            # Two words and a number are only a sign inside a random folder.
+            if (-not $named -and ($spot -eq $Temp -or $spots -notcontains $spot -or (Test-IsSigned $file.FullName))) { continue }
+            $severity = 'Medium'
+            if ($named -or $born) { $severity = 'High' }
+            Add-Finding -Rule 'GAME-DROPPER' -Severity $severity -Category File -Title 'Program that puts the malware back' `
+                -Target $file.FullName -Detail 'The fake game keeps a copy with a random name in a temporary folder. Deleting only the malware brings it back.' `
+                -Sha256 (Get-FileSha256 $file.FullName)
+        }
+    }
+
+    # 4. The build project MSBuild is told to run.
+    Test-GameProjects -Places @(
+        @{ Path = $Temp; Depth = 3; Whole = $true },
+        @{ Path = $ProgramData; Depth = 2; Whole = $false },
+        @{ Path = $AppData; Depth = 2; Whole = $false },
+        @{ Path = $LocalAppData; Depth = 1; Whole = $false },
+        @{ Path = $Public; Depth = 2; Whole = $false }
+    )
+
+    # 5. The download itself.
+    if ($null -eq $Downloads) { $Downloads = @(Get-DownloadFolders) }
+    Test-FakeGames -Folders $Downloads
+
+    Stop-Check
+}
+
+function Get-DownloadFolders {
+    $folders = @()
+    if ($env:USERPROFILE) { $folders += (Join-Path $env:USERPROFILE 'Downloads') }
+    try { $folders += [string](Get-Item -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' -ErrorAction Stop).GetValue('{374DE290-123F-4565-9164-39C4925E467B}') } catch { }
+    $folders += [Environment]::GetFolderPath('Desktop')
+    foreach ($drive in @(Get-PSDrive -PSProvider FileSystem -ErrorAction SilentlyContinue)) {
+        if ($drive.Root -match '^[A-Za-z]:\\$') { foreach ($name in @('Downloads', 'Download', 'Games')) { $folders += (Join-Path $drive.Root $name) } }
+    }
+    return @($folders | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Container) } | ForEach-Object { $_.TrimEnd('\') } | Sort-Object -Unique)
+}
+
+function Get-DownloadSource {
+    param([string]$Path)
+
+    # Windows notes where a download came from. Only the name of the site is
+    # used, because the full address can hold private keys.
+    $text = ''
+    try { $text = (Get-Content -LiteralPath $Path -Stream 'Zone.Identifier' -ErrorAction Stop) -join "`n" } catch { return '' }
+    foreach ($key in @('ReferrerUrl', 'HostUrl')) {
+        if ($text -match ('(?im)^' + $key + '=(https?://\S+)')) {
+            try { $site = ([Uri]$Matches[1]).Host } catch { continue }
+            if ($site) { return $site }
+        }
+    }
+    return ''
+}
+
+function Get-InfectionStart {
+    # The oldest confirmed file of the malware. Files of Discord and of a
+    # wallet are left out: those were there before it.
+    $first = $null
+    foreach ($finding in $script:Findings) {
+        if ($finding.Category -ne 'File' -or $finding.Severity -ne 'High' -or (Get-FindingTier $finding) -ne 'Fix') { continue }
+        if ($finding.Rule -match '^(DISCORD-|WALLET-|FAKE-GAME|EDGE-)' -or -not (Test-Path -LiteralPath $finding.Target)) { continue }
+        $made = (Get-Item -LiteralPath $finding.Target -Force -ErrorAction SilentlyContinue).CreationTime
+        if ($made -and $made.Year -gt 2015 -and (-not $first -or $made -lt $first)) { $first = $made }
+    }
+    return $first
+}
+
+function Get-DateText {
+    param([datetime]$Date, [switch]$Time)
+    $format = 'd MMMM yyyy'
+    if ($Time) { $format = 'd MMMM yyyy, HH:mm' }
+    return $Date.ToString($format, [Globalization.CultureInfo]::InvariantCulture)
+}
+
+function Test-Origin {
+    param([string[]]$Folders = $null, [int]$Hours = 6)
+
+    # Runs after the other checks, because it starts from what they found.
+    Start-Check 'How it got in'
+    $script:InfectionStart = Get-InfectionStart
+    if ($script:InfectionStart) {
+        if ($null -eq $Folders) { $Folders = @(Get-DownloadFolders) }
+        $start = $script:InfectionStart
+        $near = @(foreach ($folder in $Folders) {
+                Get-ChildItem -LiteralPath $folder -File -Force -Recurse -Depth 1 -ErrorAction SilentlyContinue | Where-Object {
+                    $_.Extension -match '(?i)^\.(zip|rar|7z|iso|img|exe|msi|scr|bat|cmd|ps1|js|vbs|hta|lnk|jar|vsix)$' -and
+                    $_.CreationTime -le $start.AddMinutes(1) -and $_.CreationTime -ge $start.AddHours(-$Hours)
+                }
+            })
+        foreach ($file in @($near | Sort-Object CreationTime -Descending | Select-Object -First 3)) {
+            if (Test-QuietPath $file.FullName) { continue }
+            $minutes = [int][Math]::Max(0, ($start - $file.CreationTime).TotalMinutes)
+            $when = 'in the same minute as the malware'
+            if ($minutes -ge 90) { $when = '{0} hours before the malware' -f [int][Math]::Round($minutes / 60) }
+            elseif ($minutes -gt 1) { $when = '{0} minutes before the malware' -f $minutes }
+            elseif ($minutes -eq 1) { $when = 'one minute before the malware' }
+            $source = Get-DownloadSource $file.FullName
+            if ($source) { $when += ', from ' + $source }
+            Add-Finding -Rule 'ORIGIN-DOWNLOAD' -Severity Medium -Category File -Title 'Downloaded shortly before the infection' `
+                -Target $file.FullName -Detail ('It arrived {0}. If you opened it, it probably brought the malware.' -f $when)
+        }
+    }
+    Stop-Check
+}
+
+function Get-PublicConnection {
+    param([int]$ProcessId)
+
+    try {
+        foreach ($connection in @(Get-NetTCPConnection -OwningProcess $ProcessId -State Established -ErrorAction Stop)) {
+            $address = [string]$connection.RemoteAddress
+            if ($address -notmatch '^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|0\.|::|fe80|f[cd])') { return ('{0}:{1}' -f $address, $connection.RemotePort) }
+        }
+    } catch { }
+    return ''
+}
+
+function Get-BuildToolVerdict {
+    param([string]$Path, [string]$CommandLine, [string]$Remote = '', [bool]$Infected = $false)
+
+    # Visual Studio brings its own MSBuild. The copy inside Windows is started
+    # with a project to build. The malware starts it with nothing and puts its
+    # own code into it, or hands it a project from a temporary folder.
+    $verdict = [pscustomobject]@{ Severity = ''; Reason = '' }
+    if ($Path -and $Path -notmatch '(?i)\\Microsoft\.NET\\Framework(64)?\\') { return $verdict }
+    $rest = ''
+    if ($CommandLine) { $rest = ([regex]::Replace($CommandLine, '^\s*("[^"]*"|\S+)\s*', '')).Trim() }
+
+    if ($rest -match '(?i)\\(temp|programdata|appdata)\\.*(proj|\.xml|\.targets|\.props)\b') { $verdict.Reason = 'it was told to build a project from a hidden folder' }
+    elseif ($CommandLine -and -not $rest) { $verdict.Reason = 'it runs without anything to build' }
+    elseif ($Infected -and -not $CommandLine) { $verdict.Reason = 'it runs on a PC with the fake game' }
+    if (-not $verdict.Reason) { return $verdict }
+
+    $verdict.Severity = 'Medium'
+    if ($Remote) { $verdict.Reason += ' and is connected to ' + $Remote }
+    if ($Remote -or $Infected) { $verdict.Severity = 'High' }
+    return $verdict
+}
+
+function Read-DefenderEvent {
+    param($Record)
+
+    if ($Record.PSObject.Properties['Threat']) { return $Record }
+    $fields = @{}
+    foreach ($node in @(([xml]$Record.ToXml()).Event.EventData.Data)) { $fields[[string]$node.Name] = [string]$node.'#text' }
+    return [pscustomobject]@{ Time = $Record.TimeCreated; Threat = $fields['Threat Name']; Id = $fields['Threat ID']; Path = $fields['Path'] }
+}
+
+function Get-DefenderThreatName {
+    param([long]$Id, [hashtable]$Names = @{})
+    if ($Names.ContainsKey([string]$Id)) { return [string]$Names[[string]$Id] }
+    try { return [string](Get-MpThreat -ThreatID $Id -ErrorAction Stop | Select-Object -First 1).ThreatName } catch { return '' }
+}
+
+function Test-DefenderHistory {
+    param([object[]]$Events = $null, [object]$Preference = $null, [int]$Days = 180)
+
+    Start-Check 'What Defender already caught'
+
+    if ($null -eq $Events) {
+        $Events = @()
+        try {
+            $Events = @(Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Windows Defender/Operational'; Id = @(1116, 1117); StartTime = (Get-Date).AddDays(-$Days) } -MaxEvents 1000 -ErrorAction Stop)
+        } catch { }
+    }
+
+    # A stealer needs seconds. When Defender takes the file away afterwards the
+    # PC is clean, but the stolen session still works.
+    $caught = [ordered]@{}
+    $names = @{}
+    foreach ($record in $Events) {
+        try { $entry = Read-DefenderEvent $record } catch { continue }
+        if (-not $entry.Threat) { continue }
+        if ($entry.Id) { $names[[string]$entry.Id] = [string]$entry.Threat }
+        $place = ''
+        if ([string]$entry.Path -match '(?i)(?:^|;\s*)(?:container)?(?:file|folder|startup):_([^;]+)') { $place = $Matches[1].Trim() }
+        if ($place -and ((Test-QuietPath $place) -or $place -match 'MrBeast-Discord-Scam-Remover')) { continue }
+        if ($entry.Threat -notmatch $script:StealerThreats -and [string]$entry.Path -notmatch $script:FamilyPlaces) { continue }
+        $name = [string]$entry.Threat
+        if (-not $caught.Contains($name)) { $caught[$name] = [pscustomobject]@{ First = $entry.Time; Last = $entry.Time; Place = $place; Running = $false } }
+        if ($entry.Time -lt $caught[$name].First) { $caught[$name].First = $entry.Time }
+        if ($entry.Time -gt $caught[$name].Last) { $caught[$name].Last = $entry.Time }
+        if ([string]$entry.Path -match '(?i)(^|;\s*)(process|behavior):_pid:') { $caught[$name].Running = $true }
+    }
+    foreach ($name in @($caught.Keys | Select-Object -First 5)) {
+        $item = $caught[$name]
+        $detail = '{0}, {1}. ' -f $name, (Get-DateText $item.First -Time)
+        if ($item.Running) { $detail += 'It was already running, so treat your accounts as stolen.' }
+        else { $detail += 'If it was opened before that, your accounts are stolen, and removing the file did not change that.' }
+        $target = $item.Place
+        if (-not $target) { $target = $name }
+        Add-Finding -Rule 'DEFENDER-HISTORY' -Severity Low -Category Trace -Title 'Defender already caught a password stealer here' `
+            -Target $target -Detail $detail -Data @{ When = $item.First; Running = $item.Running }
+    }
+
+    # "Allow on device" is one click, and videos about cheats ask for it.
+    if ($null -eq $Preference) { $Preference = Get-DefenderPreference }
+    if ($Preference) {
+        $ids = @($Preference.ThreatIDDefaultAction_Ids | Where-Object { $_ })
+        $orders = @($Preference.ThreatIDDefaultAction_Actions)
+        for ($index = 0; $index -lt $ids.Count; $index++) {
+            if (@('6', 'Allow') -notcontains [string]$orders[$index]) { continue }
+            $name = Get-DefenderThreatName -Id ([long]$ids[$index]) -Names $names
+            if ($name -notmatch $script:StealerThreats) { continue }
+            Add-Finding -Rule 'DEFENDER-ALLOWED' -Severity Medium -Category Posture -Title 'Defender was told to let a password stealer run' `
+                -Target ('Allowed threat :: ' + $name) -Detail 'Somebody chose "Allow on device" for it. Until this is removed, Defender ignores the malware.' `
+                -Data @{ Kind = 'Allowed'; Value = [string]$ids[$index] }
+        }
+    }
+
+    Stop-Check
+}
+
+#endregion
+
 #region persistence checks
 
 function Test-IsPackedPython {
@@ -2354,6 +2953,24 @@ function Test-IsPackedPython {
             return $tail.Contains(('MEI' + [char]12 + [char]11 + [char]10 + [char]11 + [char]14))
         } finally { $stream.Dispose() }
     } catch { return $false }
+}
+
+function Add-StartedProgram {
+    param([object[]]$Files, $Shell)
+
+    # What those files start, in case the next wave renames the folder.
+    $program = ''
+    foreach ($file in $Files) {
+        if ($file.Extension -ieq '.lnk') {
+            if ($Shell) { try { $program = [string]$Shell.CreateShortcut($file.FullName).TargetPath } catch { } }
+        } elseif ([Environment]::ExpandEnvironmentVariables((Get-TextHead -Path $file.FullName -Bytes 65536)) -match '(?i)([a-z]:\\[^"<>|\r\n]+?\.exe)') { $program = $Matches[1] }
+        if ($program -notmatch '(?i)^[a-z]:\\(programdata|users\\public|users\\[^\\]+\\appdata\\(local|roaming))\\') { $program = ''; continue }
+        $folder = Split-Path -Parent $program
+        if (-not (Test-Path -LiteralPath $folder -PathType Container) -or (Test-IsInstalled $folder)) { $program = ''; continue }
+        Add-Finding -Rule 'GAME-KIT' -Severity High -Category File -Title 'The malware of the fake game' `
+            -Target $folder -Detail ('Three startup files start {0} from here.' -f (Split-Path -Leaf $program))
+        return
+    }
 }
 
 function Test-StartupFolders {
@@ -2375,6 +2992,21 @@ function Test-StartupFolders {
 
     foreach ($folder in $folders) {
         if (-not $folder -or -not (Test-Path -LiteralPath $folder)) { continue }
+
+        # The fake game writes the same start three times, as a shortcut, a
+        # batch file and an .hta. When one is deleted, the others are left.
+        foreach ($group in @(Get-ChildItem -LiteralPath $folder -File -Force -ErrorAction SilentlyContinue | Group-Object BaseName)) {
+            $kinds = @($group.Group | ForEach-Object { $_.Extension.ToLowerInvariant() })
+            if ($kinds -notcontains '.lnk' -or $kinds -notcontains '.bat' -or $kinds -notcontains '.hta') { continue }
+            $trio = @($group.Group | Where-Object { @('.lnk', '.bat', '.hta') -contains $_.Extension })
+            if (@($trio | Where-Object { Test-QuietPath $_.FullName }).Count -gt 0) { continue }
+            foreach ($file in $trio) { $seen[$file.FullName] = $true }
+            Add-Finding -Rule 'STARTUP-TRIO' -Severity High -Category File `
+                -Title 'Three startup files that start the malware' -Target $trio[0].FullName `
+                -Detail ('{0} is there as .lnk, .bat and .hta. The fake game does that, so it survives when you delete only one.' -f $group.Name) `
+                -Data @{ Paths = @($trio | ForEach-Object { $_.FullName }) }
+            Add-StartedProgram -Files $trio -Shell $shell
+        }
 
         foreach ($file in @(Get-ChildItem -LiteralPath $folder -Force -ErrorAction SilentlyContinue)) {
             if ($file.Name -ieq 'desktop.ini') { continue }
@@ -2426,7 +3058,11 @@ function Test-StartupFolders {
 
                 # Signed applications installed per user are normal here.
                 if ($target -and $target -match '(?i)\\appdata\\|\\programdata\\|\\users\\public\\') {
-                    if ((Test-Path -LiteralPath $target) -and -not (Test-IsSigned $target)) {
+                    if ($fake.Folder) {
+                        Add-Finding -Rule 'STARTUP-UNSIGNED' -Severity Medium -Category File `
+                            -Title 'Startup shortcut worth checking' -Target $file.FullName `
+                            -Detail ('{0} -> {1}' -f $fake.Reason, (Format-ShortPath $target))
+                    } elseif ((Test-Path -LiteralPath $target) -and -not (Test-IsSigned $target)) {
                         Add-Finding -Rule 'STARTUP-UNSIGNED' -Severity Medium -Category File `
                             -Title 'Startup shortcut to an unsigned program' -Target $file.FullName `
                             -Detail ('{0} -> {1}' -f 'unsigned target', (Format-ShortPath $target))
@@ -2594,6 +3230,12 @@ function Test-ScheduledTasks {
                 continue
             }
             $risk       = Get-CommandRisk $command
+            if ($fake.Folder -and $risk.Score -lt 5) {
+                Add-Finding -Rule 'TASK-REVIEW' -Severity Medium -Category Task `
+                    -Title 'Scheduled task worth checking' -Target ('{0}{1}' -f $task.TaskPath, $task.TaskName) `
+                    -Detail ('{0}  [{1}]' -f (Format-ShortPath $command), $fake.Reason) -Data @{ Name = $task.TaskName; Path = $task.TaskPath }
+                continue
+            }
             $encodedArg = ($risk.Reasons -contains 'long encoded argument')
             $expanded   = $command
             try { $expanded = [Environment]::ExpandEnvironmentVariables($command) } catch { }
@@ -2642,12 +3284,16 @@ function Test-ScheduledTasks {
 }
 
 function Test-Services {
+    param([object[]]$Services = $null)
+
     Start-Check 'Services'
 
-    $services = @()
-    try { $services = @(Get-CimInstance -ClassName Win32_Service -ErrorAction Stop) } catch { }
+    if ($null -eq $Services) {
+        $Services = @()
+        try { $Services = @(Get-CimInstance -ClassName Win32_Service -ErrorAction Stop) } catch { }
+    }
 
-    foreach ($service in $services) {
+    foreach ($service in $Services) {
         $image = [string]$service.PathName
         if (-not $image) { continue }
 
@@ -2655,7 +3301,11 @@ function Test-Services {
         if ($exe -match '^\s*"([^"]+)"') { $exe = $matches[1] }
         elseif ($exe -match '^\s*(\S+\.exe)') { $exe = $matches[1] }
 
-        if ($image -match '(?i)\\(appdata|windows\\temp|users\\public)\\') {
+        if ($image -match $script:GameKitPath) {
+            Add-Finding -Rule 'SERVICE-USERPATH' -Severity High -Category Service `
+                -Title 'Service that starts the malware of the fake game' -Target $service.Name `
+                -Detail ('{0} -> {1}' -f $service.State, (Format-ShortPath $image)) -Data @{ Tier = 'Fix' }
+        } elseif ($image -match '(?i)\\(appdata|windows\\temp|users\\public)\\') {
             Add-Finding -Rule 'SERVICE-USERPATH' -Severity High -Category Service `
                 -Title 'Service runs from a user-writable folder' -Target $service.Name `
                 -Detail ('{0} -> {1}' -f $service.State, (Format-ShortPath $image))
@@ -2952,6 +3602,17 @@ function Test-SystemTampering {
 
 #region evidence and network
 
+function Get-ProcessCommandLine {
+    param($Process)
+
+    $line = ''
+    if ($Process.PSObject.Properties['CommandLine']) { try { $line = [string]$Process.CommandLine } catch { } }
+    if (-not $line -and $Process -is [Diagnostics.Process]) {
+        try { $line = [string](Get-CimInstance -ClassName Win32_Process -Filter ('ProcessId={0}' -f $Process.Id) -ErrorAction Stop).CommandLine } catch { }
+    }
+    return $line
+}
+
 function Test-MaliciousProcesses {
     param([object[]]$Processes = $null)
 
@@ -2964,6 +3625,7 @@ function Test-MaliciousProcesses {
 
     $claims = @{}
     $names = @('Berok', 'Retev')
+    $game = @($script:Findings | Where-Object { $_.Severity -eq 'High' -and $_.Rule -match '^(GAME-|STARTUP-TRIO)' }).Count -gt 0
     foreach ($process in $Processes) {
         $name = [string]$process.ProcessName
         $knownName = ($names -contains $name)
@@ -2971,6 +3633,26 @@ function Test-MaliciousProcesses {
 
         $path = ''
         try { if ($process.Path) { $path = [string]$process.Path } } catch { }
+
+        if ($path -match $script:GameKitPath) {
+            Add-Finding -Rule 'GAME-PROCESS' -Severity High -Category Process `
+                -Title 'The malware of the fake game is running' -Target ('{0}.exe (PID {1})' -f $name, $process.Id) `
+                -Detail (Format-ShortPath $path)
+            continue
+        }
+
+        if ($name -ieq 'MSBuild') {
+            $remote = ''
+            if ($process -is [Diagnostics.Process]) { $remote = Get-PublicConnection $process.Id }
+            elseif ($process.PSObject.Properties['Remote']) { $remote = [string]$process.Remote }
+            $verdict = Get-BuildToolVerdict -Path $path -CommandLine (Get-ProcessCommandLine $process) -Remote $remote -Infected $game
+            if ($verdict.Severity) {
+                Add-Finding -Rule 'GAME-MSBUILD' -Severity $verdict.Severity -Category Process `
+                    -Title 'The malware hides inside MSBuild' -Target ('{0}.exe (PID {1})' -f $name, $process.Id) `
+                    -Detail ('MSBuild is a real part of Windows, but {0}. Only the running copy is stopped.' -f $verdict.Reason)
+            }
+            continue
+        }
 
         if (-not $knownName -and -not $isJavaName) {
             if ($path -notmatch $script:UserWritable -or $claims.ContainsKey($path)) { continue }
@@ -3005,12 +3687,7 @@ function Test-MaliciousProcesses {
             }
         }
 
-        $line = ''
-        if ($process.PSObject.Properties['CommandLine']) { try { $line = [string]$process.CommandLine } catch { } }
-        if (-not $line -and $process -is [Diagnostics.Process]) {
-            try { $line = [string](Get-CimInstance -ClassName Win32_Process -Filter ('ProcessId={0}' -f $process.Id) -ErrorAction Stop).CommandLine } catch { }
-        }
-        $jar = Get-JavaProgramPath $line
+        $jar = Get-JavaProgramPath (Get-ProcessCommandLine $process)
         if ($jar -match '(?i)\.(dll|exe|sys|scr|ocx|png|jpe?g|ico|gif|txt|log|dat|tmp)$') {
             Add-Finding -Rule 'JAVA-PROCESS' -Severity High -Category Process `
                 -Title 'Java is running a disguised program' -Target ('{0}.exe (PID {1})' -f $name, $process.Id) `
@@ -3062,7 +3739,7 @@ function Test-ExecutionTraces {
             try { $item = Get-Item -LiteralPath $sid.PSPath -ErrorAction Stop } catch { continue }
 
             foreach ($valueName in $item.GetValueNames()) {
-                if ($valueName -notmatch '(?i)adobearm|pp3mlu|curandle|s836|\\temp\\.*\.ps1') { continue }
+                if ($valueName -notmatch '(?i)adobearm|pp3mlu|curandle|s836|\\InProcSvr32\\|\\temp\\.*\.ps1') { continue }
 
                 $when = ''
                 try {
@@ -3173,6 +3850,12 @@ function Test-Network {
         Add-Finding -Rule 'EXT-DNS' -Severity Low -Category Trace `
             -Title 'Fake AI extension domain in the DNS cache' -Target $domain `
             -Detail 'recent lookup; the Geaix/Alpme stealer family and its delivery sites use this name'
+    }
+
+    foreach ($domain in @(Get-DnsCacheC2Hits -Text $DnsText -Domains $script:GameDomains)) {
+        Add-Finding -Rule 'GAME-DNS' -Severity Low -Category Trace `
+            -Title 'Fake game domain in the DNS cache' -Target $domain `
+            -Detail 'recent lookup; the fake games were downloaded here, or the malware talks to it'
     }
 
     Stop-Check
@@ -3400,6 +4083,8 @@ function Get-ExclusionVerdict {
         $hit = 'folder where the MrBeast scam hides its fake AdobeARM.exe'
     } elseif (@($text -split '\\' | Where-Object { $_ -match $script:JliStagingPattern }).Count -gt 0 -and $text -match '\\temp\\') {
         $hit = 'fake Java folder of the Geaix stealer'
+    } elseif ($text -match '(?:^|\\)inprocsvr32(?:\\|$)') {
+        $hit = 'folder where the fake game keeps its malware'
     } elseif ($text -match '(?:^|\\)(?:berok|retev)\.exe$') {
         $hit = 'program of the giveaway kit'
     } elseif ($text -match '\\temp\\winsyssvc(?:\\|$)' -or $text -match '\\appdata\\local\\(?:servicehelper|hostservice|nyx-local|xeno\\workspace)(?:\\|$)' -or
@@ -3623,6 +4308,7 @@ function Get-ScriptFileVerdict {
 
     $family = Get-FamilyTextHit $text
     if ($family -and $script:FamilyWeakMarkers -notcontains $family) { return 'matches a known scam indicator: ' + $family }
+    if ($text -match $script:GameKitPath) { return 'starts the malware of the fake game' }
 
     # Line by line, so unrelated lines cannot add up to a match.
     foreach ($line in ($text -split '\r?\n' | Select-Object -First 400)) {
@@ -4666,56 +5352,68 @@ function Test-JavaSideload {
     Stop-Check
 }
 
+function Find-SweepFiles {
+    param([string]$Top, [int]$Depth = 0)
+
+    # Folder by folder, straight from Windows. The same walk with
+    # Get-ChildItem takes several times as long on a full profile.
+    $sizes = [long[]]$script:KnownSizes
+    $wanted = [regex]'(?i)^AdobeARM\.(exe|vbs)$'
+    $queue = New-Object 'System.Collections.Generic.Queue[object]'
+    $queue.Enqueue(@([IO.DirectoryInfo]$Top, 0))
+    while ($queue.Count -gt 0) {
+        $folder, $level = $queue.Dequeue()
+        $files = @()
+        # One path that is too long makes the quick way fail for its folder.
+        try { $files = $folder.GetFiles() } catch { $files = @(Get-ChildItem -LiteralPath $folder.FullName -File -Force -ErrorAction SilentlyContinue) }
+        foreach ($file in $files) {
+            if ($sizes -contains $file.Length -or $file.Name -match $wanted) { $file }
+        }
+        $script:Looked += $files.Count
+        if ($script:Ui) { $script:Ui.Files = $script:Looked }
+        if ($Depth -gt 0 -and $level -ge $Depth) { continue }
+        try { $children = $folder.GetDirectories() } catch { $children = @(Get-ChildItem -LiteralPath $folder.FullName -Directory -Force -ErrorAction SilentlyContinue) }
+        foreach ($child in $children) {
+            if (($child.Attributes -band [IO.FileAttributes]::ReparsePoint) -and (Test-IsLink (Get-Item -LiteralPath $child.FullName -Force -ErrorAction SilentlyContinue))) { continue }
+            $queue.Enqueue(@($child, ($level + 1)))
+        }
+    }
+}
+
 function Test-DeepSweep {
+    param([object[]]$Roots = $null)
+
     Start-Check 'Deep sweep'
 
     # This runs on every scan. There is no separate deep mode to remember: if
     # a check is worth doing, it should happen every time.
-    $roots = @(
-        @{ Path = $env:USERPROFILE;                     Depth = 0 },
-        @{ Path = $env:ProgramData;                     Depth = 0 },
-        @{ Path = (Join-Path $env:SystemRoot 'Temp');   Depth = 0 },
-        @{ Path = $env:PUBLIC;                          Depth = 0 }
-    )
+    if ($null -eq $Roots) {
+        $Roots = @(
+            @{ Path = $env:USERPROFILE;                     Depth = 0 },
+            @{ Path = $env:ProgramData;                     Depth = 0 },
+            @{ Path = (Join-Path $env:SystemRoot 'Temp');   Depth = 0 },
+            @{ Path = $env:PUBLIC;                          Depth = 0 }
+        )
 
-    # Other fixed drives get a shallow look. Crawling a 4 TB game drive for
-    # one file is a waste of an afternoon, but a copy in D:\Downloads is not.
-    try {
-        foreach ($drive in @(Get-PSDrive -PSProvider FileSystem -ErrorAction SilentlyContinue)) {
-            if ($drive.Root -notmatch '^[A-Za-z]:\\$') { continue }
-            if ($drive.Root -ieq ($env:SystemDrive + '\')) { continue }
-            $roots += @{ Path = $drive.Root; Depth = 2 }
-        }
-    } catch { }
+        # Other fixed drives get a shallow look. Crawling a 4 TB game drive for
+        # one file is a waste of an afternoon, but a copy in D:\Downloads is not.
+        try {
+            foreach ($drive in @(Get-PSDrive -PSProvider FileSystem -ErrorAction SilentlyContinue)) {
+                if ($drive.Root -notmatch '^[A-Za-z]:\\$') { continue }
+                if ($drive.Root -ieq ($env:SystemDrive + '\')) { continue }
+                $Roots += @{ Path = $drive.Root; Depth = 2 }
+            }
+        } catch { }
+    }
 
     $seen = @{}
-    $looked = 0
+    $script:Looked = 0
 
-    foreach ($root in $roots) {
+    foreach ($root in $Roots) {
         if (-not $root.Path -or -not (Test-Path -LiteralPath $root.Path)) { continue }
         if (Test-QuietPath $root.Path) { continue }
 
-        $files = @()
-        try {
-            $options = @{
-                LiteralPath   = $root.Path
-                File          = $true
-                Force         = $true
-                Recurse       = $true
-                ErrorAction   = 'SilentlyContinue'
-            }
-            if ($root.Depth -gt 0) { $options.Depth = $root.Depth }
-
-            $files = @(Get-ChildItem @options | Where-Object {
-                    $looked++
-                    if ($script:Ui -and $looked % 500 -eq 0) { $script:Ui.Files = $looked }
-                    $script:KnownSizes -contains $_.Length -or $_.Name -match '(?i)^AdobeARM\.(exe|vbs)$'
-                })
-        } catch {
-            continue
-        }
-
-        foreach ($file in $files) {
+        foreach ($file in @(Find-SweepFiles -Top $root.Path -Depth $root.Depth)) {
             if (Test-QuietPath $file.FullName) { continue }
             if ($seen.ContainsKey($file.FullName)) { continue }
             $seen[$file.FullName] = $true
@@ -5028,7 +5726,7 @@ function Test-ClipboardLure {
 #   Review could be yours, asked one by one, default no
 #   Trace  a leftover that does nothing by itself, cleaned after one yes
 #   Auto   Fix when the finding is High, otherwise Review
-# Rules that are not here are evidence or status (Prefetch, BAM, event log,
+# Rules that are not here are evidence or status (Prefetch, BAM, event logs,
 # credential store writes, client mods) and stay in place on purpose.
 $script:RemedyRules = @{
     'SCRIPT-PROFILE'         = @('Quarantine', 'Review')
@@ -5054,6 +5752,16 @@ $script:RemedyRules = @{
     'DISCORD-ARCHIVE'        = @('Quarantine', 'Auto')
     'DISCORD-MODULE'         = @('Quarantine', 'Fix')
     'STARTUP-STEALER'        = @('Quarantine', 'Fix')
+    'STARTUP-TRIO'           = @('Quarantine', 'Fix')
+    'GAME-KIT'               = @('Quarantine', 'Fix')
+    'GAME-TWIN'              = @('Quarantine', 'Auto')
+    'GAME-LEFTOVER'          = @('Quarantine', 'Auto')
+    'GAME-DROPPER'           = @('Quarantine', 'Auto')
+    'GAME-PROJECT'           = @('Quarantine', 'Fix')
+    'GAME-PROCESS'           = @('StopProcess', 'Fix')
+    'GAME-MSBUILD'           = @('StopProcess', 'Auto')
+    'FAKE-GAME'              = @('Quarantine', 'Fix')
+    'ORIGIN-DOWNLOAD'        = @('Quarantine', 'Review')
     'WALLET-ORDERS'          = @('Quarantine', 'Fix')
     'WALLET-ARCHIVE'         = @('Quarantine', 'Auto')
     'WALLET-START'           = @('Quarantine', 'Auto')
@@ -5100,6 +5808,8 @@ $script:RemedyRules = @{
     'PSHISTORY'              = @('RemoveHistoryLine', 'Trace')
     'C2-DNS'                 = @('FlushDns', 'Trace')
     'EXT-DNS'                = @('FlushDns', 'Trace')
+    'GAME-DNS'               = @('FlushDns', 'Trace')
+    'DEFENDER-ALLOWED'       = @('RemoveAllowedThreat', 'Fix')
     'DEFENDER-EXCLUSION'     = @('RemoveExclusion', 'Auto')
     'DEFENDER-CLOUD-OFF'     = @('RestoreDefenderCloud', 'Review')
     'SMARTSCREEN-OFF'        = @('SetValue', 'Review')
@@ -5129,6 +5839,7 @@ $script:RemedyLabels = @{
     'FlushDns'              = 'clear the DNS cache'
     'EnableDefender'        = 'turn Windows Defender back on'
     'RemoveExclusion'       = 'remove the exclusion so Defender scans it again'
+    'RemoveAllowedThreat'   = 'take the permission back so Defender blocks it again'
     'RestoreDefenderCloud'  = 'turn cloud protection and safe sample submission back on'
 }
 
@@ -5140,7 +5851,7 @@ $script:RemedyOrder = @(
     'RepairPackage', 'RepairUpdater',
     'RepairProject', 'RepairShortcut', 'RemoveHostsLine', 'RemoveHistoryLine',
     'FlushDns', 'ClearClipboard', 'EnableDefender',
-    'RemoveExclusion', 'RestoreDefenderCloud'
+    'RemoveExclusion', 'RemoveAllowedThreat', 'RestoreDefenderCloud'
 )
 
 $script:DoneResults = @('quarantined', 'removed', 'unregistered', 'cleared', 'repaired', 'stopped', 'disabled', 'enabled', 'covered')
@@ -5272,6 +5983,7 @@ function Get-FindingRemedy {
         'RemoveKey'      { if (-not $info.Path) { return $null } }
         'RemoveValue'    { if (-not $info.Path -or -not $info.Name) { return $null } }
         'RemoveHistoryLine' { if (-not $info.Entries) { return $null } }
+        'RemoveAllowedThreat' { if (-not $info.Value) { return $null } }
         'RemoveExclusion' { if (-not $info.Kind -or -not $info.Value) { return $null } }
         'RemoveForcedExtension' { if (-not $info.Key) { return $null } }
         'EnableDefender' { if (Test-OtherAntivirus) { return $null } }
@@ -5797,6 +6509,12 @@ function Set-DefenderCloud {
     Set-MpPreference -MAPSReporting $Maps -SubmitSamplesConsent $Samples -Force -ErrorAction Stop
 }
 
+function Set-AllowedThreat {
+    param([long]$Id, [switch]$Remove)
+    if ($Remove) { Remove-MpPreference -ThreatIDDefaultAction_Ids $Id -ErrorAction Stop }
+    else { Add-MpPreference -ThreatIDDefaultAction_Ids $Id -ThreatIDDefaultAction_Actions Allow -Force -ErrorAction Stop }
+}
+
 function Save-DefenderRecord {
     param([hashtable]$Record)
 
@@ -5814,6 +6532,8 @@ function Restore-DefenderRecord {
         Set-DefenderCloud -Maps ([int]$record.Maps) -Samples ([int]$record.Samples)
     } elseif (@('Path', 'Process', 'Extension') -contains $record.Kind -and $record.Value) {
         Set-DefenderExclusion -Kind $record.Kind -Value $record.Value
+    } elseif ($record.Kind -eq 'Allowed' -and [string]$record.Value -match '^\d{1,12}$') {
+        Set-AllowedThreat -Id ([long]$record.Value)
     } else { throw 'unexpected content in the Defender backup' }
 }
 
@@ -6187,6 +6907,14 @@ function Invoke-Finding {
             'EnableDefender' { Enable-Defender -Result $result }
 
             'RemoveExclusion' { Remove-DefenderExclusion -Finding $Finding -Result $result }
+
+            'RemoveAllowedThreat' {
+                $result.Kind = 'DefenderSetting'
+                $result.Backup = Save-DefenderRecord @{ Kind = 'Allowed'; Value = [string]$data.Value }
+                $result.Sha256 = Get-FileSha256 $result.Backup
+                Set-AllowedThreat -Id ([long]$data.Value) -Remove
+                $result.Result = 'removed'
+            }
 
             'RestoreDefenderCloud' {
                 $result.Kind = 'DefenderSetting'
@@ -6933,6 +7661,7 @@ function Write-Summary {
 
     $clipboard   = @($script:Findings | Where-Object { $_.Rule -eq 'CLIPBOARD-LURE' }).Count
     $otherMedium = $medium - $clipboard
+    $caught      = Get-CaughtDate $script:Findings
 
     if ($high -gt 0) {
         if ($activeHigh -gt 0) {
@@ -6940,6 +7669,7 @@ function Write-Summary {
             if ($high -gt $activeHigh) {
                 Write-Host ('   {0} high finding(s) have no safe automatic fix. Read the note under each one.' -f ($high - $activeHigh)) -ForegroundColor Yellow
             }
+            if ($script:InfectionStart) { Write-Host ('   The malware got in on {0}.' -f (Get-DateText $script:InfectionStart -Time)) -ForegroundColor Yellow }
         } else {
             Write-Host '   The high findings have no safe automatic fix. Read the note under each one.' -ForegroundColor Yellow
         }
@@ -6950,14 +7680,27 @@ function Write-Summary {
         if ($clipboard -gt 0) {
             Write-Host '   A ClickFix-style command is on the clipboard. Do not paste it. Agree to clear it below.' -ForegroundColor Yellow
         }
+        if ($caught) {
+            Write-Host ('   Windows Defender caught a password stealer here on {0}.' -f (Get-DateText $caught)) -ForegroundColor Yellow
+            Write-Host '   If it ran before that, your logins are stolen, even on a clean PC. Save your accounts below.' -ForegroundColor Yellow
+        }
         if ($otherMedium -gt 0) {
             Write-Host '   Nothing conclusive. The medium findings could be yours, so I ask about each one.' -ForegroundColor Yellow
-        } elseif ($low -gt 0) {
+        } elseif ($low -gt 0 -and -not $caught) {
             Write-Host '   No active infection. The low findings are traces of execution.' -ForegroundColor Green
-        } elseif ($clipboard -eq 0) {
+        } elseif ($clipboard -eq 0 -and -not $caught) {
             Write-Host '   No active infection. The notes above are context.' -ForegroundColor Green
         }
     }
+}
+
+function Get-CaughtDate {
+    param([object[]]$Findings)
+
+    # When Defender first caught a stealer on this PC, or nothing.
+    $dates = @($Findings | Where-Object { $_ -and $_.Rule -eq 'DEFENDER-HISTORY' -and $_.Data.When } | ForEach-Object { $_.Data.When } | Sort-Object)
+    if ($dates.Count -gt 0) { return $dates[0] }
+    return $null
 }
 
 function Write-NextSteps {
@@ -7120,7 +7863,7 @@ h1, h2, h3, .brand, .num { font-family: Bahnschrift, "DIN Alternate", "Segoe UI"
 '@
 
 function Get-RecoverySteps {
-    param([object[]]$Exposure = @(), [switch]$Infected, [switch]$WalletChanged)
+    param([object[]]$Exposure = @(), [switch]$Infected, [switch]$WalletChanged, $Since = $null, $Caught = $null)
 
     $names = @($Exposure | ForEach-Object { $_.Name })
     $groups = @($Exposure | ForEach-Object { $_.Group })
@@ -7128,6 +7871,8 @@ function Get-RecoverySteps {
 
     $clean = @('Reboot and run the tool again until nothing high is left. A password typed on an infected PC is stolen again.')
     if (-not $Infected) { $clean = @('This scan did not remove an infection. The account can still be stolen: the theft may have happened days ago, on another PC, through a fake login page or through a QR code you approved.') }
+    if (-not $Infected -and $Caught) { $clean = @(('Windows Defender caught a password stealer on this PC on {0}. The PC looks clean now, but every password and login that was on it that day can be stolen.' -f (Get-DateText $Caught))) }
+    if ($Infected -and $Since) { $clean += 'The malware got in on {0}. Every password that was saved on this PC that day, and everything typed on it since, is known to the thief.' -f (Get-DateText $Since) }
     & $step 'Start from a clean place' ($clean + 'Do the steps below on a different device, such as your phone.')
 
     if ($WalletChanged) {
@@ -7178,7 +7923,7 @@ function Get-RecoverySteps {
 }
 
 function New-RecoveryHtml {
-    param([object[]]$Exposure = @(), [switch]$Infected, [switch]$WalletChanged)
+    param([object[]]$Exposure = @(), [switch]$Infected, [switch]$WalletChanged, $Since = $null, $Caught = $null)
 
     $css = $script:PageCss + @'
 main { max-width: 760px; margin: 0 auto; padding: 22px 20px 40px; }
@@ -7207,7 +7952,7 @@ td { padding: 7px 8px 7px 0; border-top: 1px solid var(--line); vertical-align: 
     [void]$html.AppendLine('</div></div></header><main>')
 
     $number = 0
-    foreach ($step in @(Get-RecoverySteps -Exposure $Exposure -Infected:$Infected -WalletChanged:$WalletChanged)) {
+    foreach ($step in @(Get-RecoverySteps -Exposure $Exposure -Infected:$Infected -WalletChanged:$WalletChanged -Since $Since -Caught $Caught)) {
         $number++
         [void]$html.AppendLine('<section><h2><b>' + $number + '</b>' + (ConvertTo-HtmlText $step.Title) + '</h2>')
         foreach ($line in $step.Lines) { [void]$html.AppendLine('<label><input type="checkbox"><span>' + (ConvertTo-HtmlText $line) + '</span></label>') }
@@ -7233,7 +7978,8 @@ function Write-RecoveryGuide {
     try {
         if (-not (Test-Path -LiteralPath $script:QuarantineRoot)) { New-Item -ItemType Directory -Path $script:QuarantineRoot -Force -ErrorAction Stop | Out-Null }
         $path = Join-Path $script:QuarantineRoot 'account-recovery.html'
-        $markup = New-RecoveryHtml -Exposure @(Get-AccountExposure) -Infected:$Infected -WalletChanged:(Test-WalletChanged)
+        $markup = New-RecoveryHtml -Exposure @(Get-AccountExposure) -Infected:$Infected -WalletChanged:(Test-WalletChanged) `
+            -Since $script:InfectionStart -Caught (Get-CaughtDate $script:Findings)
         [IO.File]::WriteAllText($path, $markup, (New-Object Text.UTF8Encoding($false)))
         $script:RecoveryPath = $path
         return $path
@@ -7247,7 +7993,9 @@ function Show-RecoveryOffer {
 
     Write-Section 'Did your Discord account send the MrBeast message?'
     Write-InfoLine 'A clean PC does not mean a safe account. The checklist covers Discord, email and the programs on this PC.' 'Gray'
-    if ((Get-Answer 'Write a recovery checklist for this PC?' 'N') -ne 'Y') { return }
+    $preset = 'N'
+    if (Get-CaughtDate $script:Findings) { $preset = 'Y' }
+    if ((Get-Answer 'Write a recovery checklist for this PC?' $preset) -ne 'Y') { return }
     $path = Write-RecoveryGuide
     if (-not $path) { Write-InfoLine 'Could not write the checklist.' 'Red'; return }
     Write-InfoLine ('Saved: ' + $path) 'Green'
@@ -7387,6 +8135,10 @@ footer { margin-top: 28px; color: var(--muted); font-size: 13px; }
     [void]$html.AppendLine('')
     [void]$html.AppendLine('  <div class="' + $verdictClass + '">')
     [void]$html.AppendLine('    <p>' + (ConvertTo-HtmlText $verdict) + '</p>')
+    $start = [datetime]::MinValue
+    if ([datetime]::TryParse([string]$Report['infection_start'], [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::None, [ref]$start)) {
+        [void]$html.AppendLine('    <p><strong>The malware got in on ' + (Get-DateText $start -Time) + '.</strong> Passwords and logins that were on this PC since then can be stolen.</p>')
+    }
     [void]$html.AppendLine('    <p class="hint">Everything is still in the backup folder until you choose to delete it.</p>')
     [void]$html.AppendLine('  </div>')
     [void]$html.AppendLine('')
@@ -7663,6 +8415,8 @@ function Write-Report {
         $report['verification'] = $verificationRow
     }
 
+    $report['infection_start'] = ''
+    if ($script:InfectionStart) { $report['infection_start'] = $script:InfectionStart.ToString('s') }
     $report['findings']  = $findingRows
     $report['actions']   = $actionRows
 
@@ -8356,8 +9110,10 @@ function Invoke-UiJob {
             $script:Findings.Clear()
             $script:Targets = @{}
             $script:Ui.Findings = @()
+            $script:Ui.Since = $null
             if ((Invoke-FullScan) -ne $script:ScanSteps.Count) { throw 'Some checks did not run.' }
             $script:Ui.Findings = $script:Findings.ToArray()
+            $script:Ui.Since = $script:InfectionStart
         }
         'Repair' {
             $picked = @($Argument)
@@ -8474,15 +9230,29 @@ function Show-ScanResult {
     $repair = { Start-AppRepair }
     $close  = { $script:App.Window.Close() }
     $clipboard = @($fix | Where-Object { $_.Action -ne 'ClearClipboard' }).Count -eq 0
+    $caught = Get-CaughtDate $findings
     if ($threats.Count -gt 0) {
         $title = (Get-CountText $threats.Count 'threat found' 'threats found')
         $text = 'A backup is made before anything is removed, so you can undo it.'
+        if ($script:Ui.Since) { $text = 'It got in on {0}. ' -f (Get-DateText $script:Ui.Since) + $text }
         if ($fix.Count -gt 0 -and $stuck.Count -eq 0 -and $clipboard) {
             $title = 'Do not paste it'
             $text = 'A scam command is waiting on your clipboard. It does nothing until you paste it. Clear it here.'
         }
         Show-AppResult -Color 'Red' -Title $title -Text $text -Main 'Fix' -OnMain $repair -Second 'Not now' -OnSecond { Show-AppHome }
         Update-AppSelection
+    } elseif ($caught) {
+        # The PC can be clean and the account gone, because a stealer needs seconds.
+        $title = 'Clean now. And your accounts?'
+        $text = 'Windows Defender caught a password stealer here on {0}. If you opened it before that, your logins are stolen. Changed them all since then? Then you are done.' -f (Get-DateText $caught)
+        if (@($findings | Where-Object { $_.Rule -eq 'DEFENDER-HISTORY' -and $_.Data.Running }).Count -gt 0) {
+            $title = 'Save your accounts'
+            $text = 'A password stealer was running here when Windows Defender caught it on {0}. This PC looks clean now, but what it took still works. Changed everything since then? Then you are done.' -f (Get-DateText $caught)
+        }
+        $main = 'Save my account'; $next = { Start-AppJob 'Recovery' }; $second = 'Close'; $after = $close; $links = @()
+        if ($script:App.Cards.Count -gt 0) { $main = 'Fix'; $next = $repair; $second = 'Leave everything'; $after = { Show-AppHome }; $links = @('SaveAccount') }
+        Show-AppResult -Color 'Yellow' -Title $title -Text $text -Main $main -OnMain $next -Second $second -OnSecond $after -Links $links
+        if ($script:App.Cards.Count -gt 0) { Update-AppSelection }
     } elseif ($review.Count -gt 0) {
         $text = '{0} things deserve a look. They can be yours, so nothing is ticked.' -f $review.Count
         if ($review.Count -eq 1) { $text = 'One thing deserves a look. It can be yours, so it is not ticked.' }
@@ -8676,7 +9446,7 @@ function Show-AppWindow {
         $script:Ui = [hashtable]::Synchronized(@{
             Queue = New-Object 'System.Collections.Concurrent.ConcurrentQueue[object]'
             Reply = New-Object Threading.AutoResetEvent $false
-            Answer = 'N'; Findings = @(); Outcome = $null; Recovery = ''; Files = 0; Finished = ''
+            Answer = 'N'; Findings = @(); Since = $null; Outcome = $null; Recovery = ''; Files = 0; Finished = ''
         })
         $window = New-AppWindow
     } catch {
@@ -8817,7 +9587,7 @@ function Invoke-Main {
 
     if ($active.Count -gt 0) {
         Invoke-Quarantine
-    } elseif ($script:Findings.Count -gt 0) {
+    } elseif ($script:Findings.Count -gt 0 -and -not (Get-CaughtDate $script:Findings)) {
         Write-Section 'What happens next'
         if ($traces.Count -gt 0) {
             Write-Host '   The only file findings are execution traces. I leave those alone.' -ForegroundColor Gray

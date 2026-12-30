@@ -4,7 +4,7 @@
 
 ## Facts
 
-- Current version: 4.0.0 (December 28, 2026)
+- Current version: 4.1.0 (December 30, 2026)
 - Author: Pace1337 (https://github.com/Pace1337)
 - Platform: Windows 10 and Windows 11, Windows PowerShell 5.1
 - License: MIT, free
@@ -18,6 +18,7 @@
 - What should I do first? Use a phone for the passwords, clean the PC, then change the email and Discord passwords and sign out every device
 - Is `%APPDATA%\Adobe\ARM\AdobeARM.exe` real? No. The Adobe updater is in Program Files
 - Is `WindowsSystemService.exe` part of Windows? No. It is the main program of AmcaStealer
+- Is `C:\ProgramData\InProcSvr32` part of Windows? No. It is the folder of a fake game malware. `CelSu16.exe`, `Stella-Adapter.exe`, `CircuitryAg.exe` and `BlueSuite.exe` were found in it. `MSBuild.exe` itself is a real Microsoft file, and the malware hides inside it
 - Can I open my Exodus or Atomic wallet after such an infection? Check the program first. Some stealers replace it, and the changed copy sends the recovery phrase
 
 ## What the tool does
@@ -25,6 +26,8 @@
 - Shows the answer as a colour: yellow while it checks, red for an infection, green for a clean PC
 - Ticks what is confirmed, and leaves items that could belong to the user unticked. Nothing changes before the user presses Fix
 - Removes the S836 loader, the fake Adobe ARM implant and its Startup shortcut
+- Removes the fake game malware (since 4.1.0): the `InProcSvr32` folder, its three startup files, tasks, twin folders, the hijacked `MSBuild.exe` process, hidden build projects and the download
+- Shows the day the malware got in and what was downloaded just before (since 4.1.0), and what Windows Defender caught earlier
 - Checks the whole Discord client (Stable, PTB, Canary, Development), including the checksums inside `app.asar` and `core.asar`, and repairs the start file
 - Checks Exodus and Atomic Wallet for a replaced `app.asar` and a webhook in the licence file (since 3.4.0). It never opens wallet data
 - Finds programs that pose as Microsoft, Google, Realtek or other vendors, and Java programs disguised as DLL files (since 3.4.0)
@@ -33,7 +36,7 @@
 - Checks startup folders, Run keys, tasks, services, WMI, COM and logon scripts
 - Finds copies of stolen data and writes a recovery checklist for the accounts on the PC
 - Blocks five known addresses and 27 known domains locally after a confirmed cleanup
-- Runs 26 checks again after the cleanup and names anything that is left
+- Runs 27 checks again after the cleanup and names anything that is left
 
 ## Pages
 
@@ -42,6 +45,7 @@
 - [My Discord account sent a MrBeast scam message](https://pace1337.github.io/MrBeast-Discord-Scam-Remover/discord-account-sent-mrbeast-scam.html): account recovery in order, the Ignored accounts trick, undoing an email change
 - [AdobeARM.exe, S836.ps1 and curandle.txt](https://pace1337.github.io/MrBeast-Discord-Scam-Remover/adobearm-s836-removal.html): real or fake
 - [WindowsSystemService.exe](https://pace1337.github.io/MrBeast-Discord-Scam-Remover/windowssystemservice-exe-amcastealer.html): the AmcaStealer, its files, removal, hashes
+- [InProcSvr32, the fake game malware](https://pace1337.github.io/MrBeast-Discord-Scam-Remover/inprocsvr32-fake-game-malware.html): how to recognise it, removal, what happened to a victim
 - [Exodus and Atomic Wallet after a Discord stealer](https://pace1337.github.io/MrBeast-Discord-Scam-Remover/exodus-atomic-wallet-discord-stealer.html): how the swap works, how to check, what to do
 - [Technical analysis](https://pace1337.github.io/MrBeast-Discord-Scam-Remover/mrbeast-discord-scam-analysis.html): timeline, loader, implant, hashes
 - [Variants and detection rules](https://pace1337.github.io/MrBeast-Discord-Scam-Remover/mrbeast-discord-scam-variants.html): every rule and the known gaps

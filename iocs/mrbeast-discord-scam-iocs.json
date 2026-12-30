@@ -467,8 +467,107 @@
       "https://isc.sans.edu/diary/31276"
     ]
   },
+  "fake_renpy_game_loader": {
+    "description": "Fake games, mods and cracks built with the Ren'Py engine. They load an infostealer through MSBuild and a signed program with a changed DLL. One victim's account then sent the MrBeast crypto message to all friends and servers. The other reports share the folder, the start entries or the game engine.",
+    "folder": "%ProgramData%\\InProcSvr32",
+    "borrowed_programs": [
+      {
+        "program": "CelSu16.exe",
+        "signer": "Tencent",
+        "changed_dll": "TenioDL_core.dll"
+      },
+      {
+        "program": "Stella-Adapter.exe",
+        "signer": "Kofax",
+        "changed_dll": "BCGCBPRO1100u100.dll"
+      },
+      {
+        "program": "CircuitryAg.exe",
+        "changed_dll": "sqlite3.dll"
+      },
+      {
+        "program": "BlueSuite.exe"
+      },
+      {
+        "program": "%ProgramData%\\DLL\\Smart_Compiler.exe",
+        "signer": "Kofax"
+      }
+    ],
+    "persistence": [
+      "HKCU and HKLM Run value with the name of the program",
+      "the same name as .lnk, .bat and .hta in the Startup folder",
+      "scheduled tasks BackgroundTask, DNSUltra, endpoint_svc"
+    ],
+    "twin_folders": [
+      "%ProgramData%\\shellhost + %APPDATA%\\shellhost",
+      "%ProgramData%\\Zgny + %APPDATA%\\Zgny",
+      "%ProgramData%\\broker_crypt_v4_i386 + %APPDATA%\\broker_crypt_v4_i386"
+    ],
+    "leftovers": [
+      "%PUBLIC%\\.ff_tmp",
+      "goat_aisle_<random>",
+      "%TEMP%\\<16 random characters>\\<word>_<word>_<number>.exe",
+      "%TEMP%\\tmp-<5 digits>-<12 characters>"
+    ],
+    "process": "MSBuild.exe from %WINDIR%\\Microsoft.NET without a project, connected to the internet",
+    "fake_game_files": [
+      "data\\python-packages\\sys_config",
+      "data\\libwin32.rpa",
+      "__init.py__",
+      "Instaler.exe with archive.rpa",
+      "<random>.key with Base64 around JSON (exec_file, final_zip_name)"
+    ],
+    "domains": [
+      "gamezklop.cc",
+      "login.orbitalframework.cc",
+      "analyticstrack-pzh.click",
+      "go.zovo.ink",
+      "dodi-repacks.site",
+      "downpro.net",
+      "macisofile.sbs",
+      "visitmama.blog",
+      "visitmama.guru",
+      "getgamerfree.com",
+      "fullgames.digital",
+      "flingbase.net",
+      "citronemu.com",
+      "filemodo.xyz",
+      "p03sil.cyou",
+      "wimsedas.xyz",
+      "againstmor.store"
+    ],
+    "domains_note": "Looked up in the DNS cache only. They are not part of the hosts or firewall block.",
+    "hashes": [
+      {
+        "sha256": "9E3B296339E25B1BAE1F9D028A17F030DCF2AB25AD46221B37731EA4FDFDE057",
+        "role": "archive of a fake game"
+      },
+      {
+        "sha256": "326EC5AEEAFC4C31C234146DC604A849F20F1445E2F973466682CB33889B4E4C",
+        "role": "d3dx9_43.dll, HijackLoader"
+      },
+      {
+        "sha256": "DB4CCD0E8F03C6D282726BFB4EE9AA15AA41E7A5EDCB49E13FBD0001452CDFA2",
+        "role": "VSDebugScriptAgent170.dll, HijackLoader"
+      },
+      {
+        "sha256": "1D9B44368BCB31D7A40CB9B92DB52715D6B2660BD34BA016D57AA5CC7E4F8DEE",
+        "role": "InProcSvr32.zip, labelled HijackLoader"
+      }
+    ],
+    "sources": [
+      "https://blog.budget-engineer.com/session-stealers-don-t-hack-you-they-become-you",
+      "https://www.bleepingcomputer.com/forums/t/818637/",
+      "https://www.bleepingcomputer.com/forums/t/818306/",
+      "https://blog.gridinsoft.com/circuitryag-exe/",
+      "https://www.malwarebytes.com/blog/threat-intel/2026/07/fake-games-spread-stealers-with-renpy-loader-msbuild-and-etherhiding",
+      "https://www.cyderes.com/howler-cell/renengine-loader-hijackloader-attack-chain",
+      "https://securelist.com/renengine-campaign-with-hijackloader-lumma-and-acr-stealer/118891/"
+    ]
+  },
   "references": [
     "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/mrbeast-discord-scam-analysis.html",
-    "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/mrbeast-discord-scam-variants.html"
+    "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/mrbeast-discord-scam-variants.html",
+    "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/inprocsvr32-fake-game-malware.html"
   ]
 }

@@ -69,6 +69,7 @@ Then somebody else is logged in to it. Cleaning the PC does not throw them out. 
 |---|---|
 | `AdobeARM.exe`, `S836.ps1`, `curandle.txt` | [The fake Adobe updater](https://pace1337.github.io/MrBeast-Discord-Scam-Remover/adobearm-s836-removal.html) |
 | `WindowsSystemService.exe` | [AmcaStealer](https://pace1337.github.io/MrBeast-Discord-Scam-Remover/windowssystemservice-exe-amcastealer.html) |
+| `InProcSvr32`, `CelSu16.exe`, `BlueSuite.exe`, `CircuitryAg.exe`, a busy `MSBuild.exe` | [The fake game](https://pace1337.github.io/MrBeast-Discord-Scam-Remover/inprocsvr32-fake-game-malware.html) |
 | A changed Exodus or Atomic Wallet | [Wallet check](https://pace1337.github.io/MrBeast-Discord-Scam-Remover/exodus-atomic-wallet-discord-stealer.html) |
 | I only pasted a command | [Removal guide](https://pace1337.github.io/MrBeast-Discord-Scam-Remover/remove-mrbeast-discord-scam.html) |
 
@@ -82,6 +83,7 @@ Then somebody else is logged in to it. Cleaning the PC does not throw them out. 
 | Area | Found | Fixed |
 |---|---|---|
 | Giveaway malware | Loader script, fake Adobe ARM, VBS launcher, `curandle.txt`, Startup shortcut, `Berok.exe`, `Retev.exe`, `PokerFace` and `Luckyware` markers | Stopped and quarantined |
+| Fake games | `InProcSvr32` folder, three startup files with one name, twin folders, hijacked MSBuild, hidden build projects, the download itself | Stopped and quarantined |
 | Discord, PTB, Canary, Development | Start file, every module, both `asar` archives, `resources\app`, unsigned programs, planted DLLs, update address | Start file repaired, the rest quarantined |
 | Exodus and Atomic Wallet | Swapped `app.asar`, webhook in the licence file, planted DLLs | Program files quarantined, wallet data untouched |
 | Borrowed names | "Windows System Service", "Realtek", "Display Calibration", self-made Microsoft certificates | Entry removed, program quarantined |
@@ -90,10 +92,11 @@ Then somebody else is logged in to it. Cleaning the PC does not throw them out. 
 | Browsers | Forced, unpacked or matching extensions, launch flags, Edge profile DLLs | Removed; shortcuts repaired |
 | Code editors and projects | Geaix and Alpme extensions, malicious `PreBuildEvent`, infected `windows.h` or `imgui_impl_win32.cpp` | Quarantined; project file repaired |
 | Windows settings | Defender exclusions, SmartScreen, cloud protection, blocked browsers and tools | Set back |
+| How it got in | The day of the infection, the downloads just before it, what Defender caught earlier, stealers somebody allowed in Defender | Shown; the permission is taken back |
 | Traces | Clipboard, Run dialog, address bar, PowerShell history, DNS cache | Cleaned after a copy |
 | Stolen data | Archives and folders of known stealers | Quarantined, so you can see what was taken |
 
-Prefetch, BAM and the PowerShell event log are shown and left alone. They are proof, not an infection.
+Prefetch, BAM, the PowerShell event log and the Defender history are shown and left alone. They are proof, not an infection.
 
 </details>
 

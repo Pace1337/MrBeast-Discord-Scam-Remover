@@ -2,6 +2,24 @@
 
 All notable changes to this project are documented here. Maintained by [Pace1337](https://github.com/Pace1337).
 
+## 4.1.0 - 2026-12-30
+
+The fake game. A victim opened what looked like an ordinary download, and later the account sent the MrBeast crypto message to every friend and server. The tool now knows that malware, removes it, and shows you the day it got in.
+
+- **Fake games, mods and cracks** built with the Ren'Py engine. The tool finds and removes:
+  - the folder `InProcSvr32` with a real, signed program and a changed DLL (`CelSu16.exe`, `Stella-Adapter.exe`, `CircuitryAg.exe`, `BlueSuite.exe`; the name changes, the folder does not)
+  - every start entry, also when an antivirus took the files and left the entry: Run keys, tasks, services, and three startup files with one name
+  - the working copies in ProgramData and AppData, and the hidden copy that brings everything back
+  - the hidden build projects, and the download itself, as a folder or a ZIP. Real Ren'Py games stay
+- **Hijacked MSBuild.** The malware hides inside this Microsoft program. The running copy is stopped, the file stays. A build in Visual Studio is not touched.
+- **How it got in.** The window, the report and the recovery checklist name the day of the infection. The tool also lists what you downloaded just before, with the site it came from.
+- **What Defender already caught.** A stealer needs seconds. If Windows Defender caught one here in the last six months, the window no longer just says that the PC is clean. It names the day and asks about your accounts.
+- **Allowed threats.** Some videos tell you to press "Allow on device" in Defender. If that was done for a password stealer, the permission is taken back.
+- **Programs of other companies.** A signed program that starts by itself, that nobody installed, and that sits beside a changed DLL is found under any name.
+- **Faster.** The last step, the longest one, takes about a third of the time. The check of the scripts in temporary folders is quicker too.
+- **New page:** [InProcSvr32, the fake game](https://pace1337.github.io/MrBeast-Discord-Scam-Remover/inprocsvr32-fake-game-malware.html).
+- 27 checks run again after a cleanup, one more than before. The hosts block and the firewall rules are unchanged: 27 domains and five addresses.
+
 ## 4.0.0 - 2026-12-28
 
 The tool has a window now. Yellow while it checks, red when it finds the malware, green when the PC is clean.

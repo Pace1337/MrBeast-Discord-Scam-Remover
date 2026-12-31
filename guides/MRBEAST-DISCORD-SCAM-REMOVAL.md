@@ -12,11 +12,13 @@ You can read this file without internet. The longer version, with all account st
 
 Double-click **`MrBeast-Discord-Scam-Remover.cmd`** and allow administrator rights.
 
-If Windows shows a blue warning, click **More info**, then **Run anyway**. You can avoid it: right-click `MrBeast-Discord-Scam-Remover-4.1.0.zip`, open **Properties**, tick **Unblock**, and extract it again.
+If Windows shows a blue warning, click **More info**, then **Run anyway**. You can avoid it: right-click `MrBeast-Discord-Scam-Remover-4.2.0.zip`, open **Properties**, tick **Unblock**, and extract it again.
 
 ## 2. Press “Check this PC”
 
 It takes 2 to 5 minutes and changes nothing. You can close the window at any time.
+
+The window says which account it checks: the one that is signed in. If other people use this PC, run the tool in their accounts too.
 
 | Colour | Meaning |
 |---|---|
@@ -72,6 +74,7 @@ The second check is the one that counts, because it shows that nothing came back
 | I removed something I need | Start the tool again and press **Put everything back** |
 | Discord does not start | A file in it was infected. Install Discord again from discord.com |
 | Browsers or the Windows key still do not work | Sign out of Windows and in again |
+| Windows says that `vim64.dll` was not found | An antivirus took the malware and left its start entry. Check this PC and press **Fix** |
 | Windows Defender does not turn on | Restart, then turn it on in Windows Security |
 | A finding comes back after every restart | Something else on the PC restores it. Run a full antivirus scan, and think about resetting Windows |
 | I want to undo the network block | Delete the firewall rules named `MrBeastScamRemover - C2 block` and the marked section in the hosts file |

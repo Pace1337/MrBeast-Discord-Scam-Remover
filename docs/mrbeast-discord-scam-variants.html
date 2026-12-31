@@ -42,7 +42,7 @@
         <a class="btn btn-primary" href="https://github.com/Pace1337/MrBeast-Discord-Scam-Remover/releases/latest"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-6-6 6 6 6-6M4 21h16"/></svg>Download the remover</a>
         <a class="btn btn-ghost" href="remove-mrbeast-discord-scam.html">Step-by-step removal guide</a>
       </div>
-      <p class="meta">By <a href="https://github.com/Pace1337">Pace1337</a> · Published <time datetime="2026-12-14">December 14, 2026</time> · Updated <time datetime="2026-12-30">December 30, 2026</time> · Detection notes</p>
+      <p class="meta">By <a href="https://github.com/Pace1337">Pace1337</a> · Published <time datetime="2026-12-14">December 14, 2026</time> · Updated <time datetime="2026-12-31">December 31, 2026</time> · Detection notes</p>
     </div>
   </div>
 </header>
@@ -88,7 +88,7 @@
           <tr><th>Layer</th><th>What it looks for</th><th>Weight</th></tr>
         </thead>
         <tbody>
-          <tr><td>Known hash</td><td>The four samples from the analysis, 18 of stealers that change Discord or a wallet (VVS Stealer, NyxStealer, Cipher, SILENT, AmcaStealer, Powercat, Skuld), and four of the loader in the fake games</td><td>Absolute</td></tr>
+          <tr><td>Known hash</td><td>The four samples from the analysis, 18 of stealers that change Discord or a wallet (VVS Stealer, NyxStealer, Cipher, SILENT, AmcaStealer, Powercat, Skuld), four of the loader in the fake games, and 12 of the programs that come with or after the theft (Amatera, PavinLoader, Needle, the changed <code>vim64.dll</code>)</td><td>Absolute</td></tr>
           <tr><td>Exact size</td><td>5,938,176 bytes, 581,335 bytes</td><td>High</td></tr>
           <tr><td>Filename</td><td><code>[A-Z]\d{3}\.ps1</code> in a temp folder</td><td>Strong</td></tr>
           <tr><td>Script content</td><td><code>ScriptBlock::Create</code>, <code>VirtualAlloc</code> + <code>CreateThread</code>, <code>DownloadData</code>, <code>AesManaged</code> + <code>FromBase64String</code>, <code>GetConsoleWindow</code> + <code>ShowWindow</code>, <code>TR1991</code></td><td>Strong</td></tr>
@@ -98,7 +98,7 @@
           <tr><td>Persistence shape</td><td>A Startup shortcut or Run value that starts a script host, or a <code>VBS</code> that starts an executable from its own folder</td><td>High</td></tr>
           <tr><td>Command line</td><td>Hidden PowerShell, encoded commands, <code>-enc</code>, a long encoded argument, <code>mshta</code> with a URL, <code>rundll32 javascript:</code>, <code>regsvr32 /i:http</code></td><td>Scored</td></tr>
           <tr><td>Family indicators</td><td><code>Berok.exe</code>, <code>Retev.exe</code>, <code>PokerFace</code> and <code>Luckyware</code> markers and the 27 C2 domains in temp and profile files</td><td>High in payload folders; your choice in Desktop, Downloads and Public, for generic markers and signed files</td></tr>
-          <tr><td>ClickFix 2026 lure</td><td>Hidden or encoded PowerShell download-and-run, remote <code>mshta</code> or <code>msiexec</code>, remote <code>regsvr32</code> or <code>rundll32</code>, browser-cache batch trick or fake verification ZIP names. A plain <code>irm ... | iex</code> without another signal is ignored</td><td>Clipboard: Medium, saved to quarantine then cleared. Run dialog and PowerShell history: Low trace, cleaned after one yes</td></tr>
+          <tr><td>ClickFix 2026 lure</td><td>Hidden or encoded PowerShell download-and-run, remote <code>mshta</code> or <code>msiexec</code>, remote <code>regsvr32</code> or <code>rundll32</code>, a download command hidden behind a wildcard such as <code>gcm ir*m</code>, browser-cache batch trick or fake verification ZIP names. A plain <code>irm ... | iex</code> without another signal is ignored</td><td>Clipboard: Medium, saved to quarantine then cleared. Run dialog and PowerShell history: Low trace, cleaned after one yes</td></tr>
           <tr><td>Geaix/Alpme editor extension</td><td>Brand folder names or family endpoints and markers in the first or last 256 KB of <code>extension.js</code>, in VS Code, VS Code Insiders, Antigravity, Cursor, Windsurf and Positron extension folders</td><td>High, quarantined</td></tr>
           <tr><td>Fake Java runtime sideload</td><td><code>jli.dll</code> in <code>%TEMP%</code> folders named <code>&lt;prefix&gt;_&lt;hex&gt;</code> or <code>&lt;prefix&gt;-&lt;hex&gt;</code>: known fake hash or unsigned</td><td>Known hash or unsigned: High, DLL quarantined. Signed DLL and sibling files: your choice. <code>javaw</code> or <code>java</code> running from that folder: High, stopped</td></tr>
           <tr><td>Fake AI domains</td><td>Geaix/Alpme delivery and C2 domains in the DNS cache</td><td>Low trace; not added to hosts or firewall</td></tr>
@@ -111,10 +111,11 @@
           <tr><td>Blocked browsers and desktop</td><td><code>DisallowRun</code>, <code>NoWinKeys</code>, <code>NoViewContextMenu</code>, <code>NoSetTaskbar</code>, <code>NoTrayItemsDisplay</code>, <code>HideIcons</code> and a <code>Scancode Map</code> that kills the Windows key</td><td>Three blocked browsers: High, removed. Otherwise your choice</td></tr>
           <tr><td>Redirected Windows programs</td><td><code>ms-settings</code>, <code>mscfile</code> and <code>exefile</code> commands and a <code>windir</code> value for the current user</td><td>High, removed</td></tr>
           <tr><td>Fake game</td><td>The <code>InProcSvr32</code> folder, its twin folders, the copy that restores it, a project that hides a program for MSBuild, and the download with parts no real Ren'Py game has</td><td>High, quarantined. A twin folder made more than two minutes later, or a dropper on a PC without the rest: your choice</td></tr>
+          <tr><td>What stays after the theft</td><td>gVim or AutoIt in a folder with twelve random characters, MSBuild under another name, NetSupport that hides, a script between files that look like source code, the Needle extension and its helper, and copies of <code>smartscreen.exe</code> started by such a program</td><td>High, stopped and quarantined. A signed program beside an unsigned DLL in such a folder, or NetSupport under its own name: your choice</td></tr>
           <tr><td>Three startup files</td><td>One name as <code>.lnk</code>, <code>.bat</code> and <code>.hta</code> in the Startup folder</td><td>High, removed together with the folder they start</td></tr>
           <tr><td>Borrowed programs</td><td>A signed program that starts by itself from its own folder in ProgramData, was never installed, and sits beside a changed or unsigned DLL</td><td>DLL changed after signing: High. Unsigned DLL: your choice. In your own profile: always your choice, because people patch their programs</td></tr>
           <tr><td>Defender history</td><td>Password stealers that Windows Defender caught in the last 180 days, and stealers somebody allowed</td><td>The history is only shown, with the date. The permission is taken back</td></tr>
-          <tr><td>How it got in</td><td>The oldest confirmed file, and up to three programs or archives saved in Downloads or on the Desktop in the six hours before</td><td>Date in the window and the report. The downloads are your choice</td></tr>
+          <tr><td>How it got in</td><td>The oldest confirmed file, a Ren'Py game that ran for the first time shortly before, and up to three programs or archives saved in Downloads or on the Desktop in the six hours before</td><td>Date in the window and the report. The downloads are your choice</td></tr>
           <tr><td>Known processes</td><td>Running <code>Berok.exe</code> or <code>Retev.exe</code>, anything in <code>InProcSvr32</code>, and MSBuild from the Windows folder without a project or with one from a hidden folder</td><td>High, stopped. MSBuild without a connection and without other finds: your choice</td></tr>
           <tr><td>Scheduled tasks</td><td>Commands from user-writable folders or with a long encoded argument</td><td>Asked about; hidden or encoded command lines are scored High and removed</td></tr>
           <tr><td>Network</td><td>Live connections to the five C2 addresses, hosts file entries, the 27 C2 domains in the hosts file or DNS cache</td><td>A connected program is stopped, C2 lines leave the hosts file and the DNS cache can be cleared; domains and addresses are blocked during the cleanup</td></tr>
@@ -243,6 +244,19 @@
       </div>
     </details>
     <details class="fold">
+      <summary><h2>What stays after the theft</h2></summary>
+      <div class="in">
+    <p>Version 4.2.0 looks for programs that arrive when the passwords are already gone. Two victims of the MrBeast scam had them, one as <a href="gvim-exe-mno-security-notification-icon.html">a text editor</a> and one as a script:</p>
+    <ul>
+      <li><strong>Honest programs in the wrong place.</strong> The editor, AutoIt, NetSupport and MSBuild are signed by their makers, so a signature proves nothing here. The tool looks at the folder, at the name the maker gave the file, and at the DLL or project beside it. A copy that was installed normally is left alone.</li>
+      <li><strong>Everything in the command.</strong> For a start entry the tool reads each path in the line. <code>wscript.exe</code> and <code>conhost.exe</code> belong to Windows, the script behind them does not.</li>
+      <li><strong>Entries without a file.</strong> If an antivirus took the program, the entry that still calls it is removed as well.</li>
+      <li><strong>Inside Windows programs.</strong> A <code>smartscreen.exe</code> or <code>unregmp2.exe</code> that was started from a user folder is stopped. The file stays.</li>
+      <li><strong>Another 28 domains</strong> are looked up in the DNS cache, and two addresses in the open connections. They are not blocked.</li>
+    </ul>
+      </div>
+    </details>
+    <details class="fold">
       <summary><h2>Weakened security settings</h2></summary>
       <div class="in">
     <p>Stealers turn protections off first and leave them off. The tool checks and repairs them:</p>
@@ -291,7 +305,7 @@
       <div class="in">
     <ul>
       <li><strong>A new persistence mechanism</strong> that is not in the list above.</li>
-      <li><strong>A signed binary</strong> planted in a user folder. It is found when it starts by itself from ProgramData beside a changed or unsigned DLL, or carries a known name. A signed program that is bad on its own passes.</li>
+      <li><strong>A signed binary</strong> planted in a user folder. It is found when it starts by itself from ProgramData beside a changed or unsigned DLL, when it sits beside one in a folder with a random name, or when it has a known name. A signed program that is bad on its own passes.</li>
       <li><strong>A payload recompiled with a new size</strong>, no forged metadata and no known hash. The persistence and loader checks still apply, but the executable alone would not be flagged.</li>
       <li><strong>A service</strong> installed by the variant in a system folder. A service that runs from a user folder is found, and stopped and disabled if you agree.</li>
       <li><strong>Fileless stages.</strong> The <code>.bba</code> shellcode never touches the disk. There is no file to find. It lives in the memory of the PowerShell process and disappears when that process ends.</li>
@@ -307,6 +321,7 @@
       <li><strong>A borrowed name from another company.</strong> The list holds only the names malware borrows most often. Malware with an invented name is only found by its other traits.</li>
       <li><strong>A fake game in a RAR or 7z archive.</strong> Windows can only list ZIP files by itself, and a password hides the names. The unpacked folder is found.</li>
       <li><strong>The exact day.</strong> The date comes from the oldest file that is left. If an antivirus removed the first one, the real day is earlier.</li>
+      <li><strong>Other accounts on the same PC.</strong> The tool checks the account that is signed in, also when an administrator with another name allowed the start. Everybody else has to run it in their own account.</li>
       <li><strong>Hidden exclusions.</strong> Defender exclusions can only be read in an administrator window and while Defender is on.</li>
       <li><strong>Domain-managed logon scripts.</strong> The logon hook check reads the current user and the local policy files. Scripts pushed by a company domain are not listed, and a hook you or your administrator set is Medium and not ticked.</li>
     </ul>
@@ -354,6 +369,7 @@
       <li><a href="adobearm-s836-removal.html">AdobeARM files</a></li>
       <li><a href="windowssystemservice-exe-amcastealer.html">WindowsSystemService.exe</a></li>
       <li><a href="inprocsvr32-fake-game-malware.html">Fake game (InProcSvr32)</a></li>
+      <li><a href="gvim-exe-mno-security-notification-icon.html">vim64.dll and gvim.exe</a></li>
       <li><a href="exodus-atomic-wallet-discord-stealer.html">Exodus and Atomic</a></li>
       <li><a href="mrbeast-discord-scam-analysis.html">Full analysis</a></li>
     </ul>
@@ -371,7 +387,7 @@
       "headline": "MrBeast Discord scam variants and what the remover detects",
       "description": "What changes between MrBeast Discord scam variants, how the remover scores loaders, payloads, metadata and Startup persistence, plus ClickFix clipboard lures, fake AI editor extensions, fake Java runtime sideloads, the browser hijack guard and what it does not detect.",
       "datePublished": "2026-12-14",
-      "dateModified": "2026-12-30",
+      "dateModified": "2026-12-31",
       "inLanguage": "en",
       "mainEntityOfPage": "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/mrbeast-discord-scam-variants.html",
       "author": {

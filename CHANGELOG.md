@@ -2,6 +2,30 @@
 
 All notable changes to this project are documented here. Maintained by [Pace1337](https://github.com/Pace1337).
 
+## 4.2.0 - 2026-12-31
+
+What stays after the theft. Stealing takes a minute. After that other programs stay on the PC, so that somebody can come back. Most of them are real, signed tools in the wrong place. Two people whose accounts sent the MrBeast scam had such programs, and version 4.1.0 missed them.
+
+- **New check: what stays after the theft.** The tool finds and removes:
+  - gVim, a real text editor, with a changed `vim64.dll` in a folder with a random name. It starts as "MNO Security notification icon"
+  - MSBuild under another name with a project that loads malware (PavinLoader)
+  - AutoIt with a script disguised as `app.asar`, and NetSupport that nobody installed
+  - scripts between files that look like source code, for example in `Microsoft\Crypto`
+  - the Needle browser extension, the helper that lets it read your files, and its policy
+  - the Windows programs and invisible browsers they hide in. Only the running copy is stopped
+- **"vim64.dll was not found."** When an antivirus took the malware and left the start entry, the entry is removed too.
+- **The right account.** If you allowed the start with the password of another administrator, the tool checked that person's files instead of yours. Now it follows whoever is signed in, and the start screen names the account.
+- **How it got in.** The tool also notices a Ren'Py game that ran for the first time shortly before the malware appeared.
+- **More pasted commands.** It recognises a download command that is hidden behind a wildcard, and invisible consoles that start a script from your user folder.
+- **Corrected:**
+  - programs and tasks in folders with a space in the name were not checked fully
+  - a task from a user folder that hid between the tasks of Microsoft was skipped
+  - removing a WMI entry could take the binding of another entry with a similar name, and it left a filter behind
+  - if you unpacked the tool straight into Downloads, the whole Downloads folder was skipped
+- **Quieter.** The notes about recently saved passwords and the Discord token appear only when malware was found.
+- **New page:** [vim64.dll was not found](https://pace1337.github.io/MrBeast-Discord-Scam-Remover/gvim-exe-mno-security-notification-icon.html). The account page now covers Instagram and Steam.
+- 28 checks run again after a cleanup, one more than before. The hosts block and the firewall rules are unchanged: 27 domains and five addresses.
+
 ## 4.1.0 - 2026-12-30
 
 The fake game. A victim opened what looked like an ordinary download, and later the account sent the MrBeast crypto message to every friend and server. The tool now knows that malware, removes it, and shows you the day it got in.

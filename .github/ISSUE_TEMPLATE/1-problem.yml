@@ -15,7 +15,7 @@ body:
     attributes:
       label: Version
       description: It is next to the name at the top of the window.
-      placeholder: 4.1.0
+      placeholder: 4.2.0
     validations:
       required: true
   - type: dropdown

@@ -565,9 +565,147 @@
       "https://securelist.com/renengine-campaign-with-hijackloader-lumma-and-acr-stealer/118891/"
     ]
   },
+  "programs_that_stay_after_the_theft": {
+    "description": "Programs that arrive with or after the theft and stay on the PC. Two people whose accounts sent the MrBeast scam found gVim with a changed DLL and a script that posed as source code. The rest comes from a lab run of a pasted command and from reports about PavinLoader and Needle. Nobody has shown that one group is behind all of them.",
+    "gvim": {
+      "run_value": "MNO Security notification icon <32 hex characters>",
+      "folder": "%APPDATA%\\<12 hex characters>",
+      "program": "gvim.exe (signed, SignPath Foundation / Vim Developers)",
+      "changed_dll": "vim64.dll",
+      "eset_name": "Win64/Agent_AGen.TAS",
+      "hides_in": "smartscreen.exe started by gvim.exe"
+    },
+    "script_as_source_code": {
+      "task": "DeskResolverEngine",
+      "command": "wscript.exe //B //NoLogo \"%APPDATA%\\Microsoft\\Crypto\\TelemetryCollector\\TelemetryCollector.wsf\""
+    },
+    "pavinloader": {
+      "renamed_msbuild": [
+        "prefetch_2f76.exe",
+        "NovosUpdater.exe"
+      ],
+      "folders": [
+        "%LOCALAPPDATA%\\Logitech\\Device Configuration Helper",
+        "%LOCALAPPDATA%\\Conexant\\lite_bootstrap_2.1.7"
+      ],
+      "method": "a .csproj with UsingTask loads a changed .NET library"
+    },
+    "autoit": {
+      "script_name": "app.asar",
+      "persistence": "HKCU\\Environment :: UserInitMprLogonScript"
+    },
+    "needle_extension": {
+      "shown_name": "Google Docs Office",
+      "folder": "%LOCALAPPDATA%\\Packages\\Extensions",
+      "native_messaging_host": "com.filelister",
+      "helper_script": "defender-exclusions.ps1",
+      "policy": "ExtensionDeveloperModeSettings = 0"
+    },
+    "netsupport": {
+      "renamed_to": "iron.exe",
+      "folder": "%APPDATA%\\Portmaster\\Backup\\Temp\\<hex>",
+      "settings": "client32.ini"
+    },
+    "domains": [
+      "satalink.click",
+      "cgroupset.cfd",
+      "hostrack.in.net",
+      "semsdraw.lat",
+      "danfcrowed.skin",
+      "swiftnodehm.top",
+      "glowskinco.cc",
+      "twinty27.christmas",
+      "backbonedvariety.skin",
+      "tewiascomp.blog",
+      "lourohamiv.blog",
+      "dafoogrupa.blog",
+      "docardebiary.blog",
+      "skeegulduz.blog",
+      "perfectverified.com",
+      "catalyst-pro.lat",
+      "twigoamwu.cfd",
+      "trusaifi.cfd",
+      "stellar-minds.cfd",
+      "pinnacle-labs.lat",
+      "nexahub.lat",
+      "fimwoglea.shop",
+      "velodium.lat",
+      "rpcsecnoweb.pro",
+      "more-arpc.icu",
+      "echo-systems.cfd",
+      "kelemet.shop",
+      "zarwieciv.cfd"
+    ],
+    "addresses": [
+      "5.35.33.103",
+      "188.137.178.48"
+    ],
+    "network_note": "Domains are looked up in the DNS cache and addresses in open connections. They are not part of the hosts or firewall block.",
+    "hashes": [
+      {
+        "sha256": "61A0CC354845E0A04E510DF283DF6F7E04B0D69FB7EF71A638F9F7145D74E092",
+        "role": "Amatera stealer (download.exe)"
+      },
+      {
+        "sha256": "1140A0D644EEA2168937BAB78F407BF0E97C976B2C1A13DBEC3D56815324F33F",
+        "role": "gVim implant (vim64.dll)"
+      },
+      {
+        "sha256": "3726408A13894B687EB1A7C0410D47BD4B1829013CECC82B4C6352FF8B00BA0E",
+        "role": "Needle browser extension (package.crx)"
+      },
+      {
+        "sha256": "2042FE0A2BBCEB0422AAD77CC317088C1CFB26DAB69F4197E2C995E739A579FC",
+        "role": "NetSupport package of the attackers"
+      },
+      {
+        "sha256": "E0CBA99B1BDC20EE8A22B778427FA4754468439A078F58165E969F07A7412EDF",
+        "role": "NetSupport settings of the attackers (client32.ini)"
+      },
+      {
+        "sha256": "1C085B021DE27FA330804E5ADD96E38DB0DBE8C6C0F40CEBC53F9CB196BDDAA5",
+        "role": "PavinLoader installer"
+      },
+      {
+        "sha256": "7DE7733A96E4CDE79E32A8079CCDA1661E00BB73391595DF78C33926B4916594",
+        "role": "PavinLoader installer"
+      },
+      {
+        "sha256": "A53311077A63B1799C8741A490F3DCC5590EA44AEA2AFD52A7D5C4E0F60C853B",
+        "role": "PavinLoader (PhoneNumbers.dll)"
+      },
+      {
+        "sha256": "9AA2F6DD84846CE54AD64C3A01EB8B0351B814A46BFAF7564AFAACC40FE1E865",
+        "role": "PavinLoader (Rebus.dll)"
+      },
+      {
+        "sha256": "68BBD95B310AA84A8EA40F93025EF72EEE3D7B3ED9DD1EE063FCB74B0300D529",
+        "role": "PavinLoader project file"
+      },
+      {
+        "sha256": "C1D23065D65E777E214C595CE7A4ED5F09AF5BFD8BE9F9405F9474F594E007C4",
+        "role": "PavinLoader project file (FileController.csproj)"
+      },
+      {
+        "sha256": "179048190E35A748FE573BF8F4F20CE8A56B835463AEB20F2E6F005FEE7CB481",
+        "role": "PavinLoader archive (FileController.zip)"
+      }
+    ],
+    "legitimate_programs": [
+      "gvim.exe, AutoIt3.exe, client32.exe and MSBuild.exe are signed programs of their makers. Do not block them by hash."
+    ],
+    "sources": [
+      "https://www.bleepingcomputer.com/forums/t/820517/",
+      "https://www.bleepingcomputer.com/forums/t/820252/",
+      "https://blog.deception.pro/blog/clearfake-amatera-dec302026",
+      "https://threatlabs.netskope.com/blog/2026/11/inside-pavinloader",
+      "https://www.malwarebytes.com/blog/threat-intel/2026/08/tracking-pavinloader-across-clickfix-and-fake-download-campaigns"
+    ]
+  },
   "references": [
     "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/mrbeast-discord-scam-analysis.html",
     "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/mrbeast-discord-scam-variants.html",
-    "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/inprocsvr32-fake-game-malware.html"
+    "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/inprocsvr32-fake-game-malware.html",
+    "https://pace1337.github.io/MrBeast-Discord-Scam-Remover/gvim-exe-mno-security-notification-icon.html"
   ]
 }

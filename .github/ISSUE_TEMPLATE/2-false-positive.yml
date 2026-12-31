@@ -32,6 +32,6 @@ body:
     id: version
     attributes:
       label: Version of the tool
-      placeholder: 4.1.0
+      placeholder: 4.2.0
     validations:
       required: true
